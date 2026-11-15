@@ -1,0 +1,32 @@
+RAVEN//OS INTERFACE MIGRATION PROMPT — v0.1.0
+
+I am using Foundry VTT 12.343 and Cyberpunk RED CORE 0.92.4.
+My RAVEN//OS Interface Core v0.1.0 module is installed and enabled.
+Restyle the following EXISTING working Foundry macro/module to use the shared RAVEN//OS design.
+
+Preserve its functional behavior exactly: actor and item data paths, permissions,
+workflow, flags, event handlers, scene token updates, API calls, integrations,
+validation, dialog callbacks, storage, and error handling. Do NOT rewrite the logic.
+
+Use a scoped outer content element class="raven-ui". Set data-raven-theme to
+"hq", "loadout", "net", or "salvage" as appropriate. Apply shared rv-head,
+rv-kicker, rv-title, rv-subtitle, rv-grid, rv-panel, rv-section, rv-row, rv-label,
+rv-value, rv-status, rv-terminal and rv-action classes where useful.
+
+Style direction: angular gunmetal panels, near-black backgrounds, bold type,
+red/cyan/amber/violet functional accents, sparse neon highlights, restrained
+animations (sweep, panel entrance, status pulse, short opt-in glitches).
+Keep body text readable and controls accessible. Respect reduced motion.
+Do not introduce global CSS overrides, unstable Foundry APIs, third-party
+runtime dependencies, or unnecessary render hooks. Do not replace working macros.
+
+Return:
+1. A numbered summary of visual-only modifications.
+2. The complete updated script, not a partial patch.
+3. Any extra CSS needed, scoped under .raven-ui.
+4. A diff/QA checklist of unchanged functionality and any assumptions.
+5. An incremented version and short changelog.
+
+Wait for my original working source code below; do not guess missing functions.
+
+[PASTE LAST-KNOWN-WORKING CODE HERE]

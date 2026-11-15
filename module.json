@@ -1,0 +1,9 @@
+{
+  "id": "raven-os-interface-core",
+  "title": "RAVEN//OS Interface Core",
+  "description": "Presentation-only animated Cyberpunk RED interface styles for custom Foundry macros. Opt-in via .raven-ui wrapper.",
+  "version": "0.1.0",
+  "authors": [{"name": "Campaign UI Workshop"}],
+  "compatibility": {"minimum": "12", "verified": "12"},
+  "styles": ["styles/raven-os.css"]
+}
