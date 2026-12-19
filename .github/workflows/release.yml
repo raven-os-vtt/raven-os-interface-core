@@ -1,44 +1,46 @@
-# Builds a Foundry release when a version tag is pushed.
+# Builds the Foundry files for a GitHub release.
 #
-#   git tag v0.3.4 && git push origin v0.3.4
+# How to release: on GitHub, Releases -> "Draft a new release" -> new tag v<version>
+# (must match "version" in module.json, e.g. v0.3.4 for 0.3.4) -> Publish.
+# This workflow then attaches module.json + module.zip to that release.
 #
-# - The tag must match "version" in module.json (v0.3.4 <-> 0.3.4), or the build fails.
-# - A tag with a hyphen (v0.3.5-test.1, v0.2.3-beta) becomes a PRE-RELEASE:
-#   Foundry's "Update" button never installs it (manifest points at releases/latest).
-# - A tag without a hyphen becomes the LATEST release, which Paul's server installs
-#   on "Update". Only tag that after the version passed testing on the V13 copy.
+# - Tick "Set as a pre-release" for anything not yet tested on the V13 copy:
+#   Foundry's "Update" button never installs a pre-release (manifest = releases/latest).
+# - A normal release becomes "latest", which Paul's server installs on "Update".
+# - If the tag and module.json disagree, the build fails and nothing is attached.
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
 
       - name: Check tag matches module.json
-        id: ver
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
           VER="$(jq -r .version module.json)"
-          if [ "$TAG" != "$VER" ]; then
-            echo "::error::Tag v$TAG does not match module.json version $VER"; exit 1
+          if [ "${TAG#v}" != "$VER" ]; then
+            echo "::error::Release tag $TAG does not match module.json version $VER"; exit 1
           fi
-          echo "version=$VER" >> "$GITHUB_OUTPUT"
-          case "$VER" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
 
       - name: Point module.json at this release
         run: |
           REPO="https://github.com/${GITHUB_REPOSITORY}"
           jq --arg url "$REPO" \
              --arg manifest "$REPO/releases/latest/download/module.json" \
-             --arg download "$REPO/releases/download/${GITHUB_REF_NAME}/module.zip" \
+             --arg download "$REPO/releases/download/${TAG}/module.zip" \
              '.url=$url | .manifest=$manifest | .download=$download' module.json > module.json.new
           mv module.json.new module.json
 
@@ -49,11 +51,5 @@ jobs:
                "tests/*" "package.json" "package-lock.json" "node_modules/*" "module.zip"
           unzip -l module.zip
 
-      - uses: softprops/action-gh-release@v2
-        with:
-          name: ${{ steps.ver.outputs.version }}
-          prerelease: ${{ steps.ver.outputs.prerelease }}
-          make_latest: ${{ steps.ver.outputs.prerelease == 'false' }}
-          files: |
-            module.json
-            module.zip
+      - name: Attach files to the release
+        run: gh release upload "$TAG" module.json module.zip --clobber --repo "$GITHUB_REPOSITORY"

@@ -37,4 +37,4 @@ Manifest URL for Foundry's **Install Module**:
 https://github.com/raven-os-vtt/raven-os-interface-core/releases/latest/download/module.json
 ```
 
-Releases: push a tag matching `version` in `module.json` (`v0.1.0`); tags with a hyphen become pre-releases. MIT licensed.
+Releases: on GitHub, **Draft a new release** with tag `v<version>` matching `module.json`, then Publish; the workflow attaches the files. Untested versions go out as **pre-releases**. MIT licensed.
