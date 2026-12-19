@@ -26,3 +26,15 @@ Default/HQ red; `data-raven-theme="loadout"` amber; `net` cyan; `salvage` violet
 ## Compatibility
 
 Designed against Foundry v12 `Dialog` and Foundry module style loading documentation. **Not run or tested in the user's Foundry environment.**
+
+---
+
+## Install from GitHub
+
+Manifest URL for Foundry's **Install Module**:
+
+```
+https://github.com/raven-os-vtt/raven-os-interface-core/releases/latest/download/module.json
+```
+
+Releases: push a tag matching `version` in `module.json` (`v0.1.0`); tags with a hyphen become pre-releases. MIT licensed.
