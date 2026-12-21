@@ -64,7 +64,9 @@ Dialogs and macros work the same way: `DialogV2.prompt({ classes: ['ros'], conte
 
 **3. Use the tokens for anything else.** Your own CSS (and UI you inject into RED's sheets or the token HUD) can use `var(--ros-red)`, `var(--ros-panel)`, `var(--ros-head)` and the rest, so a future colour change reaches you automatically. Don't copy the hex values.
 
-Run `game.modules.get('raven-os-interface-core').api.showKit()` to see every component. If your module should still work without Interface Core, check `game.modules.get('raven-os-interface-core')?.active` and leave out the `ros` class when it isn't.
+Run `game.modules.get('raven-os-interface-core').api.showKit()` to see every component.
+
+**Already have your own look?** Add the class `ros-shield` to your window (or to injected elements) instead. Interface Core then keeps Pneuma Visual Tools' window skin off it, so your module looks the same with or without that skin. It changes nothing when Visual Tools' skin is off or Interface Core isn't installed. If your module should still work without Interface Core, check `game.modules.get('raven-os-interface-core')?.active` and leave out the `ros` class when it isn't.
 
 ### What the classes are
 
@@ -100,6 +102,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.8.0** Shield: put the class `ros-shield` on your window and Pneuma Visual Tools' window skin no longer recolours its buttons, fields and panels; your module keeps its own look (used by the Loadout Manager). No change while Visual Tools' skin is off.
 - **0.7.0** Turn all on also gives Pneuma Visual Tools RAVEN//OS themes for its Windows, Sidebar and Canvas controls (and turns its visual skinning on); Turn all off puts back each Visual Tools setting it changed, unless you changed it since.
 - **0.6.0** First release. Setup window in Configure Settings: Turn all on (every part, plus Pneuma Visual Tools' chat cards to Cyberpunk Minimal), Turn all off (puts the old chat style back), or one part at a time; keeps an open Configure Settings window in step. Window close and pop-out icons show in `ros` windows again.
 - **0.5.1** HP amber when lightly wounded and glitching at mortally wounded or dead (like humanity under 10); chat totals cyan, crit success (rolled 10) yellow, crit failure (rolled 1) red.

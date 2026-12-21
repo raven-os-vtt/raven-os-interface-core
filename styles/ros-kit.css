@@ -218,3 +218,78 @@
 #token-hud .ros-hud-list .ft { padding: 4px 6px 2px; border-top: 1px solid var(--ros-red-deep); font: 400 10px var(--ros-body); color: var(--ros-muted); }
 #token-hud .ros-hud-list button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 32px; margin: 0; padding: 0 6px; background: transparent; border: 0; color: var(--ros-text); font: 600 13px var(--ros-body); text-align: left; cursor: pointer; line-height: 1; }
 #token-hud .ros-hud-list button:hover { background: var(--ros-red-deep); }
+
+/* ---- Shield (0.8.0): keep a module's own look under Pneuma Visual Tools' window skin ----
+   Visual Tools' window skin is unlayered CSS that recolours every button, field and panel in every window, which
+   beats a module's own styles (Foundry puts module.json styles in its "modules" layer). Put the class "ros-shield"
+   on a window or element of yours and, while a Visual Tools skin is on, the properties it sets fall back to what
+   your own styles (and Foundry's) give them: revert-layer rolls them back to the layered cascade. Nothing changes
+   while Visual Tools' skin is off. The :not(#…) only raises specificity above Visual Tools' rules. */
+html[data-pvt-base] .ros-shield:not(#ros-shield-never),
+html[data-pvt-base] .ros-shield :not(#ros-shield-never) {
+  color: revert-layer; background: revert-layer; border-color: revert-layer;
+}
+html[data-pvt-base] .ros-shield:not(#ros-shield-never) {
+  /* Variables Visual Tools 2.0.4 sets on every window (its pvt-base-palette style): RED's --cpr-* set (which RED's own
+     rules feed into Foundry's --color-* variables) and a few Foundry ones. */
+  --cpr-color-scheme: revert-layer; --cpr-font-hero: revert-layer; --cpr-font-journal-header: revert-layer;
+  --cpr-font-pause: revert-layer; --cpr-font-primary: revert-layer; --cpr-font-smallest: revert-layer;
+  --cpr-font-smaller: revert-layer; --cpr-font-small: revert-layer; --cpr-font-normal: revert-layer;
+  --cpr-font-large: revert-layer; --cpr-font-larger: revert-layer; --cpr-font-largest: revert-layer;
+  --cpr-font-massive: revert-layer; --cpr-color-black: revert-layer; --cpr-color-blue: revert-layer;
+  --cpr-color-dark-grey: revert-layer; --cpr-color-faded-black: revert-layer; --cpr-color-green: revert-layer;
+  --cpr-color-light-grey: revert-layer; --cpr-color-medium-grey: revert-layer; --cpr-color-near-black: revert-layer;
+  --cpr-color-off-black: revert-layer; --cpr-color-pink: revert-layer; --cpr-color-red: revert-layer;
+  --cpr-color-white: revert-layer; --cpr-background-tristate-include: revert-layer;
+  --cpr-background-tristate-exclude: revert-layer; --cpr-background-tristate-only: revert-layer;
+  --cpr-button-active: revert-layer; --cpr-button-inactive: revert-layer; --cpr-background-border: revert-layer;
+  --cpr-background-box: revert-layer; --cpr-background-chat-border: revert-layer;
+  --cpr-background-chat-card-block-before: revert-layer; --cpr-background-chat-card-block: revert-layer;
+  --cpr-background-chat-card: revert-layer; --cpr-background-chat-inline-roll: revert-layer;
+  --cpr-background-chat: revert-layer; --cpr-background-code: revert-layer;
+  --cpr-background-content-link: revert-layer; --cpr-background-cyberdeck-section-header: revert-layer;
+  --cpr-background-dialog-border: revert-layer; --cpr-background-dialog-hr-gradient-end: revert-layer;
+  --cpr-background-dialog-hr-gradient-middle: revert-layer; --cpr-background-dialog-hr-gradient-start: revert-layer;
+  --cpr-background-dialog-selected: revert-layer; --cpr-background-editor-button-selected: revert-layer;
+  --cpr-background-editor-header: revert-layer; --cpr-background-foundry-button: revert-layer;
+  --cpr-background-foundry-hover: revert-layer; --cpr-background-foundry-input: revert-layer;
+  --cpr-background-header: revert-layer; --cpr-background-item-dir-installed-header: revert-layer;
+  --cpr-background-journal-blockquote: revert-layer; --cpr-background-journal-info: revert-layer;
+  --cpr-background-journal-secret-hidden-background: revert-layer;
+  --cpr-background-journal-secret-hidden-border: revert-layer;
+  --cpr-background-migration-modal-backdrop: revert-layer; --cpr-background-migration-progress: revert-layer;
+  --cpr-background-pill: revert-layer; --cpr-background-progress-border: revert-layer;
+  --cpr-background-progress-label: revert-layer; --cpr-background-progress: revert-layer;
+  --cpr-background-row-even: revert-layer; --cpr-background-row-odd: revert-layer;
+  --cpr-background-tab-active: revert-layer; --cpr-background-tab-inactive: revert-layer;
+  --cpr-background-tab-underlay: revert-layer; --cpr-background-toggle-checked: revert-layer;
+  --cpr-background-toggle-dot: revert-layer; --cpr-background-toggle-unchecked: revert-layer;
+  --cpr-background-window: revert-layer; --cpr-checkbox-disabled-color: revert-layer;
+  --cpr-checkbox-unchecked-color: revert-layer; --cpr-item-dir-border: revert-layer;
+  --cpr-migration-overlay-error: revert-layer; --cpr-migration-overlay-success: revert-layer;
+  --cpr-migration-overlay-warning: revert-layer; --cpr-pause-highlight1: revert-layer;
+  --cpr-pause-highlight2: revert-layer; --cpr-pause-text: revert-layer; --cpr-scrollbar: revert-layer;
+  --cpr-chip-blue: revert-layer; --cpr-chip-gray: revert-layer; --cpr-chip-green: revert-layer;
+  --cpr-chip-grey: revert-layer; --cpr-chip-pink: revert-layer; --cpr-chip-red: revert-layer;
+  --cpr-chip-yellow: revert-layer; --cpr-text-chat-failure: revert-layer; --cpr-text-chat-normal: revert-layer;
+  --cpr-text-chat-success: revert-layer; --cpr-text-content-link-icon: revert-layer;
+  --cpr-text-editor-button: revert-layer; --cpr-text-editor-header: revert-layer;
+  --cpr-text-foundry-hint: revert-layer; --cpr-text-foundry-hover: revert-layer;
+  --cpr-text-foundry-input: revert-layer; --cpr-text-header-arrow: revert-layer;
+  --cpr-text-header-line-box: revert-layer; --cpr-text-header-line: revert-layer; --cpr-text-header: revert-layer;
+  --cpr-text-hint: revert-layer; --cpr-text-icon-dimmed: revert-layer; --cpr-text-icon-highlight: revert-layer;
+  --cpr-text-icon-normal: revert-layer; --cpr-text-input: revert-layer;
+  --cpr-text-journal-table-header: revert-layer; --cpr-text-mook-header: revert-layer;
+  --cpr-text-mook-name: revert-layer; --cpr-text-mook-normal: revert-layer; --cpr-text-normal: revert-layer;
+  --cpr-text-placeholder: revert-layer; --cpr-text-pill: revert-layer; --cpr-text-tab-highlight: revert-layer;
+  --cpr-text-tab-normal: revert-layer; --cpr-text-window: revert-layer; --cpr-text-pause: revert-layer;
+  --cpr-text-dir-list: revert-layer; --cpr-icon-actor-image-overlay-border: revert-layer;
+  --cpr-icon-actor-image-overlay: revert-layer; --cpr-background-editor-button-active: revert-layer;
+  --cpr-background-editor-button-hover: revert-layer; --cpr-background-editor-button: revert-layer;
+  --cpr-dark-background: revert-layer; --cpr-dark-bluish-grey: revert-layer; --cpr-dark-header: revert-layer;
+  --cpr-dark-main: revert-layer; --cpr-dark-red: revert-layer; --cpr-dark-text-main: revert-layer;
+  --color-shadow-primary: revert-layer; --color-shadow-highlight: revert-layer;
+  --color-text-dark-primary: revert-layer; --color-text-dark-secondary: revert-layer;
+  --color-text-light-highlight: revert-layer; --color-text-primary: revert-layer;
+  --color-border-light-primary: revert-layer;
+}
