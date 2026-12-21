@@ -6,8 +6,9 @@
  *    Each switch only puts a class on <html> (ros-red-<part>); styles/red-skin.css does the rest with RED's own
  *    --cpr-* variables. No RED template, data or hook is changed.
  * 2. Shared kit: styles/ros-kit.css (the .ros scope and ros-* classes) for any window, dialog or macro.
- * 3. Setup window (Configure Settings → "RAVEN//OS setup"): one click turns every part on and sets Pneuma Visual
- *    Tools' chat skin to Cyberpunk Minimal; one click turns it all off and puts the player's old chat skin back.
+ * 3. Setup window (Configure Settings → "RAVEN//OS setup"): one click turns every part on and gives Pneuma Visual
+ *    Tools matching settings (chat skin Cyberpunk Minimal; windows, sidebar and canvas controls on RAVEN//OS themes
+ *    saved as the player's own Visual Tools themes); one click turns it all off and puts the player's old settings back.
  * 4. api: game.modules.get('raven-os-interface-core').api
  */
 const ID = 'raven-os-interface-core';
@@ -60,7 +61,9 @@ Hooks.once('init', () => {
       onChange: () => applyClasses(),
     });
   }
-  // The player's Pneuma chat skin from before "Turn all on", so "Turn all off" can put it back. '' = nothing saved.
+  // The player's Pneuma Visual Tools settings from before "Turn all on", so "Turn all off" can put them back.
+  // { key: { was, set } } per Pneuma setting we changed; {} = nothing saved. 'pneuma-chat-before' is 0.6.0's version.
+  game.settings.register(ID, 'pneuma-before', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'pneuma-chat-before', { scope: 'client', config: false, type: String, default: '' });
   game.settings.registerMenu(ID, 'setup', {
     name: 'RAVEN_OS_CORE.setup.menuName',
@@ -178,23 +181,69 @@ function showKit() {
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
- * Setup window: everything on / everything off, including Pneuma Visual Tools' chat skin.
- * Pneuma's settings are changed through game.settings only (its own per-user setting); its code is not touched.
- * Only the chat skin is changed: the Hub skins keep their own colours, Cyberpunk Minimal takes the RAVEN//OS look.
- * "Off (native chat)" is left alone, because RED's own cards take the look too. Window, sidebar and canvas themes
- * are the player's own choice and stay as they are.
+ * Setup window: everything on / everything off, including Pneuma Visual Tools.
+ * Pneuma is changed only through its own per-user settings (game.settings), never its code:
+ *  - chat card skin → Cyberpunk Minimal (it reads RED's colours, so our chat switch styles it; Hub keeps its own);
+ *  - window, sidebar and canvas-controls themes → "RAVEN//OS" themes, stored in the player's own Visual Tools theme
+ *    library (personalThemes), so they also show in Visual Tools' pickers; "Enable visual skinning" on.
+ * Its RED palette is left alone (our switches already colour RED's windows). "Off (native chat)" is left alone too.
+ * Turn all off puts back each Pneuma setting we changed, unless the player has changed it since.
  * ------------------------------------------------------------------------------------------------------------- */
 const PVT = 'pneuma-visualtools';
-const PVT_TARGET = 'technical';
+const PVT_CHAT = 'technical';
+const PVT_THEME = 'raven-os';
+const PVT_AREAS = { windowTheme: 'Windows', sidebarTheme: 'Sidebar', canvasTheme: 'Canvas controls' };
 
-function pneumaChat() {
-  const reg = game.modules.get(PVT)?.active ? game.settings.settings.get(`${PVT}.chatSkin`) : null;
-  if (!reg) return null;
-  const value = game.settings.get(PVT, 'chatSkin');
-  const label = (id) => game.i18n.localize(String(reg.choices?.[id] ?? id));
-  let cards = true;
-  try { cards = game.settings.get(PVT, 'chatCards') !== false; } catch { /* older Visual Tools */ }
-  return { value, label, cards, has: (id) => Object.hasOwn(reg.choices ?? {}, id) };
+/** RAVEN//OS themes in Visual Tools' own theme format (area, mode, five colours; canvas also opacity and glow). */
+function ravenThemes() {
+  const colors = { background: '#0b0608', field: '#170b0e', text: '#f5e9ea', border: '#7a2531', accent: '#ff4655' };
+  return [
+    { id: PVT_THEME, name: 'RAVEN//OS', area: 'windowTheme', mode: 'dark', colors: { ...colors } },
+    { id: PVT_THEME, name: 'RAVEN//OS', area: 'sidebarTheme', mode: 'dark', colors: { ...colors } },
+    { id: PVT_THEME, name: 'RAVEN//OS', area: 'canvasTheme', mode: 'dark', colors: { ...colors },
+      effects: { opacity: 85, hoverOpacity: 60, glow: '#ff4655' } },
+  ];
+}
+
+const pvtGet = (key) => { try { return game.settings.get(PVT, key); } catch { return undefined; } };
+const pvtReg = (key) => game.settings.settings.get(`${PVT}.${key}`);
+
+/** What Visual Tools offers here; null when it isn't active. */
+function pneuma() {
+  if (!game.modules.get(PVT)?.active || !pvtReg('chatSkin')) return null;
+  const label = (key, id) => {
+    if (key in PVT_AREAS && id === PVT_THEME) return 'RAVEN//OS';
+    const choice = pvtReg(key)?.choices?.[id];
+    return choice ? game.i18n.localize(String(choice)) : String(id);
+  };
+  const themes = Object.keys(PVT_AREAS).every((key) => pvtReg(key)) && Array.isArray(pvtGet('personalThemes'));
+  return { label, themes, cards: pvtGet('chatCards') !== false, chat: pvtGet('chatSkin'), skinning: pvtGet('visualSkinningEnabled') === true };
+}
+
+/** The Pneuma settings Turn all on would set: { key: value }. Empty when Visual Tools already matches. */
+function pneumaTargets(p = pneuma()) {
+  const out = {};
+  if (!p) return out;
+  if (p.cards && p.chat !== 'off' && p.chat !== PVT_CHAT && pvtReg('chatSkin')?.choices?.[PVT_CHAT]) out.chatSkin = PVT_CHAT;
+  if (p.themes) {
+    for (const key of Object.keys(PVT_AREAS)) if (pvtGet(key) !== PVT_THEME) out[key] = PVT_THEME;
+    if (!p.skinning) out.visualSkinningEnabled = true;
+  }
+  return out;
+}
+
+/** Add or refresh our themes in the player's Visual Tools library (their own themes are kept as they are). */
+async function ensureRavenThemes() {
+  const library = foundry.utils.deepClone(pvtGet('personalThemes') ?? []);
+  let changed = false;
+  for (const theme of ravenThemes()) {
+    const i = library.findIndex((t) => t?.area === theme.area && t?.id === theme.id);
+    if (i < 0) { library.push(theme); changed = true; }
+    else if (JSON.stringify(library[i]) !== JSON.stringify(theme)) { library[i] = theme; changed = true; }
+    const reg = pvtReg(theme.area);
+    if (reg?.choices) reg.choices[PVT_THEME] = 'RAVEN//OS';
+  }
+  if (changed) await game.settings.set(PVT, 'personalThemes', library);
 }
 
 /** Keep an open Configure Settings window in step, so its Save button can't put the old values back. */
@@ -204,21 +253,46 @@ function syncSettingsForm() {
       const box = form.querySelector?.(`input[name="${ID}.${settingKey(part)}"]`);
       if (box) box.checked = isOn(part);
     }
-    const chat = pneumaChat();
-    const select = form.querySelector?.(`select[name="${PVT}.chatSkin"]`);
-    if (chat && select) select.value = chat.value;
+    if (!game.modules.get(PVT)?.active) continue;
+    for (const key of ['chatSkin', ...Object.keys(PVT_AREAS)]) {
+      const select = form.querySelector?.(`select[name="${PVT}.${key}"]`);
+      const value = pvtGet(key);
+      if (!select || value === undefined) continue;
+      if (![...select.options].some((o) => o.value === value)) select.add(new Option(pneuma()?.label(key, value) ?? value, value));
+      select.value = value;
+    }
+    const box = form.querySelector?.(`input[name="${PVT}.visualSkinningEnabled"]`);
+    if (box) box.checked = pvtGet('visualSkinningEnabled') === true;
   }
+}
+
+function savedPneuma() {
+  const saved = foundry.utils.deepClone(game.settings.get(ID, 'pneuma-before') ?? {});
+  const old = game.settings.get(ID, 'pneuma-chat-before');
+  if (old && !saved.chatSkin) saved.chatSkin = { was: old, set: PVT_CHAT };
+  return saved;
 }
 
 async function turnAllOn() {
   const done = [];
   for (const part of PARTS) if (!isOn(part)) await game.settings.set(ID, settingKey(part), true);
   done.push(`RAVEN//OS look on for all ${PARTS.length} parts.`);
-  const chat = pneumaChat();
-  if (chat && chat.cards && chat.value !== 'off' && chat.value !== PVT_TARGET && chat.has(PVT_TARGET)) {
-    await game.settings.set(ID, 'pneuma-chat-before', chat.value);
-    await game.settings.set(PVT, 'chatSkin', PVT_TARGET);
-    done.push(`Pneuma chat cards set to ${chat.label(PVT_TARGET)}.`);
+  const p = pneuma();
+  const targets = pneumaTargets(p);
+  if (p && Object.keys(targets).length) {
+    if (p.themes) await ensureRavenThemes();
+    const saved = savedPneuma();
+    for (const [key, value] of Object.entries(targets)) {
+      if (!saved[key]) saved[key] = { was: pvtGet(key), set: value };
+      await game.settings.set(PVT, key, value);
+    }
+    await game.settings.set(ID, 'pneuma-before', saved);
+    const changed = [];
+    if (targets.chatSkin) changed.push(`chat cards ${p.label('chatSkin', PVT_CHAT)}`);
+    const areas = Object.keys(PVT_AREAS).filter((k) => targets[k]).map((k) => PVT_AREAS[k].toLowerCase());
+    if (areas.length) changed.push(`${areas.join(', ')} RAVEN//OS`);
+    if (targets.visualSkinningEnabled) changed.push('visual skinning on');
+    done.push(`Visual Tools: ${changed.join('; ')}.`);
   }
   syncSettingsForm();
   return done.join(' ');
@@ -228,13 +302,22 @@ async function turnAllOff() {
   const done = [];
   for (const part of PARTS) if (isOn(part)) await game.settings.set(ID, settingKey(part), false);
   done.push('RAVEN//OS look off.');
-  const before = game.settings.get(ID, 'pneuma-chat-before');
-  const chat = pneumaChat();
-  if (before && chat && chat.has(before) && chat.value === PVT_TARGET) {
-    await game.settings.set(PVT, 'chatSkin', before);
-    done.push(`Pneuma chat cards back to ${chat.label(before)}.`);
+  const saved = savedPneuma();
+  const p = pneuma();
+  if (p) {
+    let restored = 0;
+    // Skinning last, so the themes are back before it switches off.
+    const keys = Object.keys(saved).sort((a, b) => (a === 'visualSkinningEnabled') - (b === 'visualSkinningEnabled'));
+    for (const key of keys) {
+      const { was, set } = saved[key] ?? {};
+      if (was === undefined || pvtGet(key) !== set) continue; // the player has changed it since: leave it
+      await game.settings.set(PVT, key, was);
+      restored++;
+    }
+    if (restored) done.push('Visual Tools settings put back as they were.');
   }
-  if (before) await game.settings.set(ID, 'pneuma-chat-before', '');
+  if (Object.keys(saved).length) await game.settings.set(ID, 'pneuma-before', {});
+  if (game.settings.get(ID, 'pneuma-chat-before')) await game.settings.set(ID, 'pneuma-chat-before', '');
   syncSettingsForm();
   return done.join(' ');
 }
@@ -290,21 +373,31 @@ class RosSetup extends foundry.applications.api.ApplicationV2 {
           aria-label="${esc(t(`parts.${part}`))}: ${on ? 'on' : 'off'}" ${this.busy ? 'disabled' : ''}>${on ? 'On' : 'Off'}</button></div></div>`;
     }).join('');
 
-    const chat = pneumaChat();
-    let pneuma;
-    if (!chat) pneuma = `<p class="ros-note">Pneuma Visual Tools isn't active, so there's nothing to set there. RED's own chat cards take the look.</p>`;
+    const p = pneuma();
+    const targets = pneumaTargets(p);
+    let pneumaHTML;
+    if (!p) pneumaHTML = `<p class="ros-note">Pneuma Visual Tools isn't active, so there's nothing to set there.</p>`;
     else {
-      let note;
-      if (!chat.cards) note = `<span class="over note">Pneuma chat cards are off in Visual Tools; RED's own cards take the look.</span>`;
-      else if (chat.value === 'off') note = `<span class="over note">Native chat: RED's own cards take the look. Left as it is.</span>`;
-      else if (chat.value === PVT_TARGET) note = `<span class="over note">Matches RAVEN//OS.</span>`;
-      else note = `<span class="over">→ Turn all on changes it to ${esc(chat.label(PVT_TARGET))} (Turn all off puts it back).</span>`;
-      pneuma = `<div class="ros-row"><div class="top"><span class="nm">Chat card style</span>
-        <span class="where${chat.value === PVT_TARGET ? ' on' : ''}">${esc(chat.label(chat.value))}</span></div>${note}</div>
-        <p class="ros-note">Window, sidebar and canvas themes stay as you set them.</p>`;
+      const row = (name, key, value, note = '') => {
+        const match = !(key in targets);
+        return `<div class="ros-row"><div class="top"><span class="nm">${esc(name)}</span>
+          <span class="where${match ? ' on' : ''}">${esc(value)}</span></div>${note}</div>`;
+      };
+      let chatNote = '';
+      if (!p.cards) chatNote = `<span class="over note">Pneuma chat cards are off; RED's own cards take the look.</span>`;
+      else if (p.chat === 'off') chatNote = `<span class="over note">Native chat: RED's own cards take the look.</span>`;
+      pneumaHTML = row('Chat card style', 'chatSkin', p.label('chatSkin', p.chat), chatNote);
+      if (p.themes) {
+        for (const [key, name] of Object.entries(PVT_AREAS)) pneumaHTML += row(name, key, p.label(key, pvtGet(key)));
+        pneumaHTML += row('Visual skinning', 'visualSkinningEnabled', p.skinning ? 'On' : 'Off');
+      }
+      pneumaHTML += Object.keys(targets).length
+        ? `<p class="ros-note"><span class="over">→ Turn all on sets the rows that aren't green to match RAVEN//OS. Turn all off puts them back.</span></p>`
+        : `<p class="ros-note">Visual Tools matches RAVEN//OS.</p>`;
+      pneumaHTML += `<p class="ros-note">Its Cyberpunk RED palette stays as you set it. The RAVEN//OS themes stay in Visual Tools' theme lists after Turn all off.</p>`;
     }
 
-    const allOn = onCount === PARTS.length && (!chat || !chat.cards || chat.value === 'off' || chat.value === PVT_TARGET);
+    const allOn = onCount === PARTS.length && !Object.keys(targets).length;
     const status = this.status || (onCount ? `On for ${onCount} of ${PARTS.length} parts.` : 'RAVEN//OS look is off.');
     return `<div class="ros-root">
       <div class="ros-pad">
@@ -312,11 +405,11 @@ class RosSetup extends foundry.applications.api.ApplicationV2 {
         <p class="ros-note">Only on your screen. Each part can also be switched on its own here.</p>
         ${rows}
         <h3 class="ros-hd cyan">Pneuma Visual Tools</h3>
-        ${pneuma}
+        ${pneumaHTML}
       </div>
       <footer class="ros-bottom">
         <button type="button" class="ros-btn gear small" data-action="allOn" ${this.busy || allOn ? 'disabled' : ''}>Turn all on</button>
-        <button type="button" class="ros-btn small" data-action="allOff" ${this.busy || !onCount ? 'disabled' : ''}>Turn all off</button>
+        <button type="button" class="ros-btn small" data-action="allOff" ${this.busy || (!onCount && !Object.keys(savedPneuma()).length) ? 'disabled' : ''}>Turn all off</button>
         <span class="ros-status" role="status">${esc(status)}</span>
       </footer>
     </div>`;

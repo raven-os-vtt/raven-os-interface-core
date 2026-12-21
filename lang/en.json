@@ -33,7 +33,7 @@
     "setup": {
       "menuName": "RAVEN//OS setup",
       "menuLabel": "Turn RAVEN//OS on or off",
-      "menuHint": "One click turns the RAVEN//OS look on for every part below and sets Pneuma Visual Tools' chat cards to Cyberpunk Minimal; one click turns it all off again and puts your chat style back. Only on your screen."
+      "menuHint": "One click turns the RAVEN//OS look on for every part below and sets Pneuma Visual Tools to match (chat cards Cyberpunk Minimal; windows, sidebar and canvas controls on RAVEN//OS themes); one click turns it all off again and puts your Visual Tools settings back. Only on your screen."
     },
     "parts": {
       "sheets": "Character sheets",

@@ -6,7 +6,7 @@ The shared RAVEN//OS look for Cyberpunk RED on Foundry V13 (RED-Core 0.93+).
 
 ## For players: the RED skin
 
-**Quickest way:** Configure Settings → RAVEN//OS — Interface Core → **Turn RAVEN//OS on or off** → **Turn all on**. That switches on every part below and, if you use Pneuma's Visual Tools, sets its chat cards to **Cyberpunk Minimal** so they take the look too. **Turn all off** switches everything off and puts your old chat style back. You can also switch single parts on or off in that window. Your Visual Tools window, sidebar and canvas themes are never changed.
+**Quickest way:** Configure Settings → RAVEN//OS — Interface Core → **Turn RAVEN//OS on or off** → **Turn all on**. That switches on every part below and, if you use Pneuma's Visual Tools, sets it to match: chat cards **Cyberpunk Minimal**, and **RAVEN//OS** themes for its Windows, Sidebar and Canvas controls (saved in your own Visual Tools theme list, so you can also pick them there later). **Turn all off** switches everything off and puts your Visual Tools settings back, except any you changed yourself in the meantime. You can also switch single parts on or off in that window. Visual Tools' Cyberpunk RED palette is never changed.
 
 <img src=".github/images/setup-window.png" alt="The RAVEN//OS setup window" width="300"> <img src=".github/images/chat-cards.png" alt="Chat cards: normal rolls cyan, a rolled 10 yellow" width="220">
 
@@ -78,6 +78,7 @@ Run `game.modules.get('raven-os-interface-core').api.showKit()` to see every com
 Visual Tools has its own skins (Windows, RED palette, canvas, sidebar, chat). Both modules work by setting RED's `--cpr-*` colour variables, so they share one mechanism:
 
 - **Chat:** the RAVEN//OS chat switch colours RED's own cards and Visual Tools' **Cyberpunk Minimal** chat skins, which read RED's variables by design. Pneuma Hub keeps its own palette.
+- **Themes:** the setup window adds RAVEN//OS themes to your Visual Tools theme list (Windows, Sidebar, Canvas controls), using Visual Tools' own personal-theme feature.
 - **Windows:** a RED window you switched to RAVEN//OS, and every `ros` window, also gives Visual Tools' window variables (`--pvt-base-*`) our colours, so a player can run Pneuma's skin everywhere else and RAVEN//OS where they chose it.
 - Visual Tools' code is never changed or restyled.
 
@@ -99,6 +100,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.7.0** Turn all on also gives Pneuma Visual Tools RAVEN//OS themes for its Windows, Sidebar and Canvas controls (and turns its visual skinning on); Turn all off puts back each Visual Tools setting it changed, unless you changed it since.
 - **0.6.0** First release. Setup window in Configure Settings: Turn all on (every part, plus Pneuma Visual Tools' chat cards to Cyberpunk Minimal), Turn all off (puts the old chat style back), or one part at a time; keeps an open Configure Settings window in step. Window close and pop-out icons show in `ros` windows again.
 - **0.5.1** HP amber when lightly wounded and glitching at mortally wounded or dead (like humanity under 10); chat totals cyan, crit success (rolled 10) yellow, crit failure (rolled 1) red.
 - **0.5.0** Kieran's round 1 notes: STAT values, skill Base and attack yellow; skill group names green; humanity purple (20s amber, 10s red, under 10 glitching); HP by RED's wound state (read from the actor, so it works with the Stat/Skill Counters box); cyberware categories purple, foundational ware green, installed options cyan; item type crumbs cyan, quality Excellent yellow / Standard cyan / Poor red, property chips green; roll dialog rows cyan, Spend LUCK yellow, situational modifiers + green / - red; gear amounts show the number, not the x. Small read-only script adds the markers CSS can't work out.
