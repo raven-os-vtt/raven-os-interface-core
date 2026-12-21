@@ -1,0 +1,198 @@
+/* RAVEN//OS — Interface Core: RED skin. Generated from RED-Core 0.93.2's 121 --cpr-* variables.
+ * Each part applies only while the player's matching setting puts html.ros-red-<part> on the page.
+ * Tier 1: RED's own variables, re-pointed on those windows. Tier 2 (below): a few frame rules.
+ * Not changed: item-type chips, pause screen, migration window, font sizes, body font (Jost). */
+
+html.ros-red-sheets .application.cpr.actor:not(:has(.container-sheet)),
+html.ros-red-sheets .application.blackice,
+html.ros-red-sheets .application.demon,
+html.ros-red-containers .application.cpr.actor:has(.container-sheet),
+html.ros-red-items .application.cpr.item,
+html.ros-red-dialogs .application.cpr.dialog,
+html.ros-red-dialogs .application.cpr-dialog,
+html.ros-red-dialogs .application.cpr.ledger,
+html.ros-red-chat .chat-message:not(.pneuma-chat-card),
+html.ros-red-chat .chat-message.pneuma-theme-technical,
+html.ros-red-browser .application.cpr-document-browser {
+  --cpr-color-scheme: dark;
+  --cpr-font-hero: Rajdhani, 'Arial Narrow', sans-serif;
+  --cpr-font-journal-header: Rajdhani, 'Arial Narrow', sans-serif;
+  --cpr-color-black: #000;
+  --cpr-color-white: #f5e9ea;
+  --cpr-color-near-black: #0b0608;
+  --cpr-color-off-black: #170b0e;
+  --cpr-color-red: #ff4655;
+  --cpr-color-pink: #3f141b;
+  --cpr-color-dark-grey: #3f141b;
+  --cpr-color-medium-grey: #7d4a53;
+  --cpr-color-light-grey: #c98d96;
+  --cpr-color-green: #3fffa8;
+  --cpr-color-blue: #5ef6ff;
+  --cpr-color-faded-black: rgb(0 0 0 / 60%);
+  --cpr-border-color: #7a2531;
+  --cpr-background-tristate-include: #145a63;
+  --cpr-background-tristate-exclude: #7a2531;
+  --cpr-background-tristate-only: #3f141b;
+  --cpr-button-active: #7a2531;
+  --cpr-button-inactive: #120709;
+  --cpr-background-border: #3f141b;
+  --cpr-background-box: #170b0e;
+  --cpr-background-chat-border: #7a2531;
+  --cpr-background-chat-card-block-before: #3f141b;
+  --cpr-background-chat-card-block: #7a2531;
+  --cpr-background-chat-card: #120709;
+  --cpr-background-chat-inline-roll: rgb(255 70 85 / 12%);
+  --cpr-background-chat: rgb(11 6 8 / 85%);
+  --cpr-background-code: #3f141b;
+  --cpr-background-content-link: #3f141b;
+  --cpr-background-cyberdeck-section-header: #3f141b;
+  --cpr-background-dialog-border: #7a2531;
+  --cpr-background-dialog-hr-gradient-start: #0b0608;
+  --cpr-background-dialog-hr-gradient-middle: #ff4655;
+  --cpr-background-dialog-hr-gradient-end: #0b0608;
+  --cpr-background-dialog-selected: #3f141b;
+  --cpr-background-editor-button: #170b0e;
+  --cpr-background-editor-button-active: #3f141b;
+  --cpr-background-editor-button-hover: #3f141b;
+  --cpr-background-editor-button-selected: #7a2531;
+  --cpr-background-editor-header: #170b0e;
+  --cpr-background-foundry-button: #170b0e;
+  --cpr-background-foundry-hover: #7a2531;
+  --cpr-background-foundry-input: #0e0608;
+  --cpr-background-header: #060304;
+  --cpr-background-item-dir-installed-header: rgb(63 20 27 / 60%);
+  --cpr-background-journal-blockquote: #170b0e;
+  --cpr-background-journal-info: rgb(94 246 255 / 15%);
+  --cpr-background-journal-secret-hidden-background: rgb(199 155 255 / 15%);
+  --cpr-background-journal-secret-hidden-border: #c79bff;
+  --cpr-background-pill: #3f141b;
+  --cpr-background-progress-border: #ff4655;
+  --cpr-background-progress-label: rgb(0 0 0 / 60%);
+  --cpr-background-progress: #fcee0a;
+  --cpr-background-row-even: #170b0e;
+  --cpr-background-row-odd: #120709;
+  --cpr-background-tab-active: #3f141b;
+  --cpr-background-tab-inactive: #0b0608;
+  --cpr-background-tab-underlay: #7a2531;
+  --cpr-background-toggle-checked: #ff4655;
+  --cpr-background-toggle-dot: #f5e9ea;
+  --cpr-background-toggle-unchecked: #3f141b;
+  --cpr-background-window: #0b0608;
+  --cpr-checkbox-disabled-color: #7d4a53;
+  --cpr-checkbox-unchecked-color: #c98d96;
+  --cpr-item-dir-border: rgb(122 37 49 / 60%);
+  --cpr-scrollbar: #7a2531;
+  --cpr-text-chat-failure: #ff4655;
+  --cpr-text-chat-normal: #f5e9ea;
+  --cpr-text-chat-success: #3fffa8;
+  --cpr-text-content-link-icon: #c98d96;
+  --cpr-text-dir-list: #f5e9ea;
+  --cpr-text-editor-button: #f5e9ea;
+  --cpr-text-editor-header: #f5e9ea;
+  --cpr-text-foundry-hint: #c98d96;
+  --cpr-text-foundry-hover: #ff4655;
+  --cpr-text-foundry-input: #f5e9ea;
+  --cpr-text-header-arrow: #ff4655;
+  --cpr-text-header-line-box: #e8c9cd;
+  --cpr-text-header-line: #ff4655;
+  --cpr-text-header: #f5e9ea;
+  --cpr-text-hint: #c98d96;
+  --cpr-text-icon-dimmed: #7d4a53;
+  --cpr-text-icon-highlight: #ff4655;
+  --cpr-text-icon-normal: #e8c9cd;
+  --cpr-text-input: #f5e9ea;
+  --cpr-text-journal-table-header: #f5e9ea;
+  --cpr-text-mook-header: #f5e9ea;
+  --cpr-text-mook-name: #f5e9ea;
+  --cpr-text-mook-normal: #f5e9ea;
+  --cpr-text-normal: #f5e9ea;
+  --cpr-text-placeholder: #7d4a53;
+  --cpr-text-pill: #f5e9ea;
+  --cpr-text-tab-highlight: #5ef6ff;
+  --cpr-text-tab-normal: #e8c9cd;
+  --cpr-text-window: #f5e9ea;
+  --cpr-icon-actor-image-overlay-border: #7a2531;
+  --cpr-icon-actor-image-overlay: #f5e9ea;
+  --cpr-dark-background: #0b0608;
+  --cpr-dark-header: #060304;
+  --cpr-dark-main: #7a2531;
+  --cpr-dark-red: #ff4655;
+  --cpr-dark-text-main: #f5e9ea;
+  --pvt-base-window: #0b0608;
+  --pvt-base-panel: #170b0e;
+  --pvt-base-input: #0e0608;
+  --pvt-base-row: #120709;
+  --pvt-base-text: #f5e9ea;
+  --pvt-base-muted: #c98d96;
+  --pvt-base-border: #7a2531;
+  --pvt-base-accent: #ff4655;
+  --pvt-base-header: #060304;
+  --pvt-base-highlight: #f5e9ea;
+  --pvt-base-on-accent: #120608;
+  --pvt-base-button: #170b0e;
+  --pvt-base-button-ink: #f5e9ea;
+  --pvt-base-button-border: #7a2531;
+  --pvt-custom-main: #3f141b;
+  --pvt-custom-on-main: #5ef6ff;
+  --pvt-custom-name: #e8c9cd;
+  --pvt-custom-badge-text: #f5e9ea;
+  --color-text-primary: #f5e9ea;
+  --color-text-dark-primary: #f5e9ea;
+  --color-shadow-highlight: #ff4655;
+  --color-border-light-1: #7a2531;
+  --color-border-light-primary: #7a2531;
+  --color-shadow-primary: #ff4655;
+  color-scheme: dark;
+}
+
+/* ---- Tier 2: window frame (scoped to the chosen RED windows) ---- */
+html.ros-red-sheets .application.cpr.actor:not(:has(.container-sheet)),
+html.ros-red-sheets .application.blackice,
+html.ros-red-sheets .application.demon,
+html.ros-red-containers .application.cpr.actor:has(.container-sheet),
+html.ros-red-items .application.cpr.item,
+html.ros-red-dialogs .application.cpr.dialog,
+html.ros-red-dialogs .application.cpr-dialog,
+html.ros-red-dialogs .application.cpr.ledger,
+html.ros-red-browser .application.cpr-document-browser {
+  border: 1px solid #ff4655; border-radius: 0;
+  box-shadow: 0 0 0 1px #2a0a10, 0 0 40px rgb(255 70 85 / 25%);
+}
+html.ros-red-sheets .application.cpr.actor:not(:has(.container-sheet)) > .window-header,
+html.ros-red-sheets .application.blackice > .window-header,
+html.ros-red-sheets .application.demon > .window-header,
+html.ros-red-containers .application.cpr.actor:has(.container-sheet) > .window-header,
+html.ros-red-items .application.cpr.item > .window-header,
+html.ros-red-dialogs .application.cpr.dialog > .window-header,
+html.ros-red-dialogs .application.cpr-dialog > .window-header,
+html.ros-red-dialogs .application.cpr.ledger > .window-header,
+html.ros-red-browser .application.cpr-document-browser > .window-header {
+  background: #060304; border-bottom: 1px solid #7a2531; color: #e8c9cd; border-radius: 0;
+}
+html.ros-red-sheets .application.cpr.actor:not(:has(.container-sheet)) > .window-header .window-title,
+html.ros-red-sheets .application.blackice > .window-header .window-title,
+html.ros-red-sheets .application.demon > .window-header .window-title,
+html.ros-red-containers .application.cpr.actor:has(.container-sheet) > .window-header .window-title,
+html.ros-red-items .application.cpr.item > .window-header .window-title,
+html.ros-red-dialogs .application.cpr.dialog > .window-header .window-title,
+html.ros-red-dialogs .application.cpr-dialog > .window-header .window-title,
+html.ros-red-dialogs .application.cpr.ledger > .window-header .window-title,
+html.ros-red-browser .application.cpr-document-browser > .window-header .window-title {
+  font-family: Rajdhani, 'Arial Narrow', sans-serif; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+html.ros-red-sheets .application.cpr.actor:not(:has(.container-sheet)) > .window-content,
+html.ros-red-sheets .application.blackice > .window-content,
+html.ros-red-sheets .application.demon > .window-content,
+html.ros-red-containers .application.cpr.actor:has(.container-sheet) > .window-content,
+html.ros-red-items .application.cpr.item > .window-content,
+html.ros-red-dialogs .application.cpr.dialog > .window-content,
+html.ros-red-dialogs .application.cpr-dialog > .window-content,
+html.ros-red-dialogs .application.cpr.ledger > .window-content,
+html.ros-red-browser .application.cpr-document-browser > .window-content {
+  background-color: #0b0608;
+  background-image: repeating-linear-gradient(0deg, rgb(255 70 85 / 3.5%) 0 1px, transparent 1px 4px);
+  scrollbar-color: #7a2531 transparent;
+}
+/* Pneuma's Cyberpunk Minimal chat skin takes its accent (lines, frames, links, roll totals) from
+   --cpr-background-chat-card-block, so it needs our bright red there; RED's own cards keep the dim red title bars. */
+html.ros-red-chat .chat-message.pneuma-theme-technical { --cpr-background-chat-card-block: #ff4655; }

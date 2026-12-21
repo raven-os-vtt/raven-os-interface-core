@@ -1,35 +1,113 @@
-# RAVEN//OS Interface Core v0.1.0 (prototype)
+# RAVEN//OS — Interface Core
 
-An opt-in **presentation-only** theme for custom Cyberpunk RED Foundry macros. This does not automatically restyle third-party modules or existing scripts. It does not use actor data, update documents, override hooks, or change macro behavior.
+The shared RAVEN//OS look for Cyberpunk RED on Foundry V13 (RED-Core 0.93+).
 
-## Install on Foundry v12
+![A character sheet with the RAVEN//OS look](.github/images/character-sheet.png)
 
-1. Back up the working macro(s) you plan to restyle.
-2. Extract `raven-os-interface-core/` into Foundry's User Data `Data/modules/` folder, alongside other module folders. Do not nest it twice.
-3. Have the server administrator restart Foundry if necessary for module discovery.
-4. In the world, open **Manage Modules**, enable **RAVEN//OS Interface Core**, and reload.
-5. Create a new SCRIPT macro and paste `examples/raven-demo-macro.js` to test.
-6. To style an existing macro, wrap its HTML content in `<section class="raven-ui" data-raven-theme="hq"> ... </section>` then add the component classes in the supplied CSS. Existing event handlers must remain attached to their original working selectors.
+## For players: the RED skin
 
-## What it deliberately does not do
+**Quickest way:** Configure Settings → RAVEN//OS — Interface Core → **Turn RAVEN//OS on or off** → **Turn all on**. That switches on every part below and, if you use Pneuma's Visual Tools, sets its chat cards to **Cyberpunk Minimal** so they take the look too. **Turn all off** switches everything off and puts your old chat style back. You can also switch single parts on or off in that window. Your Visual Tools window, sidebar and canvas themes are never changed.
 
-It does NOT automatically theme every Foundry dialog, override Paul's Pneuma modules, patch existing custom modules, change data or APIs, or inject JavaScript into application windows. Each owned macro is migrated incrementally.
+<img src=".github/images/setup-window.png" alt="The RAVEN//OS setup window" width="300"> <img src=".github/images/chat-cards.png" alt="Chat cards: normal rolls cyan, a rolled 10 yellow" width="220">
 
-## Themes
+**Or one part at a time:** Configure Settings → RAVEN//OS — Interface Core. Each switch gives one part of RED the RAVEN//OS look, on your screen only (off by default):
 
-Default/HQ red; `data-raven-theme="loadout"` amber; `net` cyan; `salvage` violet. Additional palette variants can be added in the CSS variables.
+- Character sheets (characters, mooks, Black ICE, demons)
+- Stash and shop sheets
+- Item sheets
+- Roll and prompt dialogs
+- Chat cards (RED's own, and Pneuma Visual Tools' Cyberpunk Minimal skins)
+- Item browser
+- Crew Tools windows (Pneuma's Player Hub, GM Dashboard, payouts: colours and frame only)
+
+Anything left off keeps RED's own Light or Dark theme. The skin only re-points RED's own `--cpr-*` colour variables on those windows and adds a window frame; it changes no RED template, data or behaviour.
+
+## Using RAVEN//OS in your own module (for Scott, Peri, or our next module)
+
+Your module keeps its own code and IDs; Interface Core only gives it the look. Three steps:
+
+**1. Depend on it** in your `module.json` (use `recommends` instead if your module should also work without it):
+
+```json
+"relationships": {
+  "requires": [
+    { "id": "raven-os-interface-core", "type": "module", "compatibility": { "minimum": "0.3.0" } }
+  ]
+}
+```
+
+**2. Put the `ros` class on your window**, and `ros-root` on your template's outer element:
+
+```js
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+class MyApp extends HandlebarsApplicationMixin(ApplicationV2) {
+  static DEFAULT_OPTIONS = {
+    classes: ['ros', 'mymod'],            // 'ros' = RAVEN//OS look; 'mymod' = your own scope for your own CSS
+    window: { title: 'RAVEN//OS — My Module' },
+  };
+  static PARTS = { main: { template: 'modules/my-module/templates/main.hbs' } };
+}
+```
+
+```hbs
+<div class="ros-root">
+  <h3 class="ros-hd">Concert systems</h3>
+  <div class="ros-row"><div class="top"><span class="nm">Stage lights</span><span class="where on">Online</span></div></div>
+  <footer class="ros-bottom">
+    <button type="button" class="ros-btn gear" data-action="start">Start set</button>
+    <span class="ros-status">Ready.</span>
+  </footer>
+</div>
+```
+
+Dialogs and macros work the same way: `DialogV2.prompt({ classes: ['ros'], content: '<div class="ros-root ros-pad">…</div>' })`.
+
+**3. Use the tokens for anything else.** Your own CSS (and UI you inject into RED's sheets or the token HUD) can use `var(--ros-red)`, `var(--ros-panel)`, `var(--ros-head)` and the rest, so a future colour change reaches you automatically. Don't copy the hex values.
+
+Run `game.modules.get('raven-os-interface-core').api.showKit()` to see every component. If your module should still work without Interface Core, check `game.modules.get('raven-os-interface-core')?.active` and leave out the `ros` class when it isn't.
+
+### What the classes are
+
+- **Tokens** on `:root`: `--ros-red`, `--ros-red-dim`, `--ros-red-deep`, `--ros-red-text`, `--ros-cyan`, `--ros-cyan-dim`, `--ros-amber`, `--ros-amber-dim`, `--ros-yellow`, `--ros-green`, `--ros-purple`, `--ros-bg`, `--ros-panel`, `--ros-panel2`, `--ros-text`, `--ros-soft`, `--ros-muted`, `--ros-dim`, `--ros-head` (Rajdhani), `--ros-body`.
+- **Components:** `ros-btn` (`gear` = the one yellow primary action, `set`, `stash`, `danger`, `dashed`, `small`), `ros-mini`, `ros-chip`, `ros-pill`, `ros-step`, `ros-hd` (`cyan`, `amber`, `yellow`), `ros-title`, `ros-row` (`stash`, `packed`, `ghost`; `.where` and `.over` notes), `ros-bagrow`, `ros-slot` / `ros-slots`, `ros-card`, `ros-top` / `ros-tabs` / `ros-tab`, `ros-fold`, `ros-panel` (`amber`), `ros-ctx` (right-click menu), `ros-overlay` / `ros-preview` / `ros-lockbox` / `ros-banner`, `ros-bottom` / `ros-status` / `ros-progress`, `#token-hud .ros-hud` / `.ros-hud-list`.
+- **Colours mean:** red chrome, light red destructive, yellow the one primary action, cyan bags and secondary actions, amber Stashes, green good / current, purple saved plan / hidden.
+- **UX rules** that go with the look (one primary action, say what happened in the status line, preview big changes, never hide a lock): see the Loadout Manager or ask Kieran for the `cpred-ui-style` notes.
+
+## With Pneuma's Visual Tools
+
+Visual Tools has its own skins (Windows, RED palette, canvas, sidebar, chat). Both modules work by setting RED's `--cpr-*` colour variables, so they share one mechanism:
+
+- **Chat:** the RAVEN//OS chat switch colours RED's own cards and Visual Tools' **Cyberpunk Minimal** chat skins, which read RED's variables by design. Pneuma Hub keeps its own palette.
+- **Windows:** a RED window you switched to RAVEN//OS, and every `ros` window, also gives Visual Tools' window variables (`--pvt-base-*`) our colours, so a player can run Pneuma's skin everywhere else and RAVEN//OS where they chose it.
+- Visual Tools' code is never changed or restyled.
+
+## API
+
+`game.modules.get('raven-os-interface-core').api`: `version`, `parts`, `isOn(part)`, `showKit()`, `openSetup()`, `turnAllOn()`, `turnAllOff()` (the last two return the status line as text).
+
+## Known limits
+
+- Foundry V13 and Cyberpunk RED-Core 0.93.x only.
+- Built and tested on Kieran's test copy of his group's world (GM and player). Not tested yet: Black ICE and demon sheets with the detail colours, Pneuma's GM Dashboard and payout windows, popped-out windows (Popout!), very narrow windows, Poor and Standard quality items, the Visual Tools chat skins other than Hub and Cyberpunk Minimal.
+- The "Ranged Weapon Skills" heading can wrap onto two lines on a narrow character sheet.
+- The HP and humanity colours come from the actor's data when a sheet is drawn, so they follow RED's own wound states.
+- Found something odd? [Open an issue](https://github.com/raven-os-vtt/raven-os-interface-core/issues) with a screenshot and which switches were on.
+
+## Credits
+
+Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`fonts/OFL-Rajdhani.txt`). Our own code: MIT (`LICENSE`).
 
 ## Changelog
 
-- **0.1.0** Initial CSS and Foundry v12 Dialog demo; opt-in styling, CSS-only animations, reduced-motion handling.
+- **0.6.0** First release. Setup window in Configure Settings: Turn all on (every part, plus Pneuma Visual Tools' chat cards to Cyberpunk Minimal), Turn all off (puts the old chat style back), or one part at a time; keeps an open Configure Settings window in step. Window close and pop-out icons show in `ros` windows again.
+- **0.5.1** HP amber when lightly wounded and glitching at mortally wounded or dead (like humanity under 10); chat totals cyan, crit success (rolled 10) yellow, crit failure (rolled 1) red.
+- **0.5.0** Kieran's round 1 notes: STAT values, skill Base and attack yellow; skill group names green; humanity purple (20s amber, 10s red, under 10 glitching); HP by RED's wound state (read from the actor, so it works with the Stat/Skill Counters box); cyberware categories purple, foundational ware green, installed options cyan; item type crumbs cyan, quality Excellent yellow / Standard cyan / Poor red, property chips green; roll dialog rows cyan, Spend LUCK yellow, situational modifiers + green / - red; gear amounts show the number, not the x. Small read-only script adds the markers CSS can't work out.
+- **0.4.0** Detail pass in the Loadout Manager's style on RED's windows (`styles/red-detail.css`): section bars, slot-card STAT boxes, Rajdhani numbers, colours by meaning (HP by wound state, money/IP amber, equipped green, rollable cyan, Confirm yellow, stash sheets amber, pinned/upgrades purple). New switch for Pneuma's Crew Tools windows (its own colour variables given ours; layout untouched).
+- **0.3.0** Works with Pneuma's Visual Tools: the chat switch also colours its Cyberpunk Minimal chat skins; RED windows on RAVEN//OS and `ros` windows give its window-skin variables our colours, and kit rules outrank its window skin. Guide for using RAVEN//OS in other modules.
+- **0.2.0** Rebuilt from the ground up for V13: per-player RED skin (six parts), the shared `ros-*` kit, bundled Rajdhani. Replaces 0.1.0's `.raven-ui` / `rv-*` styles entirely (nothing in the world used them).
+- **0.1.0** V12 prototype (CSS only).
 
-## Compatibility
-
-Designed against Foundry v12 `Dialog` and Foundry module style loading documentation. **Not run or tested in the user's Foundry environment.**
-
----
-
-## Install from GitHub
+## Install
 
 Manifest URL for Foundry's **Install Module**:
 
@@ -37,4 +115,4 @@ Manifest URL for Foundry's **Install Module**:
 https://github.com/raven-os-vtt/raven-os-interface-core/releases/latest/download/module.json
 ```
 
-Releases: on GitHub, **Draft a new release** with tag `v<version>` matching `module.json`, then Publish; the workflow attaches the files. Untested versions go out as **pre-releases**. MIT licensed.
+Releases: on GitHub, **Draft a new release** with tag `v<version>` matching `module.json`, then Publish; the workflow attaches the files. Untested versions go out as **pre-releases**.

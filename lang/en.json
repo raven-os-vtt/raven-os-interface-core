@@ -1,0 +1,48 @@
+{
+  "RAVEN_OS_CORE": {
+    "settings": {
+      "sheets": {
+        "name": "RAVEN//OS look: character sheets",
+        "hint": "Character, mook, Black ICE and demon sheets. Only on your screen; off shows RED's own Light or Dark theme."
+      },
+      "containers": {
+        "name": "RAVEN//OS look: stash and shop sheets",
+        "hint": "Container sheets (stashes, shops, loot). Only on your screen."
+      },
+      "items": {
+        "name": "RAVEN//OS look: item sheets",
+        "hint": "Weapon, armor, gear, cyberware and other item sheets. Only on your screen."
+      },
+      "dialogs": {
+        "name": "RAVEN//OS look: roll and prompt dialogs",
+        "hint": "RED's roll windows, confirm prompts and the ledger. Only on your screen."
+      },
+      "chat": {
+        "name": "RAVEN//OS look: chat cards",
+        "hint": "RED's roll and damage cards in chat, and Pneuma Visual Tools' \"Cyberpunk Minimal\" chat skins (choose one under Visual Tools → Chat card skin). Pneuma Hub keeps its own colours. Only on your screen."
+      },
+      "browser": {
+        "name": "RAVEN//OS look: item browser",
+        "hint": "RED's compendium item browser. Only on your screen."
+      },
+      "crewtools": {
+        "name": "RAVEN//OS look: Crew Tools windows",
+        "hint": "Pneuma's Crew Tools windows (Player Hub, GM Dashboard, payouts). Colours and frame only; its layout and buttons work as before. Only on your screen."
+      }
+    },
+    "setup": {
+      "menuName": "RAVEN//OS setup",
+      "menuLabel": "Turn RAVEN//OS on or off",
+      "menuHint": "One click turns the RAVEN//OS look on for every part below and sets Pneuma Visual Tools' chat cards to Cyberpunk Minimal; one click turns it all off again and puts your chat style back. Only on your screen."
+    },
+    "parts": {
+      "sheets": "Character sheets",
+      "containers": "Stash and shop sheets",
+      "items": "Item sheets",
+      "dialogs": "Roll and prompt dialogs",
+      "chat": "Chat cards",
+      "browser": "Item browser",
+      "crewtools": "Crew Tools windows"
+    }
+  }
+}

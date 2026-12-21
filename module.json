@@ -1,19 +1,45 @@
 {
   "id": "raven-os-interface-core",
-  "title": "RAVEN//OS Interface Core",
-  "description": "Presentation-only animated Cyberpunk RED interface styles for custom Foundry macros. Opt-in via .raven-ui wrapper.",
-  "version": "0.1.0",
+  "title": "RAVEN//OS — Interface Core",
+  "description": "The shared RAVEN//OS look for Cyberpunk RED: each player can switch the look on for RED's sheets, item sheets, dialogs, chat cards and item browser, and any module or macro can use its ros-* styles.",
+  "version": "0.6.0",
   "authors": [
     {
-      "name": "Campaign UI Workshop"
+      "name": "Cyberpunk RED campaign custom module (Kieran)"
     }
   ],
   "compatibility": {
-    "minimum": "12",
-    "verified": "12"
+    "minimum": "13",
+    "verified": "13"
   },
-  "styles": [
-    "styles/raven-os.css"
+  "relationships": {
+    "systems": [
+      {
+        "id": "cyberpunk-red-core",
+        "type": "system",
+        "compatibility": {
+          "minimum": "0.93.0",
+          "verified": "0.93.2"
+        }
+      }
+    ],
+    "recommends": [
+      {
+        "id": "pneuma-visualtools",
+        "type": "module",
+        "reason": "RAVEN//OS chat cards use Visual Tools' Cyberpunk Minimal chat skin; both skins can be on together."
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
   ],
   "url": "https://github.com/raven-os-vtt/raven-os-interface-core",
   "manifest": "https://github.com/raven-os-vtt/raven-os-interface-core/releases/latest/download/module.json",

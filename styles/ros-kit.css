@@ -1,0 +1,220 @@
+/* RAVEN//OS — Interface Core: shared kit (the cpred-ui-style look, from Loadout Manager 0.3.10).
+ * Use: give a window (or any wrapper) the class "ros", then the ros-* classes below.
+ * Loaded unlayered by scripts/main.js. Component rules use .ros.ros (doubled on purpose) so they outrank Pneuma
+ * Visual Tools' window skin, which is also unlayered.
+ * Nothing here applies outside .ros, except the --ros-* tokens on :root and the token HUD list (#token-hud .ros-hud).
+ * Colour meanings: red = chrome / default, light red text = destructive, yellow = the one primary action,
+ * cyan = bags and secondary actions, amber = Stashes / storage, green = good / current, purple = saved plan / hidden. */
+
+/* ---- Rajdhani, bundled (SIL OFL 1.1, fonts/OFL-Rajdhani.txt) ---- */
+@font-face { font-family: Rajdhani; font-style: normal; font-weight: 500; font-display: swap; src: url('../fonts/rajdhani-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: Rajdhani; font-style: normal; font-weight: 600; font-display: swap; src: url('../fonts/rajdhani-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: Rajdhani; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/rajdhani-latin-700-normal.woff2') format('woff2'); }
+
+/* ---- Tokens: global, prefixed. Injected UI (sheet rows, HUD buttons) can use these directly. ---- */
+:root {
+  --ros-red: #ff4655; --ros-red-dim: #7a2531; --ros-red-deep: #3f141b; --ros-red-text: #ff8a95;
+  --ros-cyan: #5ef6ff; --ros-cyan-dim: #145a63;
+  --ros-amber: #ffa940; --ros-amber-dim: #6b4413;
+  --ros-yellow: #fcee0a; --ros-green: #3fffa8; --ros-purple: #c79bff;
+  --ros-bg: #0b0608; --ros-panel: #170b0e; --ros-panel2: #120709;
+  --ros-text: #f5e9ea; --ros-soft: #e8c9cd; --ros-muted: #c98d96; --ros-dim: #7d4a53;
+  --ros-head: Rajdhani, 'Arial Narrow', sans-serif;
+  --ros-body: Inter, system-ui, sans-serif;
+}
+
+/* ---- Pneuma Visual Tools bridge (.ros.ros.ros on purpose: outranks its html[data-pvt-base] window rule) ---- */
+.ros.ros.ros {
+  /* its Windows skin styles every window's buttons, fields and background through
+     these variables. Giving them our colours keeps a .ros window RAVEN//OS when a player also uses Pneuma's skin. */
+  --pvt-base-window: var(--ros-bg); --pvt-base-panel: var(--ros-panel); --pvt-base-input: #0e0608; --pvt-base-row: var(--ros-panel2);
+  --pvt-base-text: var(--ros-text); --pvt-base-muted: var(--ros-muted); --pvt-base-border: var(--ros-red-dim); --pvt-base-accent: var(--ros-red);
+  --pvt-base-header: #060304; --pvt-base-highlight: var(--ros-text); --pvt-base-on-accent: #120608;
+  --pvt-base-button: #1a0a0e; --pvt-base-button-ink: var(--ros-text); --pvt-base-button-border: var(--ros-red-dim);
+  --color-text-primary: var(--ros-text); --color-text-dark-primary: var(--ros-text);
+}
+
+/* ---- Scope: short names inside .ros, as in the Loadout Manager ---- */
+.ros {
+  --red: var(--ros-red); --red-dim: var(--ros-red-dim); --red-deep: var(--ros-red-deep);
+  --cyan: var(--ros-cyan); --cyan-dim: var(--ros-cyan-dim); --amber: var(--ros-amber); --amber-dim: var(--ros-amber-dim);
+  --yellow: var(--ros-yellow); --green: var(--ros-green); --purple: var(--ros-purple);
+  --bg: var(--ros-bg); --panel: var(--ros-panel); --panel2: var(--ros-panel2);
+  --text: var(--ros-text); --soft: var(--ros-soft); --muted: var(--ros-muted); --dim: var(--ros-dim);
+  --head: var(--ros-head);
+}
+.ros.application { border: 1px solid var(--red); border-radius: 0; box-shadow: 0 0 0 1px #2a0a10, 0 0 40px rgba(255, 70, 85, .25); }
+.ros.application > .window-header { background: #060304; border-bottom: 1px solid var(--red-dim); color: var(--soft); border-radius: 0; }
+.ros.application > .window-header .window-title { font: 700 15px var(--head); letter-spacing: .08em; text-transform: uppercase; }
+.ros.application > .window-content { padding: 0; background: var(--bg); color: var(--text); }
+
+/* DialogV2 footer buttons (Foundry's own) get the ros-btn look; the default one is the primary. */
+.ros.application .form-footer { gap: 8px; padding: 8px 14px 10px; background: #080405; border-top: 1px solid var(--red-dim); }
+.ros.application .form-footer button { height: 34px; border: 1px solid var(--red-dim); border-radius: 0; background: #1a0a0e; color: var(--text); font: 700 13px var(--head); letter-spacing: .08em; text-transform: uppercase; line-height: 1;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.ros.application .form-footer button:hover { border-color: var(--red); box-shadow: inset 0 0 12px rgba(255, 70, 85, .35); }
+
+/* Content root: put this on the template's outer element (or on any wrapper in a dialog or macro). */
+.ros.ros .ros-root, .ros-root.ros { position: relative; display: flex; flex-direction: column; min-height: 100%; font: 13px/1.35 var(--ros-body); color: var(--text);
+  background: var(--bg) repeating-linear-gradient(0deg, rgba(255, 70, 85, .035) 0 1px, transparent 1px 4px); }
+.ros.ros .ros-pad { padding: 8px 14px; }
+.ros.ros button:not([class*="fa-"]) { font-family: inherit; } /* icon buttons (window close, popout) keep Font Awesome */
+.ros.ros .ros-sr { position: absolute; left: -9999px; }
+.ros.ros select, .ros.ros input[type="text"], .ros.ros input[type="number"], .ros.ros input[type="search"] {
+  height: 30px; background: #0e0608; color: var(--text); border: 1px solid var(--red-dim); border-radius: 0; font: 600 12px var(--ros-body); padding: 0 6px; }
+.ros.ros input[type="checkbox"] { accent-color: var(--red); width: 16px; height: 16px; margin: 0; }
+.ros.ros :focus-visible { outline: 1px solid var(--cyan); outline-offset: 1px; }
+.ros, .ros * { scrollbar-width: thin; scrollbar-color: var(--red-dim) transparent; }
+.ros.ros .ros-scroll { overflow-y: auto; min-height: 0; }
+
+/* ---- Headings and notes ---- */
+.ros.ros .ros-hd { margin: 8px 0 6px; padding: 0 0 3px; border-bottom: 1px solid var(--red-dim); font: 700 14px var(--head); letter-spacing: .16em; text-transform: uppercase; color: var(--red); text-shadow: 0 0 8px rgba(255, 70, 85, .55); }
+.ros.ros .ros-hd.cyan { color: var(--cyan); border-color: var(--cyan-dim); text-shadow: 0 0 8px rgba(94, 246, 255, .5); }
+.ros.ros .ros-hd.amber { color: var(--amber); border-color: var(--amber-dim); text-shadow: 0 0 8px rgba(255, 169, 64, .5); }
+.ros.ros .ros-hd.yellow { color: var(--yellow); border-color: #5a5205; text-shadow: none; }
+.ros.ros .ros-hdrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ros.ros .ros-hdrow .ros-hd { flex: 1; }
+.ros.ros .ros-note { margin: 4px 0; font-size: 11px; color: var(--muted); }
+.ros.ros .ros-empty { margin: 4px 0; font-size: 12px; color: var(--dim); }
+.ros.ros .ros-title { font: 700 24px var(--head); letter-spacing: .08em; color: var(--red); text-shadow: 0 0 10px rgba(255, 70, 85, .8); white-space: nowrap; }
+.ros.ros .ros-title span { color: var(--cyan); text-shadow: 0 0 10px rgba(94, 246, 255, .8); }
+
+/* ---- Buttons. Foundry's button style leaks in, so every one sets width, line-height and alignment. ---- */
+.ros.ros .ros-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border: 1px solid var(--red-dim); border-radius: 0; background: #1a0a0e; color: var(--text);
+  font: 700 13px var(--head); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; white-space: nowrap; width: auto; line-height: 1;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.ros.ros .ros-btn:hover:not(:disabled) { border-color: var(--red); box-shadow: inset 0 0 12px rgba(255, 70, 85, .35); }
+.ros.ros .ros-btn:disabled { opacity: .35; cursor: not-allowed; }
+.ros.ros .ros-btn.small { height: 28px; padding: 0 10px; font-size: 12px; }
+.ros.ros .ros-btn.primary, .ros.ros .ros-btn.on { border-color: var(--red); }
+.ros.ros .ros-btn.on { color: var(--red); }
+.ros.ros .ros-btn.gear { height: 44px; padding: 0 30px; background: var(--yellow); color: #120608; border-color: var(--yellow); font-size: 18px; letter-spacing: .18em; box-shadow: 0 0 18px rgba(252, 238, 10, .35); }
+.ros.ros .ros-btn.gear:hover:not(:disabled) { background: #fff35a; }
+.ros.ros .ros-btn.set { border-color: var(--cyan-dim); color: var(--cyan); }
+.ros.ros .ros-btn.set:hover:not(:disabled) { border-color: var(--cyan); box-shadow: inset 0 0 12px rgba(94, 246, 255, .3); }
+.ros.ros .ros-btn.stash { border-color: var(--amber-dim); color: var(--amber); }
+.ros.ros .ros-btn.stash:hover:not(:disabled) { border-color: var(--amber); box-shadow: inset 0 0 12px rgba(255, 169, 64, .3); }
+.ros.ros .ros-btn.danger { border-color: var(--red); color: var(--ros-red-text); }
+.ros.ros .ros-btn.dashed { border-style: dashed; width: 100%; margin-top: 4px; }
+
+.ros.ros .ros-mini, .ros.ros .ros-chip { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 8px; border: 1px solid var(--red-dim); border-radius: 0; background: transparent; color: var(--soft); font: 600 11px var(--ros-body); cursor: pointer; white-space: nowrap; width: auto; line-height: 1; }
+.ros.ros .ros-mini:hover:not(:disabled) { border-color: var(--red); }
+.ros.ros .ros-mini.bad { color: var(--ros-red-text); border-color: #5a2730; }
+.ros.ros .ros-mini.cyan { color: var(--cyan); border-color: var(--cyan-dim); background: #061a1f; }
+.ros.ros .ros-mini.amber { color: var(--amber); border-color: var(--amber-dim); background: #1f1406; }
+.ros.ros .ros-chip:disabled { color: var(--dim); cursor: default; }
+.ros.ros .ros-chip.on { border-color: var(--purple); background: #241a33; color: #d9c2ff; }
+.ros.ros .ros-pill { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 10px; border: 1px solid var(--red-dim); border-radius: 0; background: transparent; color: var(--muted); font: 600 11px var(--ros-body); cursor: pointer; width: auto; line-height: 1; }
+.ros.ros .ros-pill.on { background: var(--red); border-color: var(--red); color: #120608; }
+.ros.ros .ros-pill.cyan.on { background: var(--cyan); border-color: var(--cyan); }
+.ros.ros .ros-pill.amber.on { background: var(--amber); border-color: var(--amber); color: #120a02; }
+.ros.ros .ros-pill:disabled { opacity: .4; cursor: not-allowed; }
+.ros.ros .ros-step { width: 24px; height: 22px; padding: 0; border: 1px solid var(--red-dim); border-radius: 0; background: #1d0c10; color: var(--text); cursor: pointer; line-height: 1; flex: none; }
+.ros.ros .ros-step:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ---- Top bar and tabs ---- */
+.ros.ros .ros-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--red-dim); }
+.ros.ros .ros-tabs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; overflow-x: auto; }
+.ros.ros .ros-tab { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--soft);
+  font: 700 15px var(--head); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; white-space: nowrap; width: auto; line-height: 1; }
+.ros.ros .ros-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); text-shadow: 0 0 10px rgba(94, 246, 255, .7); }
+.ros.ros .ros-tab .thumb { position: relative; width: 28px; height: 28px; flex: none; border-radius: 50%; border: 2px solid var(--red-dim); background: #0e0608; display: flex; align-items: center; justify-content: center; font: 700 11px var(--head); color: var(--muted); }
+.ros.ros .ros-tab .thumb img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 0; }
+.ros.ros .ros-tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
+.ros.ros .ros-tab .thumb .dot { position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; border: 2px solid var(--bg); }
+.ros.ros .ros-tab .dot.stash { background: var(--amber); } .ros.ros .ros-tab .dot.bad { background: var(--red); }
+.ros.ros .ros-tab.active .thumb { border-color: var(--cyan); }
+.ros.ros .ros-tab.current .thumb { border-color: var(--green); box-shadow: 0 0 10px rgba(63, 255, 168, .75); }
+
+/* ---- Folds (caret + heading) ---- */
+.ros.ros .ros-fold { height: 30px; width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--red-dim); border-radius: 0; background: transparent; color: var(--red);
+  font: 700 14px var(--head); letter-spacing: .16em; text-transform: uppercase; text-align: left; cursor: pointer; line-height: 1; text-shadow: 0 0 8px rgba(255, 70, 85, .55); }
+.ros.ros .ros-fold small { color: var(--dim); text-transform: none; letter-spacing: 0; font: 400 11px var(--ros-body); text-shadow: none; }
+
+/* ---- Rows: name left, where/state right, notes on their own line ---- */
+.ros.ros .ros-row { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; margin-bottom: 4px; padding: 7px 10px; background: var(--panel2); border: 1px solid var(--red-deep); color: var(--text); text-align: left; width: 100%; height: auto; line-height: 1.2; }
+.ros.ros button.ros-row, .ros.ros .ros-row[data-action] { cursor: pointer; }
+.ros.ros .ros-row:hover { border-color: var(--red-dim); }
+.ros.ros .ros-row .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.ros.ros .ros-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ros.ros .ros-row small { color: var(--muted); }
+.ros.ros .ros-row.ghost { border-style: dashed; border-color: #5a5205; background: transparent; }
+.ros.ros .ros-row.ghost .nm { color: var(--muted); }
+.ros.ros .ros-row.stash { background: #1f1406; border-color: var(--amber-dim); }
+.ros.ros .ros-row.packed { margin-left: 12px; width: calc(100% - 12px); border-left: 2px solid var(--cyan-dim); }
+.ros.ros .where { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); }
+.ros.ros .where.on { color: var(--green); } .ros.ros .where.stash { color: var(--amber); } .ros.ros .where.bag { color: var(--cyan); } .ros.ros .where.missing { color: var(--ros-red-text); }
+.ros.ros .over { display: block; font: 600 10.5px var(--ros-body); color: var(--yellow); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ros.ros .over.note { color: var(--muted); font-weight: 500; }
+.ros.ros img.ros-ico { display: inline-block; flex: none; width: 18px; height: 18px; max-width: none; margin: 0 6px 0 0; vertical-align: -4px; object-fit: cover; border: 1px solid var(--red-dim); border-radius: 0; background: #000; }
+.ros.ros .nm:has(> .ros-ico) { display: flex; align-items: center; min-width: 0; }
+
+/* ---- Bag rows (cyan group header + indented contents) ---- */
+.ros.ros .ros-bagrow { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; margin-top: 6px; padding: 0 8px; background: transparent; border: 0; border-bottom: 1px solid var(--cyan-dim); border-radius: 0; color: var(--cyan); text-align: left; cursor: pointer;
+  font: 700 12px var(--head); letter-spacing: .12em; text-transform: uppercase; line-height: 1; }
+.ros.ros .ros-bagrow:hover { background: rgba(94, 246, 255, .06); }
+.ros.ros .ros-bagrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ros.ros .ros-bagrow .load { font: 600 11px var(--head); letter-spacing: .06em; color: var(--cyan-dim); text-transform: none; }
+
+/* ---- Slot cards (corner brackets) ---- */
+.ros.ros .ros-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ros.ros .ros-slots.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ros.ros .ros-slot { position: relative; min-height: 58px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 6px 10px; text-align: left; cursor: pointer; background: var(--panel); border: 1px solid #5c1c26; border-radius: 0; color: var(--text); width: auto; height: auto; line-height: 1.2; }
+.ros.ros .ros-slot::before, .ros.ros .ros-slot::after { content: ""; position: absolute; width: 8px; height: 8px; pointer-events: none; }
+.ros.ros .ros-slot::before { left: -1px; top: -1px; border-left: 2px solid var(--red); border-top: 2px solid var(--red); }
+.ros.ros .ros-slot::after { right: -1px; bottom: -1px; border-right: 2px solid var(--red); border-bottom: 2px solid var(--red); }
+.ros.ros .ros-slot:hover { box-shadow: 0 0 14px rgba(255, 70, 85, .35), inset 0 0 10px rgba(255, 70, 85, .15); }
+.ros.ros .ros-slot.empty { background: #0d0608; border-style: dashed; border-color: #3a1219; }
+.ros.ros .ros-slot .lbl { font: 600 10px var(--ros-body); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ros.ros .ros-slot .nm { font: 600 13px var(--ros-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* ---- Card (angled panel) ---- */
+.ros.ros .ros-card { padding: 10px 12px; background: var(--panel); border: 1px solid #5c1c26; border-left: 3px solid var(--red); box-shadow: inset 0 0 24px rgba(255, 70, 85, .08);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+
+/* ---- Dropdown panel (cyan; .amber for Stashes). Position it yourself; close on outside click. ---- */
+.ros.ros .ros-panel { position: absolute; z-index: 8; width: 380px; max-height: 60%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: #0b1114; border: 1px solid var(--cyan);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .6), 0 0 18px rgba(94, 246, 255, .2); }
+.ros.ros .ros-panel.amber { background: #140e08; border-color: var(--amber); box-shadow: 0 8px 30px rgba(0, 0, 0, .6), 0 0 18px rgba(255, 169, 64, .2); }
+
+/* ---- Right-click menu ---- */
+.ros.ros .ros-ctx { position: absolute; z-index: 20; width: 250px; padding: 4px; display: flex; flex-direction: column; background: #12070a; border: 1px solid var(--red); box-shadow: 0 8px 30px rgba(0, 0, 0, .7), 0 0 16px rgba(255, 70, 85, .3); }
+.ros.ros .ros-ctx .ttl { padding: 5px 8px; font: 700 13px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--red); border-bottom: 1px solid var(--red-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ros.ros .ros-ctx .sec { padding: 6px 8px 2px; font: 700 10px var(--head); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.ros.ros .ros-ctx button { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 28px; height: auto; padding: 4px 8px; border: 0; border-radius: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; font: 500 12px var(--ros-body); width: 100%; line-height: 1.2; }
+.ros.ros .ros-ctx button:hover:not(:disabled) { background: var(--red-deep); }
+.ros.ros .ros-ctx button:disabled { color: var(--dim); cursor: default; }
+.ros.ros .ros-ctx button.cyan { color: var(--cyan); } .ros.ros .ros-ctx button.amber { color: var(--amber); }
+.ros.ros .ros-ctx button.purple { color: #d9c2ff; } .ros.ros .ros-ctx button.bad { color: var(--ros-red-text); }
+.ros.ros .ros-ctx button.fold { justify-content: space-between; }
+.ros.ros .ros-ctx button.sub { flex-direction: column; align-items: flex-start; gap: 2px; padding-left: 22px; font-size: 12px; border-left: 2px solid var(--red-deep); }
+.ros.ros .ros-ctx button.sub.cyan { border-left-color: var(--cyan-dim); } .ros.ros .ros-ctx button.sub.amber { border-left-color: var(--amber-dim); }
+.ros.ros .ros-ctx button .why { display: block; font-size: 10.5px; line-height: 1.25; color: var(--dim); white-space: normal; }
+.ros.ros .ros-ctx p { margin: 3px 0 2px; padding: 4px 8px 0; border-top: 1px solid var(--red-deep); font-size: 10.5px; color: var(--muted); }
+
+/* ---- Overlays: preview / confirm panel, and a full lock with a banner ---- */
+.ros.ros .ros-overlay { position: absolute; inset: 0; z-index: 5; display: flex; justify-content: flex-end; background: rgba(3, 1, 2, .72); }
+.ros.ros .ros-preview { width: min(520px, 100%); display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: #12070a; border-left: 1px solid var(--yellow); overflow-y: auto; }
+.ros.ros .ros-preview p { margin: 0; line-height: 1.45; } .ros.ros .ros-preview p.bad { color: var(--ros-red-text); }
+.ros.ros .ros-overlay.lock { justify-content: center; align-items: center; }
+.ros.ros .ros-lockbox { max-width: 380px; padding: 18px 24px; background: var(--panel); border: 1px solid var(--red); text-align: center; }
+.ros.ros .ros-lockbox b { font: 700 16px var(--head); letter-spacing: .1em; color: var(--ros-red-text); }
+.ros.ros .ros-banner { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #2a0f14; border-bottom: 1px solid var(--red); }
+
+/* ---- Footer: primary action first, status right ---- */
+.ros.ros .ros-bottom { flex: none; margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--red-dim); background: #080405; flex-wrap: wrap; }
+.ros.ros .ros-status { flex: 1; min-width: 160px; text-align: right; font-size: 12px; color: var(--soft); }
+.ros.ros .ros-status .ros-mini { margin-left: 6px; color: var(--cyan); border-color: var(--cyan-dim); }
+.ros.ros .ros-progress { width: 160px; height: 6px; background: #2a0f15; }
+.ros.ros .ros-progress > span { display: block; height: 6px; background: var(--yellow); transition: width .3s; }
+@media (prefers-reduced-motion: reduce) { .ros.ros .ros-progress > span { transition: none; } }
+
+/* ---- Token HUD button with a hover list (outside any window, so under #token-hud) ---- */
+#token-hud .ros-hud { position: relative; }
+#token-hud .ros-hud .ros-hud-list { display: none; position: absolute; left: calc(100% + 6px); top: -6px; z-index: 50; width: 210px; padding: 4px; flex-direction: column; gap: 2px; pointer-events: auto;
+  background: #12070a; border: 1px solid var(--ros-red); box-shadow: 0 8px 24px rgba(0, 0, 0, .7), 0 0 14px rgba(255, 70, 85, .3); }
+#token-hud .ros-hud:hover .ros-hud-list, #token-hud .ros-hud:focus-within .ros-hud-list { display: flex; }
+#token-hud .ros-hud-list .hd { padding: 3px 6px; font: 700 11px var(--ros-head); letter-spacing: .14em; text-transform: uppercase; color: var(--ros-red); }
+#token-hud .ros-hud-list .ft { padding: 4px 6px 2px; border-top: 1px solid var(--ros-red-deep); font: 400 10px var(--ros-body); color: var(--ros-muted); }
+#token-hud .ros-hud-list button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 32px; margin: 0; padding: 0 6px; background: transparent; border: 0; color: var(--ros-text); font: 600 13px var(--ros-body); text-align: left; cursor: pointer; line-height: 1; }
+#token-hud .ros-hud-list button:hover { background: var(--ros-red-deep); }
