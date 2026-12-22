@@ -1,8 +1,18 @@
 # RAVEN//OS — Interface Core
 
-The shared RAVEN//OS look for Cyberpunk RED on Foundry V13 (RED-Core 0.93+).
+The shared RAVEN//OS look for **Cyberpunk RED** (RED-Core) on **Foundry VTT V13**. Each player can switch it on for RED's sheets, dialogs, chat cards and item browser on their own screen, and other modules can use its styles.
 
 ![A character sheet with the RAVEN//OS look](.github/images/character-sheet.png)
+
+## Install
+
+In Foundry: **Add-on Modules → Install Module**, paste this manifest URL, then enable the module in your world:
+
+```
+https://github.com/raven-os-vtt/raven-os-interface-core/releases/latest/download/module.json
+```
+
+Needs Foundry VTT V13 and Cyberpunk RED-Core 0.93.x (tested on 13.351 + 0.93.2). Nothing else is required. Updates arrive through Foundry's normal **Update** button.
 
 ## For players: the RED skin
 
@@ -22,7 +32,7 @@ The shared RAVEN//OS look for Cyberpunk RED on Foundry V13 (RED-Core 0.93+).
 
 Anything left off keeps RED's own Light or Dark theme. The skin only re-points RED's own `--cpr-*` colour variables on those windows and adds a window frame; it changes no RED template, data or behaviour.
 
-## Using RAVEN//OS in your own module (for Scott, Peri, or our next module)
+## For module authors: using RAVEN//OS in your own module
 
 Your module keeps its own code and IDs; Interface Core only gives it the look. Three steps:
 
@@ -73,7 +83,7 @@ Run `game.modules.get('raven-os-interface-core').api.showKit()` to see every com
 - **Tokens** on `:root`: `--ros-red`, `--ros-red-dim`, `--ros-red-deep`, `--ros-red-text`, `--ros-cyan`, `--ros-cyan-dim`, `--ros-amber`, `--ros-amber-dim`, `--ros-yellow`, `--ros-green`, `--ros-purple`, `--ros-bg`, `--ros-panel`, `--ros-panel2`, `--ros-text`, `--ros-soft`, `--ros-muted`, `--ros-dim`, `--ros-head` (Rajdhani), `--ros-body`.
 - **Components:** `ros-btn` (`gear` = the one yellow primary action, `set`, `stash`, `danger`, `dashed`, `small`), `ros-mini`, `ros-chip`, `ros-pill`, `ros-step`, `ros-hd` (`cyan`, `amber`, `yellow`), `ros-title`, `ros-row` (`stash`, `packed`, `ghost`; `.where` and `.over` notes), `ros-bagrow`, `ros-slot` / `ros-slots`, `ros-card`, `ros-top` / `ros-tabs` / `ros-tab`, `ros-fold`, `ros-panel` (`amber`), `ros-ctx` (right-click menu), `ros-overlay` / `ros-preview` / `ros-lockbox` / `ros-banner`, `ros-bottom` / `ros-status` / `ros-progress`, `#token-hud .ros-hud` / `.ros-hud-list`.
 - **Colours mean:** red chrome, light red destructive, yellow the one primary action, cyan bags and secondary actions, amber Stashes, green good / current, purple saved plan / hidden.
-- **UX rules** that go with the look (one primary action, say what happened in the status line, preview big changes, never hide a lock): see the Loadout Manager or ask Kieran for the `cpred-ui-style` notes.
+- **UX rules** that go with the look (one primary action, say what happened in the status line, preview big changes, never hide a lock): see the [Loadout Manager](https://github.com/raven-os-vtt/cpr-loadout-manager) for a worked example, or open an issue to ask.
 
 ## With Pneuma's Visual Tools
 
@@ -91,7 +101,7 @@ Visual Tools has its own skins (Windows, RED palette, canvas, sidebar, chat). Bo
 ## Known limits
 
 - Foundry V13 and Cyberpunk RED-Core 0.93.x only.
-- Built and tested on Kieran's test copy of his group's world (GM and player). Not tested yet: Black ICE and demon sheets with the detail colours, Pneuma's GM Dashboard and payout windows, popped-out windows (Popout!), very narrow windows, Poor and Standard quality items, the Visual Tools chat skins other than Hub and Cyberpunk Minimal.
+- Built and tested in one long-running campaign world (GM and player). Not tested yet: Black ICE and demon sheets with the detail colours, Pneuma's GM Dashboard and payout windows, popped-out windows (Popout!), very narrow windows, Poor and Standard quality items, the Visual Tools chat skins other than Hub and Cyberpunk Minimal.
 - The "Ranged Weapon Skills" heading can wrap onto two lines on a narrow character sheet.
 - The HP and humanity colours come from the actor's data when a sheet is drawn, so they follow RED's own wound states.
 - Found something odd? [Open an issue](https://github.com/raven-os-vtt/raven-os-interface-core/issues) with a screenshot and which switches were on.
@@ -106,18 +116,17 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 - **0.7.0** Turn all on also gives Pneuma Visual Tools RAVEN//OS themes for its Windows, Sidebar and Canvas controls (and turns its visual skinning on); Turn all off puts back each Visual Tools setting it changed, unless you changed it since.
 - **0.6.0** First release. Setup window in Configure Settings: Turn all on (every part, plus Pneuma Visual Tools' chat cards to Cyberpunk Minimal), Turn all off (puts the old chat style back), or one part at a time; keeps an open Configure Settings window in step. Window close and pop-out icons show in `ros` windows again.
 - **0.5.1** HP amber when lightly wounded and glitching at mortally wounded or dead (like humanity under 10); chat totals cyan, crit success (rolled 10) yellow, crit failure (rolled 1) red.
-- **0.5.0** Kieran's round 1 notes: STAT values, skill Base and attack yellow; skill group names green; humanity purple (20s amber, 10s red, under 10 glitching); HP by RED's wound state (read from the actor, so it works with the Stat/Skill Counters box); cyberware categories purple, foundational ware green, installed options cyan; item type crumbs cyan, quality Excellent yellow / Standard cyan / Poor red, property chips green; roll dialog rows cyan, Spend LUCK yellow, situational modifiers + green / - red; gear amounts show the number, not the x. Small read-only script adds the markers CSS can't work out.
+- **0.5.0** Colour round 1: STAT values, skill Base and attack yellow; skill group names green; humanity purple (20s amber, 10s red, under 10 glitching); HP by RED's wound state (read from the actor, so it works with the Stat/Skill Counters box); cyberware categories purple, foundational ware green, installed options cyan; item type crumbs cyan, quality Excellent yellow / Standard cyan / Poor red, property chips green; roll dialog rows cyan, Spend LUCK yellow, situational modifiers + green / - red; gear amounts show the number, not the x. Small read-only script adds the markers CSS can't work out.
 - **0.4.0** Detail pass in the Loadout Manager's style on RED's windows (`styles/red-detail.css`): section bars, slot-card STAT boxes, Rajdhani numbers, colours by meaning (HP by wound state, money/IP amber, equipped green, rollable cyan, Confirm yellow, stash sheets amber, pinned/upgrades purple). New switch for Pneuma's Crew Tools windows (its own colour variables given ours; layout untouched).
 - **0.3.0** Works with Pneuma's Visual Tools: the chat switch also colours its Cyberpunk Minimal chat skins; RED windows on RAVEN//OS and `ros` windows give its window-skin variables our colours, and kit rules outrank its window skin. Guide for using RAVEN//OS in other modules.
 - **0.2.0** Rebuilt from the ground up for V13: per-player RED skin (six parts), the shared `ros-*` kit, bundled Rajdhani. Replaces 0.1.0's `.raven-ui` / `rv-*` styles entirely (nothing in the world used them).
 - **0.1.0** V12 prototype (CSS only).
 
-## Install
-
-Manifest URL for Foundry's **Install Module**:
-
-```
-https://github.com/raven-os-vtt/raven-os-interface-core/releases/latest/download/module.json
-```
+## For maintainers
 
 Releases: on GitHub, **Draft a new release** with tag `v<version>` matching `module.json`, then Publish; the workflow attaches the files. Untested versions go out as **pre-releases**.
+
+---
+
+Part of the [RAVEN//OS modules](https://github.com/raven-os-vtt). MIT licensed.
+Unofficial fan-made module. Not affiliated with or endorsed by R. Talsorian Games, the Cyberpunk RED-Core system team, or Foundry VTT.
