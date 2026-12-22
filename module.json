@@ -2,7 +2,7 @@
   "id": "raven-os-interface-core",
   "title": "RAVEN//OS — Interface Core",
   "description": "The shared RAVEN//OS look for Cyberpunk RED: each player can switch the look on for RED's sheets, item sheets, dialogs, chat cards and item browser, and any module or macro can use its ros-* styles.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "authors": [
     {
       "name": "Lawless (RAVEN//OS)"

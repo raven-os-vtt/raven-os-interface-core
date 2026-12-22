@@ -43,6 +43,11 @@
       "chat": "Chat cards",
       "browser": "Item browser",
       "crewtools": "Crew Tools windows"
+    },
+    "crews": {
+      "menuName": "RAVEN//OS crews",
+      "menuLabel": "Edit crews",
+      "menuHint": "Who is in each crew, and which character each player plays in it. Every RAVEN//OS module reads crews from here; the HQ Extension's crew lists stay in step."
     }
   }
 }

@@ -12,6 +12,7 @@
  * 4. api: game.modules.get('raven-os-interface-core').api
  */
 import { registerCrews, reconcileStores, crewsApi } from './crews.js';
+import { CrewEditor, openCrewEditor } from './crew-editor.js';
 const ID = 'raven-os-interface-core';
 
 /** The RED parts a player can switch on. Order = order in Configure Settings. */
@@ -90,6 +91,14 @@ Hooks.once('init', () => {
     restricted: false,
   });
   registerCrews();
+  game.settings.registerMenu(ID, 'crews', {
+    name: 'RAVEN_OS_CORE.crews.menuName',
+    label: 'RAVEN_OS_CORE.crews.menuLabel',
+    hint: 'RAVEN_OS_CORE.crews.menuHint',
+    icon: 'fa-solid fa-people-group',
+    type: CrewEditor,
+    restricted: true,
+  });
   applyClasses();
 
   const mod = game.modules.get(ID);
@@ -107,8 +116,8 @@ Hooks.once('init', () => {
     turnAllOff,
     /** Opens the setup window. */
     openSetup: () => new RosSetup().render({ force: true }),
-    /** Shared crew registry (0.9.0): crews as user + character pairs, for every RAVEN//OS module. See scripts/crews.js. */
-    crews: crewsApi,
+    /** Shared crew registry: crews as player + character pairs, for every RAVEN//OS module. See scripts/crews.js. */
+    crews: Object.freeze({ ...crewsApi, openEditor: openCrewEditor }),
   };
 });
 
