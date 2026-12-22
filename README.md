@@ -115,6 +115,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.9.2** (not released) Crew editor: rows wrap and align; the registry tells other modules when a membership's meaning changes (a character deleted or reassigned).
 - **0.9.1** (not released) Crew registry: Interface Core is now the store and the HQ Extension's list is a mirror kept in step by a three-way merge (no lost or resurrected crews after either module was off), with restore points. A membership means exactly one character or none. New GM crew editor.
 - **0.9.0** Shared crew registry (`api.crews`): crews as player + character pairs for any RAVEN//OS module. Uses the HQ Extension's existing crews and ids when HQ is active; nothing to re-enter. The look is unchanged.
 - **0.8.2** (0.8.1 was not released) Popped-out windows (PopOut! module): the Crew Tools look no longer depends on Pneuma Visual Tools' window skin for its window background, so a popped-out Player Hub matches the main window; switching a part on or off now updates windows that are already popped out.

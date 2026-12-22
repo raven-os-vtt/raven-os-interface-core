@@ -79,7 +79,7 @@ export class CrewEditor extends ApplicationV2 {
       if (r.on) {
         const p = this.#preview(u.id, crews);
         note = p.actorId ? `<span class="over note ok">Plays ${esc(game.actors.get(p.actorId)?.name)} in this crew (${HOW[p.how]}).</span>`
-          : `<span class="over">${esc(PROBLEM[p.problem] ?? 'No character.')} Until then this player's characters get nothing from this crew.</span>`;
+          : `<span class="over">${esc(PROBLEM[p.problem] ?? 'No character.')} Until that is settled, none of this player's characters counts as in this crew.</span>`;
       }
       return `<div class="ros-row rcw-player${r.on ? ' on' : ''}"><div class="top">
           <label class="nm"><input type="checkbox" data-user="${u.id}" ${r.on ? 'checked' : ''} ${this.busy ? 'disabled' : ''}> ${esc(u.name)}</label>

@@ -1,5 +1,5 @@
 /**
- * RAVEN//OS — Interface Core · shared Crew Registry (0.9.1)
+ * RAVEN//OS — Interface Core · shared Crew Registry (0.9.2)
  *
  * A GM defines crews once; every RAVEN//OS module reads them here:
  *   game.modules.get('raven-os-interface-core').api.crews
@@ -36,6 +36,12 @@ export function registerCrews() {
   hidden('crewsBackups', []);  // [{ at, why, core, hq }] — restore points, newest first
   hidden('crewActors', {});    // 0.9.0 kept pairings here; folded into `crews` once, then left empty
   for (const h of ['updateSetting', 'createSetting', 'deleteSetting']) Hooks.on(h, (s) => { if (s?.key === `${HQ}.crews`) changed(); });
+  // What a membership means can change without the crew changing: a character is deleted or changes hands, a player's assigned character changes.
+  const means = () => Hooks.callAll('raven-os.crewsChanged');
+  Hooks.on('deleteActor', (a) => { if (a?.type === 'character') means(); });
+  Hooks.on('createActor', (a) => { if (a?.type === 'character') means(); });
+  Hooks.on('updateActor', (a, c) => { if (a?.type === 'character' && c?.ownership !== undefined) means(); });
+  Hooks.on('updateUser', (u, c) => { if (c?.character !== undefined) means(); });
 }
 
 /* ---------------- reading ---------------- */

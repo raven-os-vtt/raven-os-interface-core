@@ -300,6 +300,9 @@ html[data-pvt-base] .ros-shield:not(#ros-shield-never) {
 .ros.ros .rcw-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); }
 .ros.ros .rcw-left { padding: 4px 12px 12px; border-right: 1px solid var(--red-dim); }
 .ros.ros .rcw-right { padding: 4px 14px 12px; }
+.ros.ros .rcw-left button.ros-row { display: block; text-align: left; }
+.ros.ros .rcw-left button.ros-row .top { display: flex; width: 100%; }
+.ros.ros .rcw-left button.ros-row .nm { text-align: left; color: var(--text); font-weight: 600; }
 .ros.ros .rcw-left .ros-row.sel { border-color: var(--cyan); box-shadow: inset 0 0 12px rgba(94, 246, 255, .18); }
 .ros.ros .rcw-left .ros-fold { margin-top: 10px; }
 .ros.ros .rcw-name { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; color: var(--soft); font-size: 12px; }
@@ -309,4 +312,5 @@ html[data-pvt-base] .ros-shield:not(#ros-shield-never) {
 .ros.ros .rcw-player.on label.nm { color: var(--text); }
 .ros.ros .rcw-player select { flex: none; width: 210px; max-width: 55%; }
 .ros.ros .rcw-player select:disabled { opacity: .35; }
+.ros.ros .rcw-player .over { white-space: normal; margin-left: 24px; }
 .ros.ros .rcw-player .over.note.ok { color: var(--green); }
