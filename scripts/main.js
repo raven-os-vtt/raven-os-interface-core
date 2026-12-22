@@ -29,15 +29,16 @@ function applyClasses(doc = document) {
   for (const part of PARTS) root.classList.toggle(`ros-red-${part}`, isOn(part));
 }
 
+/** PopOut! windows we've seen open; their documents get our classes too. */
+const popouts = new Set();
+
 /** Every document showing our windows: the main one plus any PopOut! windows still open. */
 function allDocs() {
   const docs = [document];
-  try {
-    for (const state of globalThis.PopoutModule?.singleton?.poppedOut?.values?.() ?? []) {
-      const doc = state?.window?.closed ? null : state?.window?.document;
-      if (doc && !docs.includes(doc)) docs.push(doc);
-    }
-  } catch { /* PopOut! not active or changed its internals: main window only */ }
+  for (const win of popouts) {
+    if (win.closed || !win.document) { popouts.delete(win); continue; }
+    if (!docs.includes(win.document)) docs.push(win.document);
+  }
   return docs;
 }
 
@@ -108,7 +109,7 @@ Hooks.once('init', () => {
 });
 
 // Popout! (in Paul's world) opens windows in a new browser window: give that page the same classes. Untested.
-Hooks.on('PopOut:popout', (_app, win) => { if (win?.document) { addStylesheets(win.document); applyClasses(win.document); } });
+Hooks.on('PopOut:popout', (_app, win) => { if (win?.document) { popouts.add(win); addStylesheets(win.document); applyClasses(win.document); } });
 
 /**
  * Markers for things CSS can't work out on its own. Read-only: they only add data attributes and classes to the
