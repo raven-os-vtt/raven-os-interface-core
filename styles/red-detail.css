@@ -1,6 +1,6 @@
 /* RAVEN//OS — Interface Core: RED detail pass ("Loadout Manager" look on RED's own windows).
  * Hand-written; scopes are filled in by build_detail.py. Loaded unlayered after red-skin.css.
- * Colour meanings (best guess 2026-12-21, to be dialled in with Kieran):
+ * Colour meanings (best guess 2026-12-21, to be dialled in with Lawless):
  *   red    = chrome, headings, section bars, damage, injuries, minus modifiers, Poor quality; light red = delete
  *   yellow = the numbers that matter and the one primary action: STAT values, skill Base, attack, Spend LUCK,
  *            roll dialog Confirm, Excellent quality, a crit success (rolled 10) in chat
@@ -8,7 +8,7 @@
  *   amber  = money and storage: Eurobucks, IP, prices, stash and shop sheets; humanity in its 20s; HP when lightly wounded
  *   green  = good / current: Equipped, healthy HP, skill group names, foundational cyberware, item properties, plus modifiers
  *   purple = NET, humanity and saved/hidden: humanity, cyberware categories, pinned favourites, upgrades, reputation
- * Kieran's round 1 notes (2026-12-21) applied in 0.5.0. */
+ * Lawless's round 1 notes (2026-12-21) applied in 0.5.0. */
 
 /* ===== Shared: every chosen RED window ===== */
 :is(html.ros-red-sheets .application.cpr.actor:not(:has(.container-sheet)), html.ros-red-sheets .application.blackice, html.ros-red-sheets .application.demon, html.ros-red-containers .application.cpr.actor:has(.container-sheet), html.ros-red-items .application.cpr.item, html.ros-red-dialogs .application.cpr.dialog, html.ros-red-dialogs .application.cpr-dialog, html.ros-red-dialogs .application.cpr.ledger, html.ros-red-browser .application.cpr-document-browser) { font-family: Jost, var(--ros-body); }
