@@ -98,6 +98,8 @@ Visual Tools has its own skins (Windows, RED palette, canvas, sidebar, chat). Bo
 
 `game.modules.get('raven-os-interface-core').api`: `version`, `parts`, `isOn(part)`, `showKit()`, `openSetup()`, `turnAllOn()`, `turnAllOff()` (the last two return the status line as text).
 
+**Crews (0.9.0):** `api.crews` is the shared crew registry for RAVEN//OS modules. A crew is `{ id, name, userIds, members: [{ userId, actorId }] }`; a member is a player plus, optionally, the character they play in that crew (for one player in two campaigns). `list()`, `get(id)`, `has(crewId, userId, actorId)`, `ofUser(userId)`, `ofActor(actorId)`, `actorOf(member)`, `source()`, and for a GM `save({ id, name, members })` and `remove(id)`. The hook `raven-os.crewsChanged` fires on any change. While the HQ Extension is active its existing crews are the store (same ids, HQ's editor keeps working); without it, Interface Core stores them. No game data belongs in a crew.
+
 ## Known limits
 
 - Foundry V13 and Cyberpunk RED-Core 0.93.x only.
@@ -113,6 +115,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.9.0** Shared crew registry (`api.crews`): crews as player + character pairs for any RAVEN//OS module. Uses the HQ Extension's existing crews and ids when HQ is active; nothing to re-enter. The look is unchanged.
 - **0.8.2** (0.8.1 was not released) Popped-out windows (PopOut! module): the Crew Tools look no longer depends on Pneuma Visual Tools' window skin for its window background, so a popped-out Player Hub matches the main window; switching a part on or off now updates windows that are already popped out.
 - **0.8.0** Shield: put the class `ros-shield` on your window and Pneuma Visual Tools' window skin no longer recolours its buttons, fields and panels; your module keeps its own look (used by the Loadout Manager). No change while Visual Tools' skin is off.
 - **0.7.0** Turn all on also gives Pneuma Visual Tools RAVEN//OS themes for its Windows, Sidebar and Canvas controls (and turns its visual skinning on); Turn all off puts back each Visual Tools setting it changed, unless you changed it since.

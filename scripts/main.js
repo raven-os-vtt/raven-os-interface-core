@@ -11,6 +11,7 @@
  *    saved as the player's own Visual Tools themes); one click turns it all off and puts the player's old settings back.
  * 4. api: game.modules.get('raven-os-interface-core').api
  */
+import { registerCrews, reconcileStores, crewsApi } from './crews.js';
 const ID = 'raven-os-interface-core';
 
 /** The RED parts a player can switch on. Order = order in Configure Settings. */
@@ -88,6 +89,7 @@ Hooks.once('init', () => {
     type: RosSetup,
     restricted: false,
   });
+  registerCrews();
   applyClasses();
 
   const mod = game.modules.get(ID);
@@ -105,8 +107,12 @@ Hooks.once('init', () => {
     turnAllOff,
     /** Opens the setup window. */
     openSetup: () => new RosSetup().render({ force: true }),
+    /** Shared crew registry (0.9.0): crews as user + character pairs, for every RAVEN//OS module. See scripts/crews.js. */
+    crews: crewsApi,
   };
 });
+
+Hooks.once('ready', () => { reconcileStores().catch((e) => console.error(`${ID} | crews`, e)); });
 
 // Popout! (in Paul's world) opens windows in a new browser window: give that page the same classes. Untested.
 Hooks.on('PopOut:popout', (_app, win) => { if (win?.document) { popouts.add(win); addStylesheets(win.document); applyClasses(win.document); } });
