@@ -155,7 +155,7 @@
   --color-bg-option: #0e0608; --background-color: var(--ros-bg);
   --pvt-base-window: var(--ros-bg); --pvt-base-text: var(--ros-text); --pvt-base-input: #0e0608; --pvt-base-border: var(--ros-red-dim);
   --pvt-base-button: #1a0a0e; --pvt-base-button-ink: var(--ros-text); --pvt-base-button-border: var(--ros-red-dim); --pvt-base-accent: var(--ros-red);
-  color: var(--ros-text); border: 1px solid var(--ros-red); border-radius: 0; box-shadow: 0 0 0 1px #2a0a10, 0 0 40px rgb(255 70 85 / 25%);
+  background: var(--ros-bg); color: var(--ros-text); border: 1px solid var(--ros-red); border-radius: 0; box-shadow: 0 0 0 1px #2a0a10, 0 0 40px rgb(255 70 85 / 25%);
 }
 :is(html.ros-red-crewtools .application.pneuma-crewtools) > .window-header { background: #060304; border-bottom: 1px solid var(--ros-red-dim); color: var(--ros-soft); border-radius: 0; }
 :is(html.ros-red-crewtools .application.pneuma-crewtools) > .window-header .window-title { font: 700 15px var(--ros-head); letter-spacing: .08em; text-transform: uppercase; }

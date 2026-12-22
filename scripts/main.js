@@ -29,6 +29,20 @@ function applyClasses(doc = document) {
   for (const part of PARTS) root.classList.toggle(`ros-red-${part}`, isOn(part));
 }
 
+/** Every document showing our windows: the main one plus any PopOut! windows still open. */
+function allDocs() {
+  const docs = [document];
+  try {
+    for (const state of globalThis.PopoutModule?.singleton?.poppedOut?.values?.() ?? []) {
+      const doc = state?.window?.closed ? null : state?.window?.document;
+      if (doc && !docs.includes(doc)) docs.push(doc);
+    }
+  } catch { /* PopOut! not active or changed its internals: main window only */ }
+  return docs;
+}
+
+function applyAll() { for (const doc of allDocs()) applyClasses(doc); }
+
 /**
  * Stylesheets are added here, not in module.json: Foundry V13 puts module.json styles in its "modules" cascade
  * layer, and Pneuma Visual Tools loads its window skin unlayered, which beats every layer. Loading ours
@@ -58,7 +72,7 @@ Hooks.once('init', () => {
       config: true,
       type: Boolean,
       default: false,
-      onChange: () => applyClasses(),
+      onChange: () => applyAll(),
     });
   }
   // The player's Pneuma Visual Tools settings from before "Turn all on", so "Turn all off" can put them back.

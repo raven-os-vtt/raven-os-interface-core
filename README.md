@@ -101,8 +101,9 @@ Visual Tools has its own skins (Windows, RED palette, canvas, sidebar, chat). Bo
 ## Known limits
 
 - Foundry V13 and Cyberpunk RED-Core 0.93.x only.
-- Built and tested in one long-running campaign world (GM and player). Not tested yet: Black ICE and demon sheets with the detail colours, Pneuma's GM Dashboard and payout windows, popped-out windows (Popout!), very narrow windows, Poor and Standard quality items, the Visual Tools chat skins other than Hub and Cyberpunk Minimal.
+- Built and tested in one long-running campaign world (GM and player). Not tested yet: Black ICE and demon sheets with the detail colours, very narrow windows, Poor and Standard quality items, the Visual Tools chat skins other than Hub and Cyberpunk Minimal.
 - The "Ranged Weapon Skills" heading can wrap onto two lines on a narrow character sheet.
+- Popped-out windows: tested with the PopOut! module (Crew Tools Player Hub and GM Dashboard) in a simulated pop-out window, because the test browser blocks real pop-ups. Foundry V13 has no pop-out of its own. Pneuma Visual Tools' window skin does not carry into PopOut! windows; our look does.
 - The HP and humanity colours come from the actor's data when a sheet is drawn, so they follow RED's own wound states.
 - Found something odd? [Open an issue](https://github.com/raven-os-vtt/raven-os-interface-core/issues) with a screenshot and which switches were on.
 
@@ -112,6 +113,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.8.1** Popped-out windows (PopOut! module): the Crew Tools look no longer depends on Pneuma Visual Tools' window skin for its window background, so a popped-out Player Hub matches the main window; switching a part on or off now updates windows that are already popped out.
 - **0.8.0** Shield: put the class `ros-shield` on your window and Pneuma Visual Tools' window skin no longer recolours its buttons, fields and panels; your module keeps its own look (used by the Loadout Manager). No change while Visual Tools' skin is off.
 - **0.7.0** Turn all on also gives Pneuma Visual Tools RAVEN//OS themes for its Windows, Sidebar and Canvas controls (and turns its visual skinning on); Turn all off puts back each Visual Tools setting it changed, unless you changed it since.
 - **0.6.0** First release. Setup window in Configure Settings: Turn all on (every part, plus Pneuma Visual Tools' chat cards to Cyberpunk Minimal), Turn all off (puts the old chat style back), or one part at a time; keeps an open Configure Settings window in step. Window close and pop-out icons show in `ros` windows again.
