@@ -314,3 +314,18 @@ html[data-pvt-base] .ros-shield:not(#ros-shield-never) {
 .ros.ros .rcw-player select:disabled { opacity: .35; }
 .ros.ros .rcw-player .over { white-space: normal; margin-left: 24px; }
 .ros.ros .rcw-player .over.note.ok { color: var(--green); }
+
+/* ---- Characters: the players' window and the GM page in the crew editor (0.10.0) ---- */
+.ros.ros .rcm-body { flex: 1; min-height: 0; }
+.ros.ros .rcm-row .over, .ros.ros .rcm-page .over { white-space: normal; }
+.ros.ros .rcm-row .top, .ros.ros .rcm-page .ros-row .top { align-items: center; }
+.ros.ros .rcm-row .ros-chip { cursor: default; }
+.ros.ros .rcm-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.ros.ros .rcm-acts:empty { display: none; }
+.ros.ros .rcm-yes { background: var(--yellow); border-color: var(--yellow); color: #120608; }
+.ros.ros .rcm-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 10px; align-items: end; margin: 6px 0; }
+.ros.ros .rcm-form label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 11px; color: var(--muted); }
+.ros.ros .rcm-form label.tick { flex-direction: row; align-items: center; gap: 6px; height: 30px; color: var(--soft); }
+.ros.ros .rcm-form label.wide { grid-column: 1 / -1; }
+.ros.ros .rcm-form select, .ros.ros .rcm-form input[type="text"] { width: 100%; min-width: 0; }
+.ros.ros .rcm-page .ros-fold { margin-top: 10px; }

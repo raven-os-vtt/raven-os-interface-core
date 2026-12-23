@@ -13,6 +13,8 @@
  */
 import { registerCrews, reconcileStores, crewsApi } from './crews.js';
 import { CrewEditor, openCrewEditor } from './crew-editor.js';
+import { registerIdentity, startIdentity, identityApi } from './identity.js';
+import { CharacterManager, openCharacterManager } from './character-manager.js';
 const ID = 'raven-os-interface-core';
 
 /** The RED parts a player can switch on. Order = order in Configure Settings. */
@@ -91,6 +93,15 @@ Hooks.once('init', () => {
     restricted: false,
   });
   registerCrews();
+  registerIdentity();
+  game.settings.registerMenu(ID, 'characters', {
+    name: 'RAVEN_OS_CORE.characters.menuName',
+    label: 'RAVEN_OS_CORE.characters.menuLabel',
+    hint: 'RAVEN_OS_CORE.characters.menuHint',
+    icon: 'fa-solid fa-id-badge',
+    type: CharacterManager,
+    restricted: false,
+  });
   game.settings.registerMenu(ID, 'crews', {
     name: 'RAVEN_OS_CORE.crews.menuName',
     label: 'RAVEN_OS_CORE.crews.menuLabel',
@@ -118,10 +129,13 @@ Hooks.once('init', () => {
     openSetup: () => new RosSetup().render({ force: true }),
     /** Shared crew registry: crews as player + character pairs, for every RAVEN//OS module. See scripts/crews.js. */
     crews: Object.freeze({ ...crewsApi, openEditor: openCrewEditor }),
+    /** Character identity: whose character is whose, primary and alternates per crew, loans. The same object as crews.identity. See scripts/identity.js. */
+    identity: identityApi,
+    openCharacters: openCharacterManager,
   };
 });
 
-Hooks.once('ready', () => { reconcileStores().catch((e) => console.error(`${ID} | crews`, e)); });
+Hooks.once('ready', () => { reconcileStores().catch((e) => console.error(`${ID} | crews`, e)).then(() => (game.user.isGM ? startIdentity() : null)).catch((e) => console.error(`${ID} | identity`, e)); });
 
 // Popout! (in Paul's world) opens windows in a new browser window: give that page the same classes. Untested.
 Hooks.on('PopOut:popout', (_app, win) => { if (win?.document) { popouts.add(win); addStylesheets(win.document); applyClasses(win.document); } });

@@ -59,6 +59,8 @@ export const PROBLEM = Object.freeze({
   'several-crews': 'This player is in more than one crew: choose the character for each.',
   'several-characters': 'This player has several characters and none is assigned: choose one.',
   'no-character': 'This player has no character.',
+  retired: 'This player retired their character in this crew.',
+  choose: 'This player still has to choose which character is in this crew.',
 });
 /**
  * Which character does a membership mean? Exactly one, or none: a membership never means "any character".

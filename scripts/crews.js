@@ -1,5 +1,5 @@
 /**
- * RAVEN//OS — Interface Core · shared Crew Registry (0.9.2)
+ * RAVEN//OS — Interface Core · shared Crew Registry (0.10.0)
  *
  * A GM defines crews once; every RAVEN//OS module reads them here:
  *   game.modules.get('raven-os-interface-core').api.crews
@@ -10,6 +10,11 @@
  * (or null, with `problem` saying why). A membership never means "any character of theirs". Rules: crews-core.js.
  * No money, orders or other module data belong in a crew.
  *
+ * Since 0.10.0 the characters themselves are kept by the identity service (identity.js, api.crews.identity): whose
+ * character it is, a player's primary and alternates per crew, loans and blocks. A crew record here says who is in the
+ * crew; `actorId` / `character` of a member are that player's primary there. Alternates are not listed as members, so a
+ * vote stays one per player. (`actors` in the stored crew is what older versions read; a GM's edit still updates it.)
+ *
  * One authority: this module's `crews` world setting. The HQ Extension (unchanged) keeps name + players for the
  * same crew ids in its own setting; while HQ is active that copy is a mirror, kept in step both ways by a
  * three-way merge against the last state both agreed on (`crewsSynced`), so a change made on either side while
@@ -17,6 +22,7 @@
  * start-up changes anything, both stores are saved as a restore point (`crewsBackups`, last 10).
  */
 import { cleanCrew, mergeStores, sameCrew, resolveMember, PROBLEM } from './crews-core.js';
+import { context as identityContext, primaryIn, gmDo, gmTry, status as identityStatus, identityApi } from './identity.js';
 
 const ID = 'raven-os-interface-core', HQ = 'raven-crew-hq';
 const clone = (x) => foundry.utils.deepClone(x ?? {});
@@ -37,12 +43,15 @@ export function registerCrews() {
   hidden('crewActors', {});    // 0.9.0 kept pairings here; folded into `crews` once, then left empty
   for (const h of ['updateSetting', 'createSetting', 'deleteSetting']) Hooks.on(h, (s) => { if (s?.key === `${HQ}.crews`) changed(); });
   // What a membership means can change without the crew changing: a character is deleted or changes hands, a player's assigned character changes.
-  const means = () => Hooks.callAll('raven-os.crewsChanged');
+  const means = () => bumpCrews('characters');
   Hooks.on('deleteActor', (a) => { if (a?.type === 'character') means(); });
   Hooks.on('createActor', (a) => { if (a?.type === 'character') means(); });
   Hooks.on('updateActor', (a, c) => { if (a?.type === 'character' && c?.ownership !== undefined) means(); });
   Hooks.on('updateUser', (u, c) => { if (c?.character !== undefined) means(); });
 }
+
+/** Tell everyone that crews, or what a membership means, changed. */
+export function bumpCrews(why = 'identity') { Hooks.callAll('raven-os.crewsChanged', why); }
 
 /* ---------------- reading ---------------- */
 
@@ -59,11 +68,25 @@ function context(all) {
     crewCount: (userId) => count[userId] ?? 0,
   };
 }
-function view(id, raw, ctx) {
+/**
+ * One member, in the shape every caller knows. The identity service decides which character; only where it has nothing on a
+ * player (or has not been set up yet) do the older rules work it out, as before. That older guess never allows trading.
+ */
+function member(id, c, userId, ctx, ictx) {
+  const p = primaryIn(id, userId, ictx);
+  if (p === undefined) { const r = resolveMember(c, userId, ctx); return { userId, actorId: c.actors[userId] ?? null, character: r.actorId, how: r.how, problem: r.problem }; }
+  if (p.actorId) {
+    const problem = !ctx.exists(p.actorId) ? 'deleted' : !ctx.owns(userId, p.actorId) ? 'not-owner' : null;
+    return { userId, actorId: p.explicit, character: problem ? null : p.actorId, how: problem ? null : p.how === 'default' ? 'home' : 'paired', problem };
+  }
+  if (p.record || p.choose) return { userId, actorId: null, character: null, how: null, problem: p.choose ? 'choose' : 'retired' };
+  const r = resolveMember({ ...c, actors: {} }, userId, ctx);
+  return { userId, actorId: null, character: r.actorId, how: r.how, problem: r.problem };
+}
+function view(id, raw, ctx, ictx) {
   const c = cleanCrew(raw);
   const userIds = c.userIds.filter(players);
-  const members = userIds.map((userId) => { const r = resolveMember(c, userId, ctx); return { userId, actorId: c.actors[userId] ?? null, character: r.actorId, how: r.how, problem: r.problem }; });
-  return { id, name: c.name, userIds, members };
+  return { id, name: c.name, userIds, members: userIds.map((userId) => member(id, c, userId, ctx, ictx)) };
 }
 /** What readers see. Before a GM has started the world once on this version, HQ's stored crews are shown as they are. */
 function effective() {
@@ -71,9 +94,10 @@ function effective() {
   if (Object.keys(s).length || synced() !== null) return s;
   return Object.fromEntries(Object.entries(hqStore()).map(([id, c]) => [id, cleanCrew(c)]));
 }
+export const rawCrews = effective;
 export function list() {
-  const all = effective(), ctx = context(all);
-  return Object.entries(all).map(([id, c]) => view(id, c, ctx)).sort((x, y) => x.name.localeCompare(y.name));
+  const all = effective(), ctx = context(all), ictx = identityContext(all);
+  return Object.entries(all).map(([id, c]) => view(id, c, ctx, ictx)).sort((x, y) => x.name.localeCompare(y.name));
 }
 export const get = (id) => list().find((c) => c.id === id) ?? null;
 /** The one character this player's membership of this crew means, or null. */
@@ -101,28 +125,33 @@ export const mirror = () => hqActive();
 
 const gm = () => { if (!game.user.isGM) throw new Error('Only a GM can change crews.'); };
 /**
- * Create or change a crew. `members` ([{ userId, actorId? }]) is the whole membership; plain `userIds` keeps the
- * pairings of players who stay. Returns the crew id; an existing id is kept.
+ * Create or change a crew. `members` ([{ userId, actorId? }]) is the whole membership, with each player's primary
+ * (null: automatic); plain `userIds` leaves the characters of players who stay alone. A character that belongs to another
+ * player is refused unless `displace` lists it: then it is taken from them everywhere. Returns the crew id; an existing id is kept.
  */
-export async function save({ id = null, name, members = null, userIds = null }) {
+export async function save({ id = null, name, members = null, userIds = null, displace = [] }) {
   gm();
   const clean = String(name ?? '').trim();
   if (!clean) throw new Error('Give the crew a name.');
-  const all = clone(store());
-  const pairs = (members ?? (userIds ?? []).map((userId) => ({ userId, actorId: all[id]?.actors?.[userId] ?? null }))).filter((m) => players(m.userId));
+  const all = clone(store()), was = new Map((id && all[id] ? list().find((c) => c.id === id)?.members ?? [] : []).map((m) => [m.userId, m.actorId]));
+  const pairs = (members ?? (userIds ?? []).map((userId) => ({ userId, actorId: was.get(userId) ?? null }))).filter((m) => players(m.userId));
   if (!pairs.length) throw new Error('A crew needs at least one player.');
   const actors = {};
   for (const m of pairs) {
-    if (!m.actorId) continue;
+    if (!m.actorId || was.get(m.userId) === m.actorId) { if (m.actorId) actors[m.userId] = m.actorId; continue; } // unchanged: a broken pairing must not block other edits
     const user = game.users.get(m.userId), actor = game.actors.get(m.actorId);
     if (!actor) throw new Error(`${user.name}: the paired character no longer exists. Choose another.`);
     if (!actor.testUserPermission(user, 'OWNER')) throw new Error(`${user.name} does not own ${actor.name}.`);
     actors[m.userId] = m.actorId;
   }
   const key = id ?? foundry.utils.randomID();
-  all[key] = { name: clean, userIds: [...new Set(pairs.map((m) => m.userId))], actors };
-  await game.settings.set(ID, 'crews', all);
+  const next = { ...all, [key]: { name: clean, userIds: [...new Set(pairs.map((m) => m.userId))], actors } };
+  // Characters first in thought, then in deed: nothing is saved if one of them cannot be given.
+  const picks = pairs.filter((m) => (m.actorId ?? null) !== (was.get(m.userId) ?? null)).map((m) => ({ op: 'set', scopeId: key, userId: m.userId, actorId: m.actorId ?? null, displace: displace.includes(m.actorId) }));
+  for (const p of picks) { const t = gmTry(p, next); if (!t.ok) throw Object.assign(new Error(`${game.users.get(p.userId).name}: ${t.text}`), { code: t.code, home: t.home, actorId: p.actorId, userId: p.userId }); }
+  await game.settings.set(ID, 'crews', next);
   await sync('save');
+  if (identityStatus().state === 'ready') for (const p of picks) { const t = await gmDo(p); if (!t.ok && t.code !== 'nothing') throw new Error(`${clean} was saved, but not ${game.users.get(p.userId).name}'s character: ${t.text}`); }
   return key;
 }
 export async function remove(id) {
@@ -142,7 +171,10 @@ async function backup(why, core, hq) {
 }
 /** Restore points, newest first: [{ index, at, why, crews, hqCrews }]. */
 export const backups = () => (game.settings.get(ID, 'crewsBackups') ?? []).map((b, index) => ({ index, at: b.at, why: b.why, crews: Object.keys(b.core ?? {}).length, hqCrews: Object.keys(b.hq ?? {}).length, names: Object.values(b.core ?? {}).map((c) => c.name) }));
-/** Put the registry back to a restore point (the present state is saved as a new restore point first). */
+/**
+ * Put the registry back to a restore point (the present state is saved as a new restore point first). This brings back crews
+ * and who is in them. Whose character is whose is not turned back: a restore must not hand out access that was withdrawn.
+ */
 export async function restore(index) {
   gm();
   const b = (game.settings.get(ID, 'crewsBackups') ?? [])[index];
@@ -198,7 +230,9 @@ async function doSync(reason) {
   if (base === null || JSON.stringify(next) !== JSON.stringify(base)) await game.settings.set(ID, 'crewsSynced', { at: Date.now(), crews: next });
   return m;
 }
+/** Resolves when no crew change is being carried over any more. */
+export const crewsSettled = () => syncing;
 /** GM, once at ready. */
 export const reconcileStores = () => (game.user.isActiveGM ? sync('startup') : Promise.resolve(null));
 
-export const crewsApi = Object.freeze({ version: 2, list, get, has, ofUser, ofActor, actorOf, characterOf, problems, save, remove, source, mirror, backups, restore, sync: () => { gm(); return sync('api'); } });
+export const crewsApi = Object.freeze({ version: 2, list, get, has, ofUser, ofActor, actorOf, characterOf, problems, save, remove, source, mirror, backups, restore, sync: () => { gm(); return sync('api'); }, capabilities: Object.freeze({ identity: identityApi.capability }), identity: identityApi });

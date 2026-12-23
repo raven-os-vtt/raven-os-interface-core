@@ -47,7 +47,12 @@
     "crews": {
       "menuName": "RAVEN//OS crews",
       "menuLabel": "Edit crews",
-      "menuHint": "Who is in each crew, and which character each player plays in it. Every RAVEN//OS module reads crews from here; the HQ Extension's crew lists stay in step."
+      "menuHint": "Who is in each crew, which character each player plays in it, and (under Characters) loans, blocks and anything that needs a look. Every RAVEN//OS module reads crews from here; the HQ Extension's crew lists stay in step."
+    },
+    "characters": {
+      "menuName": "RAVEN//OS characters",
+      "menuLabel": "Manage characters",
+      "menuHint": "Which of your characters is your primary in each crew, and which others you also play. Only your own; no GM approval needed."
     }
   }
 }

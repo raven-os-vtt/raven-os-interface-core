@@ -100,11 +100,25 @@ Visual Tools has its own skins (Windows, RED palette, canvas, sidebar, chat). Bo
 
 **Crews (0.9.x, not released yet):** `api.crews` is the shared crew registry for RAVEN//OS modules, and a GM edits it under Configure Settings → RAVEN//OS crews (or `api.crews.openEditor()`). A crew is `{ id, name, userIds, members: [{ userId, actorId, character, how, problem }] }`: a member is a player plus the one character they play in that crew. `actorId` is the GM's explicit choice; `character` is what the membership means right now. Without a choice it is the player's assigned character (or their only character), but only while they are in one crew; a player in several crews, a deleted character or several unassigned characters means `character: null` with a `problem`, never "any character". Read: `list()`, `get(id)`, `has(crewId, userId, actorId)`, `ofUser(userId)`, `ofActor(actorId)`, `characterOf(crewId, userId)`, `problems()`. GM: `save({ id, name, members })`, `remove(id)`, `backups()`, `restore(index)`. The hook `raven-os.crewsChanged` fires on any change. Interface Core's own setting is the store. While the HQ Extension is active its crew list is kept in step with the same ids, both ways, including changes made while either module was switched off; a restore point is saved before such a catch-up. No game data belongs in a crew.
 
+**Characters (0.10.0, not released yet):** `api.identity` (the same object as `api.crews.identity`) answers "may this player do this with this character?", so every module gives the same answer. Owner access is always needed and never enough: a lent sheet does not lend its wallet. Players manage their own characters themselves (Configure Settings → RAVEN//OS characters, or `api.identity.openManager()`): one primary and any number of alternates per crew, retire, add again. A GM only handles exceptions (RAVEN//OS crews → Loans, marks and owners).
+
+- `capability` (now `1`), `status()` → `{ state: 'ready' | 'setup' | 'unavailable', configured, text }`. If the property `identity` is missing, the installed Interface Core is too old. Never read "no answer" as "nobody is set up".
+- `decide({ userId, actorId, action, scopeId })` → `{ ok, code, text, basis: 'home' | 'loan', how, role, scopeId, grantId, revision }`. `action`: `'retail'` (needs no crew), `'request'`, `'fulfil'`. Ask again right before anything that can't be undone.
+- `charactersOf()` (your own), `membersFor(scopeId, action)` (for members of that crew), `mine()`, `myScopes()`, `revision()`, `activeCharacter()` / `setActive(id)` (which one a player is using now; a preference, never a permission).
+- `request({ op: 'add' | 'primary' | 'retire', actorId, scopeId, confirm })`, `pendingRequest()`, `cancelRequest()`, `lastResult()`. A request waits for a GM client and gives nothing until then.
+- `registerScopes(key, () => [{ id, name, members: [{ userId, actorId? }] }])` adds a module's own groups; they are addressed as `scopeId(key, id)`.
+- GM: `gm.change({ op, … })` (`claim`, `release`, `mark`, `unmark`, `set`, `add`, `retire`, `delegate`, `revoke`, `dismiss`), `gm.overview()`, `gm.repair()`.
+- Hooks: `raven-os.identityChanged`, and `raven-os.crewsChanged` as before.
+
+`crews.list()` and the rest of the crew API keep their shape: `actorId` / `character` are a player's primary there, and alternates are never listed as extra members. Every change is a numbered page in the GM-only journal "RAVEN//OS identity", which is also the audit trail; don't edit it.
+
 ## Known limits
 
 - Foundry V13 and Cyberpunk RED-Core 0.93.x only.
 - Built and tested in one long-running campaign world (GM and player). Not tested yet: Black ICE and demon sheets with the detail colours, very narrow windows, Poor and Standard quality items, the Visual Tools chat skins other than Hub and Cyberpunk Minimal.
 - The "Ranged Weapon Skills" heading can wrap onto two lines on a narrow character sheet.
+- An unmarked loan of a sheet that nobody has claimed, to one player alone, looks exactly like that player's own unused character. Mark such a sheet (RAVEN//OS crews → Loans, marks and owners) before you lend it.
+- Foundry sends every world document to every browser. Who may trade as whom, loans and their reasons are kept out of other players' windows, not out of the browser console.
 - Popped-out windows: tested with the PopOut! module (Crew Tools Player Hub and GM Dashboard) in a simulated pop-out window, because the test browser blocks real pop-ups. Foundry V13 has no pop-out of its own. Pneuma Visual Tools' window skin does not carry into PopOut! windows; our look does.
 - The HP and humanity colours come from the actor's data when a sheet is drawn, so they follow RED's own wound states.
 - Found something odd? [Open an issue](https://github.com/raven-os-vtt/raven-os-interface-core/issues) with a screenshot and which switches were on.
@@ -115,6 +129,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.10.0** (not released) Character identity: whose character is whose is kept for good (it no longer follows a changed Foundry assignment or lent owner access), players choose a primary and alternates per crew themselves, a GM can allow trading with someone else's character for one crew until a campaign date, and mark sheets as on loan, blocked or storage. First start takes over explicit pairs and each player's own assigned character; anything doubtful is listed for the GM. New windows: RAVEN//OS characters (players), and a Characters page in the crew editor.
 - **0.9.2** (not released) Crew editor: rows wrap and align; the registry tells other modules when a membership's meaning changes (a character deleted or reassigned).
 - **0.9.1** (not released) Crew registry: Interface Core is now the store and the HQ Extension's list is a mirror kept in step by a three-way merge (no lost or resurrected crews after either module was off), with restore points. A membership means exactly one character or none. New GM crew editor.
 - **0.9.0** Shared crew registry (`api.crews`): crews as player + character pairs for any RAVEN//OS module. Uses the HQ Extension's existing crews and ids when HQ is active; nothing to re-enter. The look is unchanged.
