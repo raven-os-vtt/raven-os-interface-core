@@ -65,11 +65,11 @@ function changed() { cache = null; Hooks.callAll('raven-os.identityChanged'); bu
 
 const meta = () => { const m = game.settings.get(ID, 'identityMeta') ?? {}; return { seeded: m.seeded === true, gen: m.gen ?? 1, seq: m.seq ?? 0 }; };
 const journal = () => game.journal.get(JOURNAL);
+const pagesOf = () => [...(journal()?.pages ?? [])].map((p) => ({ e: p.flags?.[ID]?.identity, at: p._stats?.createdTime ?? null })).filter((x) => x.e).map(({ e, at }) => ({ ...e, gen: e.gen ?? 1, at }));
 function read() {
   const m = meta(), j = journal(), key = `${m.gen}/${m.seq}/${m.seeded}/${j ? j.pages.size : -1}`;
   if (cache?.key === key) return cache;
-  const events = [];
-  for (const p of j?.pages ?? []) { const e = p.flags?.[ID]?.identity; if (e && (e.gen ?? 1) === m.gen) events.push({ ...e, at: p._stats?.createdTime ?? null }); }
+  const events = pagesOf().filter((e) => e.gen === m.gen);
   let status, state = null;
   if (!events.length) status = m.seeded ? 'unavailable' : 'setup';
   else { state = fold(events); status = !state || state.rev < m.seq ? 'unavailable' : 'ready'; }
@@ -230,8 +230,8 @@ async function commit(build, { kind, userId = null, retryId = null, note = '', e
     } catch (e) { if (!isDup(e)) throw e; await catchUp(); continue; }
     cache = null; const after = read();
     if (after.status === 'ready' && meta().seq < after.state.rev) {
+      await game.settings.set(ID, 'identitySnapshot', { gen: r.gen, seq: after.state.rev, state: clone(after.state) }); // first: a repair must never find an older copy than the journal is known to reach
       await game.settings.set(ID, 'identityMeta', { seeded: true, gen: r.gen, seq: after.state.rev });
-      await game.settings.set(ID, 'identitySnapshot', { gen: r.gen, seq: after.state.rev, state: clone(after.state) });
     }
     changed();
     return { ...out, rev: seq };
@@ -244,7 +244,7 @@ function line(c) {
   switch (c.t) {
     case 'claim': return `${nameOf(c.actorId)} is ${userName(c.userId)}'s character`;
     case 'release': return `${nameOf(c.actorId)} is nobody's character any more`;
-    case 'grant': return `${nameOf(c.actorId)} ${c.state === 'active' ? 'added to' : 'retired from'} ${scopeName(c.scope)} for ${userName(c.userId)}`;
+    case 'grant': return `${nameOf(c.actorId)} ${c.state === 'active' ? 'is active in' : 'is retired from'} ${scopeName(c.scope)} for ${userName(c.userId)}`;
     case 'primary': return c.actorId ? `${nameOf(c.actorId)} is ${userName(c.userId)}'s primary in ${scopeName(c.scope)}` : null;
     case 'clear': return `${userName(c.userId)}'s choices in ${scopeName(c.scope)} cleared`;
     case 'leave': return `${userName(c.userId)} left ${scopeName(c.scope)}`;
@@ -258,7 +258,7 @@ function line(c) {
     default: return null;
   }
 }
-const describe = (e) => `${{ setup: 'First start. ', auto: 'Automatic. ', self: `Asked by ${userName(e.userId)}. `, gm: `By ${userName(e.by)}. `, repair: `Repaired by ${userName(e.by)}. ` }[e.kind] ?? ''}${e.changes.map(line).filter(Boolean).join('. ') || 'Nothing to carry over'}.`;
+const describe = (e) => `${{ setup: 'First start. ', auto: 'Automatic. ', self: `Asked by ${userName(e.userId)}. `, gm: `By ${userName(e.by)}. `, repair: `Repaired by ${userName(e.by)}. ` }[e.kind] ?? ''}${e.changes.map(line).filter(Boolean).join('. ') || 'Nothing to carry over'}.`.replace(/\.\.$/, '.').replace(/\.\. /g, '. ');
 export const exceptionText = (x) => (EXCEPTION[x.code] ?? x.code).replace('{actor}', nameOf(x.actorId)).replace('{users}', x.users.map(userName).join(', '));
 
 /** Which sources of crews and groups are complete right now. */
@@ -329,7 +329,7 @@ export function overview() {
   if (!r.state) return { status: status(), log: [], canRepair: !!game.settings.get(ID, 'identitySnapshot')?.state };
   return { status: status(), rev: r.state.rev, date: ctx.date, claims: clone(r.state.claims), marks: clone(r.state.marks), exceptions: clone(r.state.exceptions), delegations: Object.entries(r.state.delegations).filter(([, d]) => !d.ended).map(([id, d]) => ({ id, ...clone(d) })),
     scopes: ctx.scopes.map((s) => ({ id: s.id, name: s.name, source: s.source, members: s.members.map((m) => ({ userId: m.userId, ...resolve(s, m.userId, r.state, ctx) })) })),
-    log: r.events.slice().sort((a, b) => b.seq - a.seq).map((e) => ({ seq: e.seq, kind: e.kind, at: e.at, text: describe(e) })) };
+    log: pagesOf().sort((a, b) => b.gen - a.gen || b.seq - a.seq) /* earlier records too, from before a repair */.map((e) => ({ seq: e.seq, kind: e.kind, at: e.at, text: describe(e) })) };
 }
 /** GM: carry on from the last good copy after the journal was damaged or deleted. Old pages are left where they are. */
 export async function repair() {
@@ -338,9 +338,11 @@ export async function repair() {
     if (read().status !== 'unavailable') return false;
     const snap = game.settings.get(ID, 'identitySnapshot'); if (!snap?.state) throw new Error('There is no good copy to repair from.');
     await ensureJournal();
-    const gen = meta().gen + 1, evt = { v: 1, gen, seq: 1, kind: 'repair', by: game.user.id, changes: [{ t: 'state', state: clone(snap.state) }], note: '' };
-    try { await JournalEntryPage.create({ _id: pageId(gen, 1), name: '1 · repair', type: 'text', text: { content: `<p>${foundry.utils.escapeHTML(describe(evt))}</p>` }, flags: { [ID]: { identity: evt } } }, { parent: journal(), keepId: true }); } catch (e) { if (!isDup(e)) throw e; }
-    await game.settings.set(ID, 'identityMeta', { seeded: true, gen, seq: 1 }); warned = false; changed();
+    // The numbering goes on where it was: later changes must never look older than the ones that were restored.
+    const m = meta(), gen = m.gen + 1, seq = Math.max(m.seq, snap.seq ?? 0, snap.state.rev ?? 0) + 1, evt = { v: 1, gen, seq, kind: 'repair', by: game.user.id, changes: [{ t: 'state', state: clone(snap.state) }], note: '' };
+    try { await JournalEntryPage.create({ _id: pageId(gen, 0), name: `${seq} · repair`, type: 'text', text: { content: `<p>${foundry.utils.escapeHTML(describe(evt))}</p>` }, flags: { [ID]: { identity: evt } } }, { parent: journal(), keepId: true }); } catch (e) { if (!isDup(e)) throw e; await catchUp(); }
+    if (meta().gen < gen) await game.settings.set(ID, 'identityMeta', { seeded: true, gen, seq: journal().pages.get(pageId(gen, 0))?.flags?.[ID]?.identity?.seq ?? seq });
+    warned = false; changed();
     return true;
   });
 }

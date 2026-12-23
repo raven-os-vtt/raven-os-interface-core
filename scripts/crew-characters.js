@@ -17,7 +17,7 @@ export const waitingCount = () => { try { const o = overview(); return o.status.
 /** f: what the GM has typed or chosen so far (kept by the editor across redraws). */
 export function charactersPage(f, { busy = false, folds = new Set() } = {}) {
   const o = overview(), off = busy ? 'disabled' : '';
-  if (o.status.state !== 'ready') return `<h3 class="ros-hd yellow">Characters</h3><div class="ros-banner"><span>${esc(o.status.text)}</span></div>${o.status.state === 'unavailable' ? `<button type="button" class="ros-btn gear small" data-action="idRepair" ${off || (o.canRepair ? '' : 'disabled')}>Repair from the last good copy</button><p class="ros-note">${o.canRepair ? 'Puts everyone\'s characters, loans and blocks back as they were last known. Orders are not touched.' : 'No good copy was found.'}</p>` : ''}`;
+  if (o.status.state !== 'ready') return `<h3 class="ros-hd yellow">Characters</h3><div class="ros-banner"><span>${esc(o.status.text)}</span></div>${o.status.state === 'unavailable' ? `<button type="button" class="ros-btn gear small" data-action="idRepair" ${off || (o.canRepair ? '' : 'disabled')}>Repair</button><p class="ros-note">${o.canRepair ? 'Goes back to the last good copy: everyone\'s characters, loans and blocks as they were last known. Orders are not touched.' : 'No good copy was found.'}</p>` : ''}`;
   const all = sheets(), who = players();
   const fold = (key, title, n, body, cls = '') => { const openNow = folds.has(key); return `<button type="button" class="ros-fold ${cls}" data-action="idFold" data-key="${key}" aria-expanded="${openNow}"><span>${openNow ? '▾' : '▸'}</span> ${title} <small>${n}</small></button>${openNow ? body() : ''}`; };
 

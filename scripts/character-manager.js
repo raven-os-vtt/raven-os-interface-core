@@ -45,7 +45,7 @@ export class CharacterManager extends ApplicationV2 {
     if (m.status.state !== 'ready') html += `<div class="ros-banner"><span>${esc(m.status.text)}</span></div>`;
     if (wait) html += `<div class="ros-banner"><span>${online ? 'Being checked' : 'Waiting for a GM to connect'}: ${esc({ add: 'add', primary: 'make primary', retire: 'retire' }[wait.op])} ${esc(nameOf(wait.actorId))}. Nothing has changed yet.</span> <button type="button" class="ros-mini" data-action="back">Take back</button></div>`;
     for (const s of m.scopes) {
-      const rows = s.active.map((a) => `<div class="ros-row rcm-row"><div class="top"><span class="nm">${esc(nameOf(a.actorId))}</span><span class="ros-chip${a.role === 'primary' ? ' on' : ''}">${a.role === 'primary' ? 'Primary' : 'Alternate'}</span></div>
+      const rows = s.active.map((a) => `<div class="ros-row rcm-row"><div class="top"><span class="nm">${esc(nameOf(a.actorId))}</span><span class="where${a.role === 'primary' ? ' on' : ''}">${a.role === 'primary' ? 'Primary' : 'Alternate'}</span></div>
           ${a.ok.ok ? '' : `<span class="over">${esc(WHY[a.ok.code] ?? '')} Until then nothing can be ordered with it.</span>`}
           <div class="rcm-acts">${a.ok.ok ? use(a.actorId) : ''}${a.role === 'primary' || !a.ok.ok ? '' : `<button type="button" class="ros-mini" data-action="primary" data-id="${a.actorId}" data-scope="${esc(s.id)}" ${off}>Make primary</button>`}<button type="button" class="ros-mini bad" data-action="retire" data-id="${a.actorId}" data-scope="${esc(s.id)}" ${off}>Retire</button></div></div>`).join('');
       const can = s.others.filter((o) => !o.code), cannot = s.others.filter((o) => o.code), key = `add:${s.id}`, unfolded = this.folds.has(key) || !s.active.length;

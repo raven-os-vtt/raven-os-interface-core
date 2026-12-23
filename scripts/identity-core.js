@@ -56,12 +56,13 @@ function apply(s, c, rev) {
     default: throw new Error(`Unknown identity record "${c.t}".`);
   }
 }
-/** Events must be numbered 1, 2, 3… without a gap. Anything else is not trusted at all (returns null), never read as "nothing set up". */
+/** Events must be numbered without a gap, from 1 or from a repair (which carries on the numbering, so "earlier" and "changed since" stay true). Anything else is not trusted at all (returns null), never read as "nothing set up". */
 export function fold(events) {
   const list = [...events].sort((a, b) => a.seq - b.seq), s = emptyState();
   try {
+    const from = list[0]?.kind === 'repair' ? list[0].seq : 1; if (!(from >= 1)) return null;
     for (const [i, e] of list.entries()) {
-      if (e.seq !== i + 1 || !Array.isArray(e.changes)) return null;
+      if (e.seq !== from + i || !Array.isArray(e.changes)) return null;
       s.rev = e.seq;
       for (const c of e.changes) apply(s, c, e.seq);
       if (e.retryId) s.done[e.retryId] = { rev: e.seq, userId: e.userId ?? null };

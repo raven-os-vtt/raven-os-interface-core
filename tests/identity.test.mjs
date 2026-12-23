@@ -218,6 +218,18 @@ test('before the first start, and with a damaged or deleted record, nobody may t
   assert.equal(await w.id().gm.repair(), true); await w.settle(); assert.equal(w.id().status().state, 'ready'); assert.deepEqual(chars(k), ['IVARS:primary', 'REDLINE:alternate']); assert.equal(w.may('alex', 'NEWBOKE'), 'personal');
   assert.equal((await w.ask(k, { op: 'retire', actorId: 'REDLINE', scopeId: 'c1' })).ok, true); await w.gm.coreReady(); assert.equal(w.id().status().state, 'ready'); w.close();
 });
+test('a repair carries the numbering on: nothing done later looks older, a request from before it is stale, two GMs repairing at once make one repair', async () => {
+  const w = await people(); const k = await w.join('kieran'), gm2 = await w.join('gm2');
+  await w.ask(k, { op: 'add', actorId: 'REDLINE', scopeId: 'c1', confirm: true });
+  const rev = w.id().revision(), j = Object.keys(w.s.world.journals)[0], pages = Object.values(w.s.world.journals[j].pages);
+  await w.gm.send({ op: 'deletePage', parent: j, id: pages[0]._id }); await w.settle(); assert.equal(w.id().status().state, 'unavailable');
+  await Promise.all([w.id().gm.repair(), w.id(gm2).gm.repair()]); await w.settle();
+  assert.equal(w.id().status().state, 'ready'); assert.equal(w.id().revision(), rev + 1);
+  assert.equal(Object.values(w.s.world.journals[j].pages).filter((p) => p.flags[CORE].identity.kind === 'repair').length, 1);
+  assert.ok(w.id().gm.overview().log.length >= 2, 'earlier history stays visible');
+  assert.equal((await w.ask(k, { op: 'retire', actorId: 'REDLINE', scopeId: 'c1' })).rev, rev + 2);
+  assert.equal(w.id(gm2).revision(), rev + 2); await w.gm.coreReady(); assert.equal(w.id().status().state, 'ready'); w.close();
+});
 test('no crews at all: each player buys retail as their own assigned character, bound once; a newly assigned sheet does not change it', async () => {
   const w = await people({ crews: {} }); assert.equal(w.id().status().configured, false); assert.equal(w.may('kieran', 'IVARS'), 'personal'); assert.equal(w.may('kieran', 'IVARS', 'request'), 'not-in-crew');
   await w.assign('kieran', 'REDLINE'); await w.tick(); assert.equal(w.may('kieran', 'REDLINE'), 'unclaimed'); assert.equal(w.may('kieran', 'IVARS'), 'personal');
@@ -245,7 +257,7 @@ test('the player\'s window: own crew only, plain reasons without names, waiting 
   win.folds.add('add:c1'); let html = await win._renderHTML(); assert.match(html, /Lucky/); assert.equal(/Rats|Dylan|Scott/.test(html), false); assert.match(html, /another player&#x27;s character|another player's character/); assert.match(html, /Several players have this sheet/);
   await k.identity.request({ op: 'add', actorId: 'REDLINE', scopeId: 'c1', confirm: true }); await w.settle(); w.gm.close(); assert.match(await win._renderHTML(), /Waiting for a GM to connect: add Redline\. Nothing has changed yet/);
   const gm = await w.join('gm'); await gm.coreReady(); await w.settle(); assert.match(await win._renderHTML(), /Use now/); assert.match(await win._renderHTML(), /Alternate/);
-  const ed = gm.editor.openCrewEditor('characters'); html = await ed._renderHTML(); assert.match(html, /Campaign date: 2045-08-08/); ed.idFolds.add('homes'); ed.idFolds.add('log'); html = await ed._renderHTML(); assert.match(html, /Asked by Kieran\. Ivars added to Lucky for Kieran/);
+  const ed = gm.editor.openCrewEditor('characters'); html = await ed._renderHTML(); assert.match(html, /Campaign date: 2045-08-08/); ed.idFolds.add('homes'); ed.idFolds.add('log'); html = await ed._renderHTML(); assert.match(html, /Asked by Kieran\. Ivars is active in Lucky for Kieran/);
   ed.sel = 'c1'; html = await ed._renderHTML(); assert.match(html, /Also plays Redline here/); assert.match(html, /Plays Ronin in this crew \(their own character\)/); w.close();
 });
 

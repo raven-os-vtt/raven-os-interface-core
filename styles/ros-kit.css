@@ -319,7 +319,6 @@ html[data-pvt-base] .ros-shield:not(#ros-shield-never) {
 .ros.ros .rcm-body { flex: 1; min-height: 0; }
 .ros.ros .rcm-row .over, .ros.ros .rcm-page .over { white-space: normal; }
 .ros.ros .rcm-row .top, .ros.ros .rcm-page .ros-row .top { align-items: center; }
-.ros.ros .rcm-row .ros-chip { cursor: default; }
 .ros.ros .rcm-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .ros.ros .rcm-acts:empty { display: none; }
 .ros.ros .rcm-yes { background: var(--yellow); border-color: var(--yellow); color: #120608; }
