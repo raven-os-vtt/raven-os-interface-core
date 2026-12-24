@@ -14,6 +14,7 @@
  */
 import { registerCrews, reconcileStores, crewsApi } from './crews.js';
 import { CrewEditor, openCrewEditor } from './crew-editor.js';
+import './payout-crews.js';
 import { registerConsole, startConsole, consoleApi, openConsole } from './console.js';
 const ID = 'raven-os-interface-core';
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clockOf, phaseOf, weatherKind, weatherNow, skySVG, cleanRow, arrange, countNeeds, names, plural } from '../scripts/console-core.js';
+import { clockOf, phaseOf, weatherKind, weatherNow, skySVG, cleanRow, arrange, countNeeds, names, plural, monthGrid, monthBy, dayAt } from '../scripts/console-core.js';
 
 test('campaign clock: 2045, UTC, with both weather keys', () => {
   assert.deepEqual(clockOf(2385833512), { hour: 19, date: '8 Aug 2045', time: '19:31', iso: '2045-08-08', nc: '2045:7:7' });
@@ -34,4 +34,11 @@ test('rows: unusable ones are dropped, the active character comes first, counts 
 test('words', () => {
   assert.equal(names(['Ivars']), 'Ivars'); assert.equal(names(['Ivars', 'Sess']), 'Ivars and Sess'); assert.equal(names(['a', 'b', 'c']), 'a, b and c'); assert.equal(names(['a', 'b', 'c', 'd', 'e']), 'a, b and 3 more');
   assert.equal(plural(1, 'thing'), '1 thing'); assert.equal(plural(2, 'thing'), '2 things');
+});
+
+test('calendar: weeks run Sunday to Saturday, leap years and year ends hold', () => {
+  const aug = monthGrid(2045, 7); assert.equal(aug.label, 'August 2045'); assert.deepEqual(aug.weeks[0], [null, null, 1, 2, 3, 4, 5]); assert.equal(aug.weeks.flat().filter(Boolean).length, 31); assert.ok(aug.weeks.every((w) => w.length === 7));
+  assert.equal(monthGrid(2048, 1).weeks.flat().filter(Boolean).length, 29); assert.equal(monthGrid(2045, 1).weeks.flat().filter(Boolean).length, 28);
+  assert.deepEqual(monthBy({ y: 2045, m: 11 }, 1), { y: 2046, m: 0 }); assert.deepEqual(monthBy({ y: 2045, m: 0 }, -1), { y: 2044, m: 11 });
+  assert.deepEqual([dayAt(2045, 7, 8).iso, dayAt(2045, 7, 8).nc], ['2045-08-08', '2045:7:7']);
 });

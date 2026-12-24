@@ -15,6 +15,19 @@ export function clockOf(worldTime) {
   return { hour, date: `${day} ${MONTHS[m]} ${y}`, time: `${two(hour)}:${two(d.getUTCMinutes())}`, iso: `${String(y).padStart(4, '0')}-${two(m + 1)}-${two(day)}`, nc: `${y}:${m}:${day - 1}` };
 }
 
+const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const DAYS = Object.freeze(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+/** Noon on a day (month from 0, day from 1), in the shape `weatherNow` takes. */
+export const dayAt = (y, m, d) => clockOf(Date.UTC(y, m, d, 12) / 1000);
+/** A month as weeks from Sunday to Saturday; null where a day belongs to another month. */
+export function monthGrid(y, m) {
+  const lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = [...Array(lead).fill(null), ...Array.from({ length: n }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  return { label: `${LONG[m]} ${y}`, weeks: Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7)) };
+}
+/** Another month: { y, m }, `by` months away. */
+export const monthBy = ({ y, m }, by) => { const d = new Date(Date.UTC(y, m + by, 1)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; };
+
 /** Part of the day, for the light over the city. */
 export const phaseOf = (hour) => (!Number.isFinite(hour) ? 'dusk' : hour < 5 || hour >= 21 ? 'night' : hour < 8 ? 'dawn' : hour < 18 ? 'day' : 'dusk');
 export const PHASE_LABEL = Object.freeze({ night: 'Night', dawn: 'Dawn', day: 'Day', dusk: 'Dusk' });

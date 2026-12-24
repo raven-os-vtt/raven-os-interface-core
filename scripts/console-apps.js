@@ -2,8 +2,12 @@
  * console-apps.js — what the console offers out of the box: HQ, Crew Tools, Loadout Manager, Go-Bag, the city map and
  * our own windows, all through calls those modules already offer. Each one shows only while its module is active.
  * A module that registers itself (as the Fixer does) needs nothing here. See `api.console.register` in the README.
+ *
+ * `dock` names the window an app opens (its element id, or a function that gives it): the console then shows that window
+ * inside itself. `page` is a page the console draws itself. An action with `place: 'crew'` sits on the Crew HQ page.
  */
 import { names, plural } from './console-core.js';
+import { hasCalendar } from './console-calendar.js';
 import { list as crewList } from './crews.js';
 
 const api = (id) => { const m = game.modules.get(id); return m?.active ? m.api ?? null : null; };
@@ -27,7 +31,15 @@ const inside = (scene) => { const ids = new Set(scene.tokens.map((t) => t.actorI
 
 const hq = {
   id: HQ, label: 'HQ', icon: 'fa-solid fa-warehouse', order: 20,
+  rail: ({ isGM }) => !isGM, // a GM gets to it through the Crew HQ page
+  dock: ({ isGM }) => (isGM ? 'raven-crew-hq-console' : 'raven-crew-hq-player'),
   when: () => !!api(HQ)?.linkedScenes,
+  tiles({ user, isGM }) {
+    if (!isGM) return [];
+    const b = myBase(user); if (!b) return [];
+    const mode = b.scene.flags?.[HQ]?.mode ?? 'normal', alarm = !!b.scene.flags?.[HQ]?.alarm, v = api(HQ).vote?.state?.(b.link.hqActorId);
+    return [{ id: 'state', order: 40, label: hqName(b), value: alarm ? 'Alarm on' : mode !== 'normal' ? 'Power out' : 'All quiet', tone: alarm || mode !== 'normal' ? 'bad' : '', note: v?.id && v.status === 'open' ? `Vote open, ${v.voted?.length ?? 0} of ${v.eligible.length} in` : `Morale ${b.link.levels?.moraleBoost ?? 0}`, page: 'raven-os-crew' }];
+  },
   open: ({ isGM }) => (isGM ? api(HQ).openConsole() : api(HQ).openPlayerConsole()),
   tasks({ user, isGM }) {
     if (isGM) return [];
@@ -43,17 +55,18 @@ const hq = {
     const who = inside(b.scene), isIn = !!actor && who.some((a) => a.id === actor.id), mode = b.scene.flags?.[HQ]?.mode ?? 'normal';
     const people = who.length ? `${names(who.map((a) => first(a.name)))} ${who.length === 1 ? 'is' : 'are'} inside.` : 'Nobody is inside.';
     return { title: hqName(b), text: `Morale ${b.link.levels?.moraleBoost ?? 0}. ${people}`, alert: [mode === 'blackout' ? 'The power is out.' : mode === 'emergency' ? 'Running on emergency lights.' : '', b.scene.flags?.[HQ]?.alarm ? 'The alarm is going off.' : ''].filter(Boolean).join(' '),
+      more: isGM ? { label: 'HQ console', run: () => { api(HQ).openConsole(); } } : null,
       button: isGM ? { label: 'View the map', full: true, run: () => b.scene.view() } : actor ? { label: isIn ? 'Leave base' : 'Enter base', run: () => (isIn ? api(HQ).leaveBase(b.scene) : api(HQ).enterBase(b.scene)) } : null };
   },
-  about({ actor }) { return bases().some(({ scene }) => scene.tokens.some((t) => t.actorId === actor.id)) ? [{ text: 'In the base' }] : []; },
+  about({ actor }) { return bases().some(({ scene }) => scene.tokens.some((t) => t.actorId === actor.id)) ? [{ text: 'In the base', tag: 'base' }] : []; },
   actions({ user }) {
     const b = myBase(user);
     if (!b) return [];
     const mode = b.scene.flags?.[HQ]?.mode ?? 'normal', alarm = !!b.scene.flags?.[HQ]?.alarm, name = bases().length > 1 ? ` (${hqName(b)})` : '';
     return [
-      { id: 'power', icon: 'fa-solid fa-plug-circle-xmark', on: mode !== 'normal', label: (mode === 'normal' ? "Cut the HQ's power" : "Restore the HQ's power") + name, run: async () => { await api(HQ).setMode(b.scene, mode === 'normal' ? 'blackout' : 'normal'); return mode === 'normal' ? 'The HQ has gone dark.' : 'The HQ has power again.'; } },
-      { id: 'alarm', icon: 'fa-solid fa-bell', on: alarm, label: (alarm ? 'Stop the HQ alarm' : 'Sound the HQ alarm') + name, run: async () => { await api(HQ).setAlarm(b.scene, !alarm); return alarm ? 'The alarm is off.' : 'The alarm is going off.'; } },
-      { id: 'vote', icon: 'fa-solid fa-square-poll-vertical', label: 'Start a crew vote', run: () => { api(HQ).openConsole(); } },
+      { id: 'power', place: 'crew', icon: 'fa-solid fa-plug-circle-xmark', on: mode !== 'normal', label: (mode === 'normal' ? "Cut the HQ's power" : "Restore the HQ's power") + name, run: async () => { await api(HQ).setMode(b.scene, mode === 'normal' ? 'blackout' : 'normal'); return mode === 'normal' ? 'The HQ has gone dark.' : 'The HQ has power again.'; } },
+      { id: 'alarm', place: 'crew', icon: 'fa-solid fa-bell', on: alarm, label: (alarm ? 'Stop the HQ alarm' : 'Sound the HQ alarm') + name, run: async () => { await api(HQ).setAlarm(b.scene, !alarm); return alarm ? 'The alarm is off.' : 'The alarm is going off.'; } },
+      { id: 'vote', place: 'crew', icon: 'fa-solid fa-square-poll-vertical', label: 'Start a crew vote', run: () => { api(HQ).openConsole(); } },
     ];
   },
 };
@@ -61,19 +74,20 @@ const hq = {
 /* ---- Pneuma's Crew Tools ---- */
 const CT = 'pneuma-crewtools';
 const downtime = {
-  id: `${CT}-downtime`, label: 'Downtime', icon: 'fa-solid fa-hourglass-half', order: 40,
+  id: `${CT}-downtime`, label: 'Downtime', icon: 'fa-solid fa-hourglass-half', order: 40, dock: `${CT}-downtime`,
   when: ({ isGM, actor }) => !isGM && !!actor && !!api(CT)?.downtime?.open,
   open: ({ actor }) => api(CT).downtime.open(actor.id),
   spend: ({ actor }) => [{ id: 'other', label: 'Everything else', hint: 'Rest, hustle, projects', order: 90, run: () => api(CT).downtime.open(actor.id) }],
 };
-const hub = { id: `${CT}-hub`, label: 'Player hub', icon: 'fa-solid fa-inbox', order: 45, when: ({ isGM }) => !isGM && !!api(CT)?.openPlayerHub, open: () => api(CT).openPlayerHub() };
-const payouts = { id: `${CT}-payouts`, label: 'Payouts', icon: 'fa-solid fa-sack-dollar', order: 30, when: ({ isGM }) => isGM && !!api(CT)?.openPayoutWindow, open: () => api(CT).openPayoutWindow() };
-const gmHub = { id: `${CT}-gm`, label: 'GM hub', icon: 'fa-solid fa-gauge-high', order: 40, when: ({ isGM }) => isGM && !!api(CT)?.openGMDashboard, open: () => api(CT).openGMDashboard() };
+const hub = { id: `${CT}-hub`, label: 'Player hub', icon: 'fa-solid fa-inbox', order: 45, dock: `${CT}-inbox`, when: ({ isGM }) => !isGM && !!api(CT)?.openPlayerHub, open: () => api(CT).openPlayerHub() };
+const payouts = { id: `${CT}-payouts`, label: 'Payouts', icon: 'fa-solid fa-sack-dollar', order: 30, dock: `${CT}-window`,
+  /* A payout someone started filling in is not thrown away with the console: it becomes a window of its own. */ keep: (el) => !!el.querySelector('[name="sessionLabel"]')?.value.trim(), when: ({ isGM }) => isGM && !!api(CT)?.openPayoutWindow, open: () => api(CT).openPayoutWindow() };
+const gmHub = { id: `${CT}-gm`, label: 'GM hub', icon: 'fa-solid fa-gauge-high', order: 40, dock: `${CT}-gm-dashboard`, when: ({ isGM }) => isGM && !!api(CT)?.openGMDashboard, open: () => api(CT).openGMDashboard() };
 
 /* ---- Gear: Loadout Manager and Go-Bag ---- */
 const LM = 'cpr-loadout-manager', GB = 'raven-os-go-bag';
 const loadout = {
-  id: LM, label: 'Loadout', icon: 'fa-solid fa-shirt', order: 30,
+  id: LM, label: 'Loadout', icon: 'fa-solid fa-shirt', order: 30, dock: ({ actor }) => (actor ? `cprlm-${actor.id}` : null),
   when: ({ isGM, actor }) => !isGM && !!actor && !!api(LM)?.open,
   open: ({ actor }) => api(LM).open(actor),
   tiles({ actor }) {
@@ -126,8 +140,11 @@ const money = {
 
 /** `core` = this module's own windows: { openSetup, openCrewEditor }. */
 export const builtIns = (core) => [hq, downtime, hub, payouts, gmHub, loadout, goBag, city, hudMessage, money,
-  { id: 'raven-os-crews', label: 'Crews', icon: 'fa-solid fa-people-group', order: 60, when: ({ isGM }) => isGM, open: () => core.openCrewEditor() },
-  { id: 'raven-os-look', label: 'My look', icon: 'fa-solid fa-palette', order: 900, bottom: true, open: () => core.openSetup() },
+  { id: 'raven-os-crew', label: 'Crew HQ', icon: 'fa-solid fa-warehouse', order: 20, page: 'crew', when: ({ isGM }) => isGM,
+    tiles: () => { const all = people().flatMap((s) => s.members), on = all.filter((m) => m.user.active).length; return [{ id: 'online', order: 10, label: 'Players online', value: `${on} of ${all.length}`, tone: on ? 'good' : 'dim', page: 'raven-os-crew' }]; } },
+  { id: 'raven-os-calendar', label: 'Calendar', icon: 'fa-solid fa-calendar-days', order: 45, page: 'calendar', when: ({ isGM }) => isGM && hasCalendar() },
+  { id: 'raven-os-crews', label: 'Edit crews', icon: 'fa-solid fa-people-group', order: 60, dock: 'raven-os-crews', when: ({ isGM }) => isGM, open: () => core.openCrewEditor() },
+  { id: 'raven-os-look', label: 'My look', icon: 'fa-solid fa-palette', order: 900, dock: 'raven-os-setup', bottom: true, open: () => core.openSetup() },
   { id: 'foundry-settings', label: 'Settings', icon: 'fa-solid fa-gear', order: 910, bottom: true, when: ({ isGM }) => isGM, open: () => { game.settings.sheet.render(true); } },
 ];
 

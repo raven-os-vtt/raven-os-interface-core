@@ -163,7 +163,8 @@
 :is(html.ros-red-crewtools .application.pneuma-crewtools) :is(fieldset, .hub-status, .payout-heading) { border-radius: 0; border-color: var(--ros-red-dim); }
 :is(html.ros-red-crewtools .application.pneuma-crewtools) legend, :is(html.ros-red-crewtools .application.pneuma-crewtools) :is(h2, h3) { font-family: var(--ros-head); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ros-red); text-shadow: 0 0 8px rgb(255 70 85 / 55%); }
 :is(html.ros-red-crewtools .application.pneuma-crewtools) :is(input[type="text"], input[type="number"], select, textarea) { border-radius: 0; background: #0e0608; color: var(--ros-text); border: 1px solid var(--ros-red-dim); }
-:is(html.ros-red-crewtools .application.pneuma-crewtools) button { border-radius: 0; border: 1px solid var(--ros-red-dim); background: #1a0a0e; color: var(--ros-text); font-family: var(--ros-head); font-weight: 700; font-size: 13px; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap;
+/* Not on icon-only buttons (a window's close and header buttons): the heading face has no icons, so they showed an empty box. */
+:is(html.ros-red-crewtools .application.pneuma-crewtools) button:where(:not([class*="fa-"])) { border-radius: 0; border: 1px solid var(--ros-red-dim); background: #1a0a0e; color: var(--ros-text); font-family: var(--ros-head); font-weight: 700; font-size: 13px; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap;
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); }
 :is(html.ros-red-crewtools .application.pneuma-crewtools) button:hover:not(:disabled) { border-color: var(--ros-red); box-shadow: inset 0 0 12px rgb(255 70 85 / 35%); }
 /* Player Hub status boxes: Downtime cyan, Money amber, IP green, Reputation purple */

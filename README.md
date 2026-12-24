@@ -34,10 +34,11 @@ Anything left off keeps RED's own Light or Dark theme. The skin only re-points R
 
 ## The console
 
-One window that shows what needs you and opens everything else. Open it with the **RAVEN** button at the top left (in Pneuma's Crew Tools strip, or with the token controls when that strip isn't there), with **Shift + O**, or from Configure Settings. Every other RAVEN//OS window has a small RAVEN button in its title bar that brings you back.
+One window that shows what needs you and opens everything else. Open it with the **RAVEN** button at the top left (in Pneuma's Crew Tools strip, or with the token controls when that strip isn't there), with **Shift + O**, or from Configure Settings. Its tabs open inside it, windows of other modules too; "Own window" takes one out. RAVEN//OS windows opened on their own have a "Back to RAVEN" button.
 
 - **Players:** what needs you, what waits on someone else, money, downtime, load and loadout, ways to spend downtime, messages, and your base.
-- **GMs:** what needs you, open deals you can hold or open, who is online and what they are waiting for, and "Stir things up": send an NPC job, message a player's HUD, cut the HQ's power, sound its alarm, start a vote.
+- **GMs:** Home shows the whole game at a glance: what needs you, open deals you can hold or open, the crews, what is coming up. **Crew HQ** has every player and the base (power, alarm, vote). **Calendar** shows the campaign month with Simple Calendar's notes and the weather, read only.
+- **Payouts (GM):** Crew Tools' payout window gets buttons to tick everyone, no one or one crew.
 - **The city in the header** follows the campaign clock and today's weather (Night City Weather, else Crew Tools' forecast).
 - It keeps no records. Each part appears only when its module is active; none of them is required.
 
@@ -124,7 +125,7 @@ Hooks.once('ready', () => {
 });
 ```
 
-`state` is `needs`, `waiting` or, for GMs, `deal`. A row may carry `actorId` (whose character) and `extra: [{ label, run }]`. Also optional: `tiles`, `spend` and `card` for players, `actions` (Stir things up) and `about({ user, actor })` for GMs. Every function is asked again on each redraw, so answer from your data as it is now, and only with what this user may see. A `run` that returns a text shows it as the status line. `full: true` on an app or on a card's button closes the console after opening, for things that fill the screen (a map). A line for the message drawer: `Hooks.callAll('raven-os.message', { from, text, open })`.
+`dock: 'window-id'` (or a function that gives it) names the ApplicationV2 window your app opens; the console then shows it inside itself. If two apps share a window, `showing: () => true` says which of them it is on right now. `state` is `needs`, `waiting` or, for GMs, `deal`. A row may carry `actorId` (whose character) and `extra: [{ label, run }]`. Also optional: `tiles`, `spend` and `card` for players, `actions` (Stir things up) and `about({ user, actor })` for GMs. Every function is asked again on each redraw, so answer from your data as it is now, and only with what this user may see. A `run` that returns a text shows it as the status line. `full: true` on an app or on a card's button closes the console after opening, for things that fill the screen (a map). A line for the message drawer: `Hooks.callAll('raven-os.message', { from, text, open })`.
 
 ## Known limits
 
@@ -141,6 +142,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.12.0** (not released) Tabs open inside the console, other modules' windows included; each can be taken out ("Own window"). A GM's Home is an overview; the players and the base moved to **Crew HQ**. New **Calendar** page. In Crew Tools' payout window: tick everyone, no one or one crew, and keep downtime for people who weren't there within that crew. "Back to RAVEN" in our windows is easier to see. The close button of Crew Tools' windows shows its icon again with the Crew Tools look on.
 - **0.11.0** (not released) The RAVEN//OS console. (0.10.0 was a parked build.)
 - **0.9.2** (not released) Crew editor: rows wrap and align; the registry tells other modules when a membership's meaning changes (a character deleted or reassigned).
 - **0.9.1** (not released) Crew registry: Interface Core is now the store and the HQ Extension's list is a mirror kept in step by a three-way merge (no lost or resurrected crews after either module was off), with restore points. A membership means exactly one character or none. New GM crew editor.
