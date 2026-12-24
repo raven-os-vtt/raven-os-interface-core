@@ -1,0 +1,105 @@
+/**
+ * console-core.js — the parts of the RAVEN//OS console that need no Foundry: the campaign clock, the weather, the
+ * skyline in the header, and putting task rows in order. Pure functions, covered by tests/console.test.mjs.
+ */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const YEAR = 365 * 86400;
+const two = (n) => String(n).padStart(2, '0');
+
+/** World time as a date (seconds since 1970, UTC: how Crew Tools and Simple Calendar's Gregorian year count). Null when the world keeps no real date. */
+export function clockOf(worldTime) {
+  if (!Number.isFinite(worldTime) || worldTime < YEAR) return null;
+  const d = new Date(worldTime * 1000);
+  if (!Number.isFinite(d.getTime())) return null;
+  const y = d.getUTCFullYear(), m = d.getUTCMonth(), day = d.getUTCDate(), hour = d.getUTCHours();
+  return { hour, date: `${day} ${MONTHS[m]} ${y}`, time: `${two(hour)}:${two(d.getUTCMinutes())}`, iso: `${String(y).padStart(4, '0')}-${two(m + 1)}-${two(day)}`, nc: `${y}:${m}:${day - 1}` };
+}
+
+/** Part of the day, for the light over the city. */
+export const phaseOf = (hour) => (!Number.isFinite(hour) ? 'dusk' : hour < 5 || hour >= 21 ? 'night' : hour < 8 ? 'dawn' : hour < 18 ? 'day' : 'dusk');
+export const PHASE_LABEL = Object.freeze({ night: 'Night', dawn: 'Dawn', day: 'Day', dusk: 'Dusk' });
+
+/** What a weather name looks like in the sky: rain, haze or clear. */
+export function weatherKind(name) {
+  const t = String(name ?? '').toLowerCase();
+  if (/rain|drizzle|storm|shower|downpour|thunder|sleet|snow/.test(t)) return 'rain';
+  if (/smog|fog|haz|mist|smoke|dust|ash|overcast|cloud/.test(t)) return 'haze';
+  return 'clear';
+}
+
+/**
+ * Today's weather. `nc` is Night City Weather's records (it also drives the effects on the maps, so it wins);
+ * `crew` is Crew Tools' forecast. Null when neither has today.
+ */
+export function weatherNow({ nc, crew } = {}, clock) {
+  if (!clock) return null;
+  const a = nc?.[clock.nc];
+  if (a?.condition) return { name: String(a.condition), kind: weatherKind(a.condition) };
+  const day = crew?.[clock.iso], b = day?.[clock.hour >= 6 && clock.hour < 20 ? 'day' : 'night'] ?? day?.day;
+  return b?.name ? { name: String(b.name), kind: weatherKind(b.name) } : null;
+}
+
+const PALETTE = {
+  //       sky        glow       disc       far        mid        lit windows
+  dusk: ['#2a0c18', '#ff4655', '#ff7a5c', '#6b1a2b', '#350f1a', .10],
+  dawn: ['#3a1626', '#ff8a7a', '#ffc2a0', '#6d2a3a', '#381420', .05],
+  day: ['#7a3a3c', '#ffa27a', '#ffd9b0', '#8a3f42', '#4a1c24', .015],
+  night: ['#0a0712', '#3f1440', '#d9c2ff', '#251026', '#170a15', .20],
+};
+const DISC = { dusk: [710, 72, 50], dawn: [650, 82, 42], day: [710, 38, 22], night: [640, 34, 15] };
+
+/** The skyline as an SVG string, 980 × 150. The same phase, weather and seed always give the same city. */
+export function skySVG({ phase = 'dusk', kind = 'clear', seed = 4171 } = {}) {
+  const P = PALETTE[phase] ?? PALETTE.dusk, D = DISC[phase] ?? DISC.dusk;
+  let s = seed % 2147483647 || 1; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const lights = new Map(), masts = [];
+  const layer = (min, max, wMin, wMax, lit, colour, mast = false) => {
+    let d = 'M0 150', x = 0;
+    while (x < 980) {
+      const w = Math.round(wMin + r() * (wMax - wMin)), y = Math.round(150 - min - r() * (max - min));
+      d += `V${y}H${x + w}`;
+      if (mast && x > 440 && y < 82 && masts.length < 5) masts.push(`M${x + Math.round(w / 3)} ${y}v-22m0 8h7`);
+      for (let a = x + 4; a < x + w - 5; a += 7) for (let b = y + 6; b < 146; b += 7) if (r() < lit) {
+        const key = `${r() > .8 ? '#5ef6ff' : colour}|${r() > .5 ? '.8' : '.45'}`;
+        lights.set(key, `${lights.get(key) ?? ''}M${a} ${b}h3v2h-3z`);
+      }
+      x += w;
+    }
+    return `${d}V150Z`;
+  };
+  const far = layer(45, 95, 16, 44, P[5] * .6, '#ff8a95', true), mid = layer(24, 74, 22, 60, P[5], '#ffb38a'), near = layer(4, 30, 30, 80, P[5] * .5, '#fcee0a');
+  const glow = [0, 1, 2, 3, 4, 5, 6].map((i) => `<rect y="${52 + i * 14}" width="980" height="14" fill="${P[1]}" opacity="${(.05 + i * .07).toFixed(2)}"/>`).join('');
+  const cuts = phase === 'dusk' ? [[62, 2], [72, 3], [83, 4], [95, 5]].map(([y, h]) => `<rect x="640" y="${y}" width="140" height="${h}" fill="${P[0]}" opacity=".55"/>`).join('') : '';
+  let drops = '';
+  if (kind === 'rain') { for (let i = 0; i < 110; i++) { const x = Math.round(r() * 980), y = Math.round(r() * 150); drops += `M${x} ${y}l-4 13M${x} ${y - 150}l-4 13`; } }
+  const haze = kind === 'haze' ? [[40, .16], [70, .2], [98, .24]].map(([y, o]) => `<rect y="${y}" width="980" height="22" fill="#c98d96" opacity="${o}"/>`).join('') : '';
+  return `<svg viewBox="0 0 980 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><rect width="980" height="150" fill="${P[0]}"/>${glow}`
+    + `<circle cx="${D[0]}" cy="${D[1]}" r="${D[2]}" fill="${P[2]}"/>${cuts}<path d="${far}" fill="${P[3]}"/><path class="rcn-masts" d="${masts.join('')}" stroke="#ff4655" stroke-width="1.5" fill="none"/>${haze}`
+    + `<path d="${mid}" fill="${P[4]}"/><path d="${near}" fill="#0b0608"/>`
+    + [...lights].map(([key, d]) => { const [c, o] = key.split('|'); return `<path d="${d}" fill="${c}" opacity="${o}"/>`; }).join('')
+    + (drops ? `<path class="rcn-rain" d="${drops}" stroke="#5ef6ff" stroke-width="1" opacity=".32" fill="none"/>` : '') + '</svg>';
+}
+
+const STATES = ['needs', 'waiting', 'deal'];
+/** One task row as the console keeps it, or null when an app hands over something unusable. */
+export function cleanRow(appId, row) {
+  if (!row || !row.id || !row.title || !STATES.includes(row.state) || typeof row.open !== 'function') return null;
+  return { appId, id: String(row.id), state: row.state, title: String(row.title), detail: String(row.detail ?? ''), action: String(row.action ?? 'Open'), open: row.open,
+    actorId: row.actorId ?? null, extra: (row.extra ?? []).filter((x) => x?.label && typeof x.run === 'function') };
+}
+/** Rows by state. The active character's rows come first; the order an app gave is kept inside that. */
+export function arrange(rows, activeId = null) {
+  const mine = (r) => (!r.actorId || !activeId || r.actorId === activeId ? 0 : 1);
+  const pick = (state) => rows.map((r, i) => [r, i]).filter(([r]) => r.state === state).sort((a, b) => mine(a[0]) - mine(b[0]) || a[1] - b[1]).map(([r]) => r);
+  return { needs: pick('needs'), waiting: pick('waiting'), deals: pick('deal') };
+}
+/** How many rows need this user, by app. */
+export const countNeeds = (rows) => rows.reduce((n, r) => (r.state === 'needs' ? n.set(r.appId, (n.get(r.appId) ?? 0) + 1) : n), new Map());
+
+/** "Ivars", "Ivars and Sess", "Ivars, Sess and Torque", "Ivars, Sess and 3 more". */
+export function names(list, max = 3) {
+  if (list.length <= 1) return list[0] ?? '';
+  if (list.length <= max) return `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
+  return `${list.slice(0, max - 1).join(', ')} and ${list.length - max + 1} more`;
+}
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

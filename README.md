@@ -32,6 +32,15 @@ Needs Foundry VTT V13 and Cyberpunk RED-Core 0.93.x (tested on 13.351 + 0.93.2).
 
 Anything left off keeps RED's own Light or Dark theme. The skin only re-points RED's own `--cpr-*` colour variables on those windows and adds a window frame; it changes no RED template, data or behaviour.
 
+## The console
+
+One window that shows what needs you and opens everything else. Open it with the **RAVEN** button at the top left (in Pneuma's Crew Tools strip, or with the token controls when that strip isn't there), with **Shift + O**, or from Configure Settings. Every other RAVEN//OS window has a small RAVEN button in its title bar that brings you back.
+
+- **Players:** what needs you, what waits on someone else, money, downtime, load and loadout, ways to spend downtime, messages, and your base.
+- **GMs:** what needs you, open deals you can hold or open, who is online and what they are waiting for, and "Stir things up": send an NPC job, message a player's HUD, cut the HQ's power, sound its alarm, start a vote.
+- **The city in the header** follows the campaign clock and today's weather (Night City Weather, else Crew Tools' forecast).
+- It keeps no records. Each part appears only when its module is active; none of them is required.
+
 ## For module authors: using RAVEN//OS in your own module
 
 Your module keeps its own code and IDs; Interface Core only gives it the look. Three steps:
@@ -100,6 +109,23 @@ Visual Tools has its own skins (Windows, RED palette, canvas, sidebar, chat). Bo
 
 **Crews (0.9.x, not released yet):** `api.crews` is the shared crew registry for RAVEN//OS modules, and a GM edits it under Configure Settings → RAVEN//OS crews (or `api.crews.openEditor()`). A crew is `{ id, name, userIds, members: [{ userId, actorId, character, how, problem }] }`: a member is a player plus the one character they play in that crew. `actorId` is the GM's explicit choice; `character` is what the membership means right now. Without a choice it is the player's assigned character (or their only character), but only while they are in one crew; a player in several crews, a deleted character or several unassigned characters means `character: null` with a `problem`, never "any character". Read: `list()`, `get(id)`, `has(crewId, userId, actorId)`, `ofUser(userId)`, `ofActor(actorId)`, `characterOf(crewId, userId)`, `problems()`. GM: `save({ id, name, members })`, `remove(id)`, `backups()`, `restore(index)`. The hook `raven-os.crewsChanged` fires on any change. Interface Core's own setting is the store. While the HQ Extension is active its crew list is kept in step with the same ids, both ways, including changes made while either module was switched off; a restore point is saved before such a catch-up. No game data belongs in a crew.
 
+### Your module in the console
+
+```js
+Hooks.once('ready', () => {
+  const hub = game.modules.get('raven-os-interface-core')?.api?.console;
+  hub?.register({
+    id: 'my-module', label: 'My module', icon: 'fa-solid fa-star', order: 100,
+    when: ({ user, isGM, actor }) => true,          // optional: show it at all?
+    open: ({ actor }) => openMyWindow(actor),       // the button in the rail (rail: false = none)
+    tasks: () => [{ id: 'x1', state: 'needs', title: 'Something to do', detail: 'Why', action: 'Do it', open: () => openMyWindow('x1') }],
+  });
+  // later, when your data changed:  hub?.refresh();
+});
+```
+
+`state` is `needs`, `waiting` or, for GMs, `deal`. A row may carry `actorId` (whose character) and `extra: [{ label, run }]`. Also optional: `tiles`, `spend` and `card` for players, `actions` (Stir things up) and `about({ user, actor })` for GMs. Every function is asked again on each redraw, so answer from your data as it is now, and only with what this user may see. A `run` that returns a text shows it as the status line. `full: true` on an app or on a card's button closes the console after opening, for things that fill the screen (a map). A line for the message drawer: `Hooks.callAll('raven-os.message', { from, text, open })`.
+
 ## Known limits
 
 - Foundry V13 and Cyberpunk RED-Core 0.93.x only.
@@ -115,6 +141,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.11.0** (not released) The RAVEN//OS console. (0.10.0 was a parked build.)
 - **0.9.2** (not released) Crew editor: rows wrap and align; the registry tells other modules when a membership's meaning changes (a character deleted or reassigned).
 - **0.9.1** (not released) Crew registry: Interface Core is now the store and the HQ Extension's list is a mirror kept in step by a three-way merge (no lost or resurrected crews after either module was off), with restore points. A membership means exactly one character or none. New GM crew editor.
 - **0.9.0** Shared crew registry (`api.crews`): crews as player + character pairs for any RAVEN//OS module. Uses the HQ Extension's existing crews and ids when HQ is active; nothing to re-enter. The look is unchanged.

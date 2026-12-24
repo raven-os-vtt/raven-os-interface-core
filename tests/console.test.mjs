@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { clockOf, phaseOf, weatherKind, weatherNow, skySVG, cleanRow, arrange, countNeeds, names, plural } from '../scripts/console-core.js';
+
+test('campaign clock: 2045, UTC, with both weather keys', () => {
+  assert.deepEqual(clockOf(2385833512), { hour: 19, date: '8 Aug 2045', time: '19:31', iso: '2045-08-08', nc: '2045:7:7' });
+  assert.equal(clockOf(0), null); assert.equal(clockOf(NaN), null); assert.equal(clockOf(86400), null);
+});
+test('parts of the day', () => {
+  assert.deepEqual([0, 4, 5, 7, 8, 17, 18, 20, 21, 23].map(phaseOf), ['night', 'night', 'dawn', 'dawn', 'day', 'day', 'dusk', 'dusk', 'night', 'night']);
+  assert.equal(phaseOf(undefined), 'dusk');
+});
+test('weather: Night City Weather wins, Crew Tools fills in, nothing is fine too', () => {
+  const clock = clockOf(2385833512), crew = { '2045-08-08': { day: { name: 'Clear skies' }, night: { name: 'Coastal fog' } } };
+  assert.deepEqual(weatherNow({ nc: { '2045:7:7': { condition: 'Light Rain' } }, crew }, clock), { name: 'Light Rain', kind: 'rain' });
+  assert.deepEqual(weatherNow({ nc: null, crew }, clock), { name: 'Clear skies', kind: 'clear' });
+  assert.deepEqual(weatherNow({ crew }, { ...clock, hour: 23 }), { name: 'Coastal fog', kind: 'haze' });
+  assert.equal(weatherNow({ nc: {}, crew: {} }, clock), null); assert.equal(weatherNow({}, null), null);
+  assert.deepEqual(['Inversion Smog', 'Acid Rain', 'Overcast', ''].map(weatherKind), ['haze', 'rain', 'haze', 'clear']);
+});
+test('skyline: same input, same city; rain only when it rains; no broken numbers', () => {
+  for (const phase of ['dusk', 'dawn', 'day', 'night', 'odd']) for (const kind of ['clear', 'haze', 'rain']) {
+    const a = skySVG({ phase, kind }); assert.equal(a, skySVG({ phase, kind })); assert.equal(a.includes('rcn-rain'), kind === 'rain'); assert.ok(!/NaN|undefined/.test(a));
+  }
+});
+test('rows: unusable ones are dropped, the active character comes first, counts are per app', () => {
+  const open = () => {}, row = (id, state, actorId) => cleanRow('fixer', { id, state, title: id, actorId, open });
+  assert.equal(cleanRow('x', { id: 'a', title: 'a', state: 'needs' }), null); assert.equal(cleanRow('x', { id: 'a', title: 'a', state: 'odd', open }), null); assert.equal(cleanRow('x', null), null);
+  const rows = [row('other', 'needs', 'B'), row('mine', 'needs', 'A'), row('w', 'waiting', 'A'), row('d', 'deal'), cleanRow('hq', { id: 'v', title: 'v', state: 'needs', open })];
+  const s = arrange(rows, 'A');
+  assert.deepEqual(s.needs.map((r) => r.id), ['mine', 'v', 'other']); assert.deepEqual(s.waiting.map((r) => r.id), ['w']); assert.deepEqual(s.deals.map((r) => r.id), ['d']);
+  assert.deepEqual([...countNeeds(rows)], [['fixer', 2], ['hq', 1]]);
+});
+test('words', () => {
+  assert.equal(names(['Ivars']), 'Ivars'); assert.equal(names(['Ivars', 'Sess']), 'Ivars and Sess'); assert.equal(names(['a', 'b', 'c']), 'a, b and c'); assert.equal(names(['a', 'b', 'c', 'd', 'e']), 'a, b and 3 more');
+  assert.equal(plural(1, 'thing'), '1 thing'); assert.equal(plural(2, 'thing'), '2 things');
+});

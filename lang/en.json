@@ -48,6 +48,16 @@
       "menuName": "RAVEN//OS crews",
       "menuLabel": "Edit crews",
       "menuHint": "Who is in each crew, and which character each player plays in it. Every RAVEN//OS module reads crews from here; the HQ Extension's crew lists stay in step."
+    },
+    "console": {
+      "menuName": "RAVEN//OS console",
+      "menuLabel": "Open the console",
+      "menuHint": "What needs you, and every other RAVEN//OS window, in one place. Also opens from the RAVEN button at the top left, or with Shift + O.",
+      "key": "Open or close the RAVEN//OS console",
+      "login": {
+        "name": "Open the RAVEN//OS console when I log in",
+        "hint": "Only for you, on this computer."
+      }
     }
   }
 }
