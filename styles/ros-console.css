@@ -29,6 +29,12 @@
 .ros.ros .rcn-rail { display: flex; flex-direction: column; padding: 10px 0; border-right: 1px solid var(--red-deep); background: var(--panel2); overflow: hidden auto; }
 .ros.ros .rcn-gap { flex: 1; min-height: 8px; }
 .ros.ros .rcn-nav { flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 38px; margin: 0; padding: 0 12px 0 13px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; color: var(--soft); font: 600 15px/1 var(--head); letter-spacing: .06em; text-transform: uppercase; text-align: left; white-space: nowrap; cursor: pointer; box-shadow: none; }
+.ros.ros .rcn-navrow { position: relative; flex: none; }
+/* The pin that puts a tab under the RAVEN//OS button: there when you point at the line, and faintly when it is on. */
+.ros.ros .rcn-navrow .rcn-pin { position: absolute; top: 9px; right: 6px; display: grid; place-items: center; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 0; background: #120709 !important; color: var(--muted) !important; font-size: 10px; line-height: 1; box-shadow: none !important; cursor: pointer; opacity: 0; }
+.ros.ros .rcn-navrow .rcn-pin.on { color: var(--cyan) !important; } .ros.ros .rcn-navrow:is(:hover, :focus-within) .rcn-pin { opacity: 1; } .ros.ros .rcn-navrow .rcn-pin:hover { color: var(--yellow) !important; }
+.ros.ros .rcn-navrow:is(:hover, :focus-within) .rcn-nav:has(+ .rcn-pin) em { margin-right: 20px; }
+.ros.ros .rcn-root.folded .rcn-pin { display: none; }
 .ros.ros .rcn-nav > i { flex: none; width: 18px; text-align: center; font-size: 14px; }
 .ros.ros button.rcn-nav:hover { background: #1d0c10; color: var(--text); }
 /* !important: Visual Tools' themes recolour every current button in every window (dark text on dark). */
@@ -133,6 +139,9 @@
 .application.rcn-docked { min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; filter: none !important; transition: none !important; animation: none !important; }
 .application.rcn-docked > :is(.window-header, .window-resize-handle) { display: none !important; }
 .application.rcn-away { display: none !important; }
+/* On a second screen: the console lies at the back, what is docked on it, a dialog over both. Foundry's own stacking numbers mean nothing there. */
+body:has(> .application.rcn-out) { background: #0b0608 !important; } .application.rcn-out { z-index: 10 !important; position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; max-height: none !important; border: 0 !important; box-shadow: none !important; } .application.rcn-out ~ .application.rcn-docked { z-index: 11 !important; position: fixed; }
+.application.rcn-over { z-index: var(--rcn-z, 1000) !important; position: fixed; top: 50% !important; left: 50% !important; margin: 0 !important; transform: translate(-50%, -50%) !important; max-width: 96vw; max-height: 94vh; }
 
 /* ---- Crew Tools' payout window: tick a crew ---- */
 .pneuma-crewtools .rcn-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
@@ -231,6 +240,12 @@
 #pneuma-crewtools-calendar .rcn-hudbtn > * { position: relative; z-index: 1; } #pneuma-crewtools-calendar .rcn-hudbtn i { color: #ff4655; font-size: 15px; } #pneuma-crewtools-calendar .rcn-hudbtn b { color: #5ef6ff; font-weight: 700; text-shadow: 0 0 10px rgba(94, 246, 255, .9); }
 #pneuma-crewtools-calendar .rcn-hudbtn em { min-width: 16px; margin: 0; padding: 0 4px; font: 700 13px/18px Rajdhani, sans-serif; text-shadow: none; } #pneuma-crewtools-calendar .rcn-hudbtn:is(:hover, :focus-visible)::before { background: linear-gradient(180deg, rgba(94, 246, 255, .22), transparent 60%), #3a0f18; }
 #pneuma-crewtools-calendar .rcn-hudbtn.calls { background: #fcee0a !important; }
+/* Quick tabs: a row of small app keys under the button, clear of Crew Tools' own cog in the corner. */
+#pneuma-crewtools-calendar .rcn-quick { display: flex; gap: 4px; margin: 5px 0 0 10px; } #pneuma-crewtools-calendar .rcn-quick[hidden] { display: none; }
+#pneuma-crewtools-calendar .rcn-quick button { position: relative; flex: 1 1 0; display: grid; place-items: center; min-width: 0; height: 26px; min-height: 0; margin: 0; padding: 0; border: 1px solid #7a2531 !important; border-radius: 0; background: linear-gradient(180deg, rgba(255, 70, 85, .14), transparent 60%), #14060a !important; color: #ff8a95 !important; font-size: 13px; line-height: 1; box-shadow: none !important; cursor: pointer; pointer-events: auto; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+#pneuma-crewtools-calendar .rcn-quick button i { color: inherit !important; font-size: 13px; }
+#pneuma-crewtools-calendar .rcn-quick button:is(:hover, :focus-visible) { border-color: #5ef6ff !important; color: #5ef6ff !important; background: linear-gradient(180deg, rgba(94, 246, 255, .2), transparent 70%), #0d1a1e !important; }
+#pneuma-crewtools-calendar .rcn-quick button.calls { border-color: #fcee0a !important; color: #fcee0a !important; }
 @keyframes rcn-sweep { 0%, 72% { left: -45%; } 100% { left: 120%; } }
 @media (prefers-reduced-motion: no-preference) { #pneuma-crewtools-calendar .rcn-hudbtn::after { animation: rcn-sweep 5s ease-in-out infinite; } }
 /* With the look on for Crew Tools, the strip and its week view wear it too: its own colour variables, given ours. */

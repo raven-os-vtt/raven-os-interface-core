@@ -7,7 +7,6 @@
 import { clockOf, weatherNow, monthGrid, monthBy, dayAt, DAYS } from './console-core.js';
 
 const simple = () => { try { return globalThis.SimpleCalendar?.api ?? null; } catch { return null; } };
-const crewCalendar = () => (game.modules.get('pneuma-crewtools')?.active ? game.modules.get('pneuma-crewtools').api?.calendar ?? null : null);
 const get = (mod, key) => { try { return game.modules.get(mod)?.active ? game.settings.get(mod, key) : null; } catch { return null; } };
 export const weatherSources = () => ({ nc: get('simple-weather-night-city', 'nightCityRecords'), crew: get('pneuma-crewtools', 'calendarForecast') });
 /** Is there anything to show? */
@@ -42,7 +41,6 @@ export function comingUp(days = 14, max = 4, extra = () => []) {
 /** Windows that change something, each owned by the module that does it. */
 export function calendarTools() {
   const out = [];
-  if (crewCalendar()?.open && game.user.isGM) out.push({ id: 'date', label: 'Weather and holidays', run: () => { crewCalendar().open(); } });
   if (simple()?.showCalendar) out.push({ id: 'notes', label: 'Open Simple Calendar', run: () => { simple().showCalendar(); } });
   return out;
 }

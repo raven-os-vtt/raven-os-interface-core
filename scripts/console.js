@@ -8,6 +8,9 @@
  * Tabs open inside the console. The window that belongs to a tab stays its owner's window, untouched: the console lays it
  * exactly over its own page area, hides its title bar and moves it along ("docked"). So this works for windows that are
  * not ours too, and nothing of their code or styles is changed. "Own window" lets it go again.
+ *
+ * On a second screen (the PopOut! module) the console takes its docked windows along: their elements move into that page
+ * with it, and so do the small dialogs that a click there opens. Closing or popping in brings everything back.
  */
 import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, DAYS } from './console-core.js';
 import { builtIns, people, first, characterOf } from './console-apps.js';
@@ -20,7 +23,7 @@ const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
 const HQ_APP = 'raven-crew-hq', CREW_PAGE = 'raven-os-crew', CALENDAR = 'raven-os-calendar';
 const apps = new Map();
 const messages = [];
-let app = null, hudBtn = null, warned = new Set();
+let app = null, hudBtn = null, hudBox = null, warned = new Set();
 const windowOf = (id) => { const w = id ? foundry.applications.instances.get(id) : null; return w?.rendered && w.element?.isConnected ? w : null; };
 
 /* ---------------- What the apps say ---------------- */
@@ -55,10 +58,25 @@ const refreshOpen = () => { if (app?.rendered) refresh(); };
 
 export function openConsole() {
   app ??= new RavenConsole();
+  if (app.out && !app.out.closed) { app.out.focus(); app.render(); return app; }
   app.fresh = !app.rendered;
   const width = Math.min(1180, window.innerWidth - 40), height = Math.min(820, window.innerHeight - 40);
-  app.render({ force: true, ...(app.fresh && !app.placed ? { position: { width, height } } : {}) }).then(() => { app.placed = true; app.bringToFront(); });
+  app.opening = app.render({ force: true, ...(app.fresh && !app.placed ? { position: { width, height } } : {}) }).then(() => { app.placed = true; app.bringToFront(); });
   return app;
+}
+
+/** Escape on the main screen closes every window. What stands on a second screen stays: PopOut! does this for the console, this for
+ *  what is docked in it. Another module may have put a `close` of its own on the window: that one is kept, inside ours. */
+const guards = new Map();
+function guard(w) {
+  if (guards.has(w)) return;
+  const own = Object.getOwnPropertyDescriptor(w, 'close'), before = w.close;
+  const close = function (options, ...rest) { return options?.closeKey || game.keyboard.downKeys.has('Escape') ? Promise.resolve(this) : before.call(this, options, ...rest); };
+  guards.set(w, { own, close }); w.close = close;
+}
+function unguard(w) {
+  const g = guards.get(w); guards.delete(w); if (!g || w.close !== g.close) return;
+  if (g.own) Object.defineProperty(w, 'close', g.own); else delete w.close;
 }
 
 /* ---------------- The window ---------------- */
@@ -82,6 +100,10 @@ class RavenConsole extends ApplicationV2 {
   held = new Map();
   /** When a button last ran: a window that opens right after it belongs to that click. */
   clicked = 0;
+  /** The browser window the console is in when it is popped out, whether it has arrived there, and when it was last clicked. */
+  out = null; there = false; outClick = 0;
+  /** Dialogs that opened from a click out there, shown over the console. */
+  over = new Set();
   /** The month and day on the calendar page. */
   month = null; day = null;
   #watch = null; #narrow = new Map();
@@ -106,14 +128,14 @@ class RavenConsole extends ApplicationV2 {
       content.innerHTML = `<div class="ros-root rcn-root"><header class="rcn-head" data-part="head"></header><div class="rcn-body"><nav class="rcn-rail" data-part="rail" aria-label="Apps"></nav>
         <main class="rcn-main ros-scroll" data-part="main"></main><aside class="rcn-side ros-scroll" data-part="side"></aside><div class="rcn-page"><div class="rcn-bar" data-part="bar"></div><div class="rcn-slot"></div></div></div><footer class="rcn-foot" data-part="foot" role="status"></footer></div>`;
       root = content.querySelector('.rcn-root');
-      this.#watch?.disconnect(); this.#watch = new ResizeObserver(() => this.#glue()); this.#watch.observe(root.querySelector('.rcn-slot'));
+      this.#watch?.disconnect(); this.#watch = new ResizeObserver(() => this.#glue()); // it also sees changes in a popped-out page this.#watch.observe(root.querySelector('.rcn-slot'));
     }
-    const focus = root.contains(document.activeElement) ? document.activeElement?.dataset?.run : null;
+    const at = () => root.ownerDocument.activeElement, focus = root.contains(at()) ? at()?.dataset?.run : null;
     for (const [part, html] of Object.entries(parts)) {
       if (this.shown[part] === html) continue;
       root.querySelector(`[data-part="${part}"]`).innerHTML = html; this.shown[part] = html;
     }
-    if (focus && !root.contains(document.activeElement)) root.querySelector(`[data-run="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+    if (focus && !root.contains(at())) root.querySelector(`[data-run="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
     root.classList.toggle('folded', folded()); root.classList.toggle('paged', !!this.page); root.classList.toggle('docked', !!this.page?.win); root.classList.toggle('beside', this.#beside(context()));
     this.#glue();
     if (this.fresh) { this.fresh = false; root.classList.remove('boot'); void root.offsetWidth; root.classList.add('boot'); }
@@ -128,7 +150,7 @@ class RavenConsole extends ApplicationV2 {
     let who, sub, mark, face = '';
     if (ctx.isGM) {
       const players = people().flatMap((s) => s.members), on = players.filter((m) => m.user.active).length;
-      mark = 'Game master'; who = 'Night City is yours'; sub = `${on} of ${plural(players.length, 'player')} online${deals.length ? `. ${plural(deals.length, 'open deal')}` : ''}`;
+      mark = 'Game master'; who = 'Night City is yours'; sub = `${on} of ${plural(players.length, 'player')} online${deals.length ? `. ${plural(deals.length, 'thing')} open` : ''}`;
     } else {
       const a = ctx.actor, role = a?.system?.roleInfo?.activeRole, crew = a ? ofActor(a.id)[0] : ofUser(game.user.id)[0];
       mark = crew?.name ?? 'No crew'; who = a?.name ?? game.user.name; sub = a ? role || 'No role set' : 'You have no character yet. Ask your GM to assign one.';
@@ -138,10 +160,16 @@ class RavenConsole extends ApplicationV2 {
       <p class="rcn-need${needs.length ? ' on' : ''}">${need}${ctx.isGM && !needs.length ? '. The rest runs by itself.' : ''}</p></div>${box}</div>`;
   }
 
+  /** The app on screen now, as the rail names it. null is Home. */
+  here(ctx = context()) { const at = (this.page?.win ? dockApp(this.page.win, ctx)?.id : null) ?? this.page?.app ?? null; return at === HQ_APP && ctx.isGM ? CREW_PAGE : at; }
+  /** Go to an app, as its line in the rail does. */
+  visit(id) { const ctx = context(), a = active(ctx).find((x) => x.id === id); if (!a) return null; this.clicked = Date.now(); return a.page ? this.go(a.id) : this.#opener(a, () => this.#open(a, ctx))(); }
   #rail(ctx, list, counts) {
-    const at = (this.page?.win ? dockApp(this.page.win, ctx)?.id : null) ?? this.page?.app ?? null, here = at === HQ_APP && ctx.isGM ? CREW_PAGE : at;
-    const item = (a) => { const n = counts.get(a.id); return this.#button(`app:${a.id}`, a.page ? () => this.go(a.id) : this.#opener(a, () => this.#open(a, ctx)), `rcn-nav${here === a.id ? ' here' : ''}`, `<i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i><span>${esc(a.label)}</span>${n ? `<em>${n}</em>` : ''}`, `aria-label="${esc(a.label)}${n ? `, ${n} waiting for you` : ''}" title="${esc(a.label)}"${here === a.id ? ' aria-current="page"' : ''}`); };
-    const rail = list.filter((a) => (typeof a.rail === 'function' ? ask(a, 'rail', ctx, true) : a.rail) !== false && (a.page || typeof a.open === 'function'));
+    const here = this.here(ctx);
+    const pins = strip()?.register ? quickIds(ctx, list) : null;
+    const pin = (a) => { if (!pins) return ''; const on = pins.includes(a.id); return this.#button(`pin:${a.id}`, () => pinQuick(a), `rcn-pin${on ? ' on' : ''}`, '<i class="fa-solid fa-thumbtack" aria-hidden="true"></i>', `aria-pressed="${on}" aria-label="${esc(a.label)} under the RAVEN//OS button" title="${on ? 'Take it off the row under the RAVEN//OS button' : 'Put it under the RAVEN//OS button'}"`); };
+    const item = (a) => { const n = counts.get(a.id); return `<div class="rcn-navrow">${this.#button(`app:${a.id}`, a.page ? () => this.go(a.id) : this.#opener(a, () => this.#open(a, ctx)), `rcn-nav${here === a.id ? ' here' : ''}`, `<i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i><span>${esc(a.label)}</span>${n ? `<em>${n}</em>` : ''}`, `aria-label="${esc(a.label)}${n ? `, ${n} waiting for you` : ''}" title="${esc(a.label)}"${here === a.id ? ' aria-current="page"' : ''}`)}${pin(a)}</div>`; };
+    const rail = list.filter((a) => inRail(a, ctx));
     return `${this.#button('home', () => this.home(), `rcn-nav${here ? '' : ' here'}`, '<i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span>', `aria-label="Home" title="Home"${here ? '' : ' aria-current="page"'}`)}${rail.filter((a) => !a.bottom).map(item).join('')}<div class="rcn-gap"></div>${rail.filter((a) => a.bottom).map(item).join('')}
       <button type="button" class="rcn-nav quiet" data-action="fold" aria-label="${folded() ? 'Show names' : 'Icons only'}" title="${folded() ? 'Show names' : 'Icons only'}"><i class="fa-solid ${folded() ? 'fa-angles-right' : 'fa-angles-left'}" aria-hidden="true"></i><span>Icons only</span></button>`;
   }
@@ -193,7 +221,7 @@ class RavenConsole extends ApplicationV2 {
     const soon = comingUp(14, 5, (y, m, d) => this.#datesOn(ctx, list, y, m, d));
     return `${this.#tiles(ctx, list)}
       ${this.#list('Needs you', 'yellow', needs, ctx, { primary: true, empty: 'Nothing. Everything runs by itself until you want in.' })}
-      ${this.#list('Deals you can step into', '', deals, ctx)}
+      ${this.#list('Open, step in if you like', '', deals, ctx)}
       ${crews ? `<section><h2 class="ros-hd cyan">The crews</h2><div class="rcn-glances">${crews}</div></section>` : ''}
       ${soon.length ? `<section><h2 class="ros-hd quiet">Coming up</h2>${soon.map((n, i) => this.#button(`soon:${i}:${n.id}`, n.open, 'rcn-soon', `<span>${esc(n.when)}</span><b>${esc(n.name)}</b>`)).join('')}</section>` : ''}`;
   }
@@ -273,50 +301,98 @@ class RavenConsole extends ApplicationV2 {
     this.#putAway(); this.page = { app: appId }; if (appId === CALENDAR) { this.month = null; this.day = null; } this.render();
   }
   #putAway() { windowOf(this.page?.win)?.element.classList.add('rcn-away'); }
+  /** Put a window's element into the page the console is in. Its listeners come along; only its place changes. */
+  #carry(w, doc = this.element.ownerDocument) {
+    const el = w?.element; if (!el || el.ownerDocument === doc) return;
+    doc.body.append(doc.adoptNode(el));
+    if (doc === document) unguard(w); else guard(w);
+  }
   /** Show a window inside the console. */
   dock(id, appId) {
-    const w = windowOf(id); if (!w || !this.rendered || this.minimized || this.element.ownerDocument !== document) return;
+    const w = windowOf(id); if (!w || !this.rendered || (this.minimized && !this.out)) return;
     if (this.page?.win !== id) this.#putAway();
     if (!this.held.has(id)) { const { left, top, width, height } = w.position; this.held.set(id, { left, top, width, height }); w.element.addEventListener('pointerdown', this.#touched, true); }
     if (w.minimized) w.maximize();
+    this.#carry(w); this.#laid = null;
     this.page = { app: appId, win: id }; w.element.classList.add('rcn-docked'); w.element.classList.remove('rcn-away');
     this.#still.disconnect(); this.#still.observe(w.element, { attributes: true, attributeFilter: ['style'] });
     this.render().then(() => this.bringToFront());
   }
   #touched = () => { if (this.rendered) this.bringToFront(); };
-  /** Take a window out of the console, back to the size it had. */
+  /** Take a window out of the console, back to the size it had. From a second screen it goes to the main one. */
   release(id) {
     const w = windowOf(id), was = this.held.get(id); this.held.delete(id); if (this.page?.win === id) this.#still.disconnect();
-    if (w) { w.element.classList.remove('rcn-docked', 'rcn-away'); w.element.removeEventListener('pointerdown', this.#touched, true); }
+    if (w) { this.#carry(w, document); w.element.classList.remove('rcn-docked', 'rcn-away'); w.element.removeEventListener('pointerdown', this.#touched, true); }
     if (this.page?.win === id) { this.page = null; this.render(); }
-    if (w && was) { w.setPosition({ ...was, left: Math.max(0, (this.position.left ?? 0) + 60), top: Math.max(0, (this.position.top ?? 0) + 60) }); w.bringToFront(); }
+    if (w && was) { const from = this.out ? { left: 60, top: 60 } : this.position; w.setPosition({ ...was, left: Math.max(0, (from.left ?? 0) + 60), top: Math.max(0, (from.top ?? 0) + 60) }); w.bringToFront(); }
   }
+  /** What the docked window was last told about its place in a popped-out page. */
+  #laid = null;
   /** Lay the docked window over the page area. Called whenever either could have moved. */
   #glue() {
-    const id = this.page?.win; if (!id || !this.rendered) return;
-    const w = windowOf(id), slot = this.element?.querySelector('.rcn-slot'); if (!w || !slot) return;
+    const id = this.page?.win; if (!id || !this.rendered || (this.out && !this.there)) return;
+    const w = windowOf(id), slot = this.element?.querySelector('.rcn-slot'); if (!w || !slot || w.element.ownerDocument !== slot.ownerDocument) return;
     const b = slot.getBoundingClientRect(), p = w.position; if (b.width < 40 || b.height < 40) return;
     const at = { left: Math.round(b.left), top: Math.round(b.top), width: Math.round(b.width), height: Math.round(b.height) };
     // Some windows keep a width of their own (Crew Tools' Downtime): those stand in the middle.
-    const middle = (own) => ({ ...at, width: own, left: Math.round(at.left + Math.max(0, at.width - own) / 2) }), known = this.#narrow.get(id), to = known && known < at.width ? middle(known) : at;
+    const middle = (own) => ({ ...at, width: own, left: Math.round(at.left + Math.max(0, at.width - own) / 2) }), known = this.#narrow.get(id);
+    if (this.there) return this.#glueOut(w, id, at, middle);
+    const to = known && known < at.width ? middle(known) : at;
     if (Object.entries(to).every(([k, v]) => p[k] === v)) return;
     w.setPosition(to);
     const own = w.position.width; if (to === at && Number.isFinite(own) && own < at.width) { this.#narrow.set(id, own); w.setPosition(middle(own)); }
   }
+  /** The same in a popped-out page. Foundry keeps every window within the size of the main screen, so the place is set by hand. */
+  #glueOut(w, id, at, middle) {
+    const key = `${id}:${at.left},${at.top},${at.width},${at.height}`;
+    if (this.#laid !== key) {
+      this.#laid = key; w.setPosition(at); // the window hears about its new size
+      const own = w.position.width; if (!this.#narrow.has(id) && Number.isFinite(own) && own < Math.min(at.width, document.documentElement.clientWidth) - 1) this.#narrow.set(id, own);
+    }
+    const known = this.#narrow.get(id), to = known && known < at.width ? middle(known) : at, style = w.element.style;
+    for (const [k, v] of Object.entries(to)) if (style[k] !== `${v}px`) style[k] = `${v}px`;
+  }
+
+  /* ---------------- On a second screen (PopOut!) ---------------- */
+  /** PopOut! has opened a window for the console. What is docked waits, put away, until the console is there. */
+  leaving(win) {
+    this.out = win; this.there = false; this.#laid = null;
+    for (const id of this.held.keys()) windowOf(id)?.element.classList.add('rcn-away');
+  }
+  /** The console stands in its own browser window now: everything it holds comes along. */
+  arrived() {
+    if (!this.out || this.element.ownerDocument === document) return;
+    this.there = true; this.element.classList.add('rcn-out');
+    this.out.addEventListener('pointerdown', () => { this.outClick = Date.now(); }, true);
+    this.out.addEventListener('resize', () => this.#glue());
+    for (const id of this.held.keys()) this.#carry(windowOf(id));
+    windowOf(this.page?.win)?.element.classList.remove('rcn-away'); this.render(); this.#glue();
+  }
+  /** The console comes back, or closes: bring everything home first, that page is about to be gone. */
+  back() {
+    if (!this.out) return;
+    this.out = null; this.there = false; this.#laid = null; this.element?.classList.remove('rcn-out');
+    for (const id of this.held.keys()) this.#carry(windowOf(id), document);
+    for (const d of this.over) if (d.rendered && d.element) { this.#carry(d, document); d.element.classList.remove('rcn-over'); }
+    this.over.clear();
+  }
+  /** A dialog that belongs to a click out there: show it there, in the middle, instead of on the main screen. The newest lies on top. */
+  overlay(d) { this.over.add(d); this.#carry(d); d.element.classList.add('rcn-over'); d.element.style.setProperty('--rcn-z', 1000 + this.over.size); d.element.querySelector('[autofocus]')?.focus(); }
+
   _onPosition(position) { super._onPosition?.(position); this.#glue(); }
   bringToFront() { super.bringToFront(); windowOf(this.page?.win)?.bringToFront(); }
   async minimize() { this.#putAway(); return super.minimize(); }
   async maximize() { await super.maximize(); windowOf(this.page?.win)?.element.classList.remove('rcn-away'); this.#glue(); this.bringToFront(); }
   /** What was docked closes along, except something half filled in. */
   async close(options) {
-    const ids = [...this.held.keys()]; this.page = null;
+    this.back(); const ids = [...this.held.keys()]; this.page = null;
     for (const id of ids) { const w = windowOf(id), owner = dockApp(id, context()), keep = w && owner?.keep ? ask({ id: owner.id, keep: () => owner.keep(w.element) }, 'keep', null, false) : false; if (keep) this.release(id); else { this.held.delete(id); w?.close({ animate: false }); } }
     this.#still.disconnect(); this.#watch?.disconnect(); this.#watch = null; this.shown = {};
     return super.close(options);
   }
 
   /** `full`: what opens fills the screen (a map), so the console gets out of its way. */
-  #opener(what, run) { return what.full ? async () => { const said = await run(); await this.close(); return said; } : run; }
+  #opener(what, run) { return what.full ? async () => { const said = await run(); if (!this.out) await this.close(); return said; } : run; }
 
   /** A button's own work may answer with a line of text: that becomes the status line. */
   static async #run(_ev, el) {
@@ -325,7 +401,7 @@ class RavenConsole extends ApplicationV2 {
     this.busy.add(key); this.clicked = Date.now();
     try { const said = await run(); if (typeof said === 'string') this.status = said; else this.status = ''; } catch (e) { console.error(`${ID} | console`, e); this.status = e?.message ?? 'That did not work.'; } finally { this.busy.delete(key); refresh(); }
     // Simple Calendar comes to the front whenever its data changes. Whoever clicked here is working here.
-    if (/^(time:|cal:add|drop:)/.test(key)) for (const ms of [50, 500]) setTimeout(() => { if (this.rendered && !this.minimized) this.bringToFront(); }, ms);
+    if (/^(time:|cal:add|drop:)/.test(key)) for (const ms of [50, 500]) setTimeout(() => { if (this.rendered && !this.minimized && !this.out) this.bringToFront(); }, ms);
   }
   static async #fold() { await game.settings.set(ID, 'console-folded', !folded()); this.render(); }
   static #forget() { messages.length = 0; this.render(); }
@@ -337,26 +413,58 @@ const folded = () => { try { return game.settings.get(ID, 'console-folded') === 
 
 /* ---------------- Ways in ---------------- */
 const strip = () => (game.modules.get('pneuma-crewtools')?.active ? game.modules.get('pneuma-crewtools').api?.hudShortcuts : null);
+/* The row under the RAVEN//OS button: up to five apps of your own choice, one click away. Picked with the pins in the rail. */
+const QUICK = 5, FIRST = Object.freeze({ gm: ['raven-os-fixer', 'raven-os-fixer-gigs', CREW_PAGE, 'pneuma-crewtools-payouts', CALENDAR], player: [HQ_APP, 'raven-os-fixer', 'cpr-loadout-manager', 'raven-os-fixer-gigs', CALENDAR] });
+const inRail = (a, ctx) => (typeof a.rail === 'function' ? ask(a, 'rail', ctx, true) : a.rail) !== false && (a.page || typeof a.open === 'function');
+/** Their ids, only those that are there now. Nothing chosen yet: a first set. */
+function quickIds(ctx, list = active(ctx)) {
+  let own; try { own = game.settings.get(ID, 'console-quick'); } catch { own = ''; }
+  const ids = own ? own.split(',') : FIRST[ctx.isGM ? 'gm' : 'player'];
+  return ids.filter((id) => list.some((a) => a.id === id && inRail(a, ctx))).slice(0, QUICK);
+}
+async function pinQuick(a) {
+  const ids = quickIds(context()), on = ids.includes(a.id);
+  if (!on && ids.length >= QUICK) return `Only ${QUICK} fit under the RAVEN//OS button. Take one off first.`;
+  const next = on ? ids.filter((id) => id !== a.id) : [...ids, a.id];
+  await game.settings.set(ID, 'console-quick', next.join(',') || '-'); paintButton();
+  return on ? `${a.label} is off the row under the RAVEN//OS button.` : `${a.label} is under the RAVEN//OS button now.`;
+}
+/** A click on one: the console at that app. A second click on the one you are looking at closes it, unless it stands on another screen. */
+async function openQuick(id) {
+  const a = apps.get(id); if (!a) return;
+  if (a.full) return void await a.open(context());
+  if (app?.rendered && !app.out && !app.minimized && app.here() === id) return void app.close();
+  openConsole(); if (app.minimized && !app.out) await app.maximize(); await app.opening; app.visit(id);
+}
 function paintButton() {
   if (!hudBtn) return;
-  const ctx = context(), n = [...countNeeds(rowsOf(active(ctx), ctx)).values()].reduce((a, b) => a + b, 0);
+  const ctx = context(), list = active(ctx), counts = countNeeds(rowsOf(list, ctx)), n = [...counts.values()].reduce((a, b) => a + b, 0);
   hudBtn.innerHTML = `<i class="fa-solid fa-crow" aria-hidden="true"></i><span>RAVEN<b>//</b>OS</span>${n ? `<em>${n}</em>` : ''}`;
   hudBtn.title = n ? `RAVEN//OS console: ${plural(n, 'thing')} ${n === 1 ? 'needs' : 'need'} you` : 'RAVEN//OS console';
   hudBtn.classList.toggle('calls', n > 0);
+  const row = hudBox.querySelector('.rcn-quick'), html = quickIds(ctx, list).map((id) => { const a = apps.get(id), c = counts.get(id) ?? 0, t = `${a.label}${c ? `, ${c} waiting for you` : ''}`; return `<button type="button" data-quick="${esc(id)}" class="${c ? 'calls' : ''}" title="${esc(t)}" aria-label="${esc(t)}"><i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i></button>`; }).join('');
+  if (row.dataset.html !== html) { row.innerHTML = html; row.dataset.html = html; } row.hidden = !html;
 }
 function addButton() {
   const s = strip();
   if (!s?.register || hudBtn) return;
+  hudBox = document.createElement('div'); hudBox.className = 'rcn-hud';
   hudBtn = document.createElement('button'); hudBtn.type = 'button'; hudBtn.className = 'rcn-hudbtn';
-  hudBtn.addEventListener('click', (ev) => { ev.preventDefault(); if (app?.rendered) app.close(); else openConsole(); });
-  try { s.register(ID, hudBtn); s.subscribe?.(() => ui.controls?.render({ reset: true })); } catch (e) { console.warn(`${ID} | console button`, e); hudBtn = null; }
+  hudBtn.addEventListener('click', (ev) => { ev.preventDefault(); toggleConsole(); });
+  const row = document.createElement('div'); row.className = 'rcn-quick'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Quick tabs');
+  row.addEventListener('click', (ev) => { const b = ev.target.closest('[data-quick]'); if (!b) return; ev.preventDefault(); openQuick(b.dataset.quick).catch((e) => console.error(`${ID} | quick tab`, e)); });
+  hudBox.append(hudBtn, row);
+  try { s.register(ID, hudBox); s.subscribe?.(() => ui.controls?.render({ reset: true })); } catch (e) { console.warn(`${ID} | console button`, e); hudBtn = null; }
   paintButton();
 }
+/** Open or close. A console on another screen is brought forward instead: it is closed there. */
+function toggleConsole() { if (app?.rendered && !app.out) app.close(); else openConsole(); }
 
 export function registerConsole(core) {
+  game.settings.register(ID, 'console-quick', { scope: 'user', config: false, type: String, default: '' });
   game.settings.register(ID, 'console-folded', { scope: 'client', config: false, type: Boolean, default: false });
   game.settings.register(ID, 'console-at-login', { name: 'RAVEN_OS_CORE.console.login.name', hint: 'RAVEN_OS_CORE.console.login.hint', scope: 'client', config: true, type: Boolean, default: false });
-  game.keybindings.register(ID, 'console', { name: 'RAVEN_OS_CORE.console.key', editable: [{ key: 'KeyO', modifiers: ['Shift'] }], onDown: () => { if (app?.rendered) app.close(); else openConsole(); return true; } });
+  game.keybindings.register(ID, 'console', { name: 'RAVEN_OS_CORE.console.key', editable: [{ key: 'KeyO', modifiers: ['Shift'] }], onDown: () => { toggleConsole(); return true; } });
   for (const a of builtIns(core)) apps.set(a.id, a);
 }
 export function startConsole() {
@@ -403,9 +511,12 @@ Hooks.on('renderApplicationV2', (a, _el, _ctx, options) => {
   if (!app.held.has(a.id) && Date.now() - app.clicked > 3000) return;
   const owner = dockApp(a.id, context()); if (owner) setTimeout(() => app.dock(a.id, owner.id), 0);
 });
-Hooks.on('closeApplicationV2', (a) => { if (!app?.held.has(a.id)) return; app.held.delete(a.id); if (app.page?.win === a.id) { app.page = null; if (app.rendered) app.render(); } });
-/* A popped-out console cannot carry windows of this page along. */
-Hooks.on('PopOut:popout', (a) => { if (a === app) for (const id of [...app.held.keys()]) app.release(id); });
+Hooks.on('closeApplicationV2', (a) => { app?.over.delete(a); unguard(a); if (!app?.held.has(a.id)) return; app.held.delete(a.id); if (app.page?.win === a.id) { app.page = null; if (app.rendered) app.render(); } });
+/* PopOut!: `popout` when the browser window opens, `loaded` when the console stands in it, `popin` and `close` just before the way back. */
+Hooks.on('PopOut:popout', (a, win) => { if (a === app) app.leaving(win); });
+Hooks.on('PopOut:loaded', (a) => { if (a === app) app.arrived(); });
+for (const h of ['PopOut:popin', 'PopOut:close']) Hooks.on(h, (a) => { if (a === app) app.back(); });
+Hooks.on('renderApplicationV2', (a, _el, _ctx, options) => { if (app?.there && a instanceof DialogV2 && options?.isFirstRender && Date.now() - app.outClick < 5000) app.overlay(a); });
 
 /** In the title bar of our other windows: one click back to the console. */
 Hooks.on('renderApplicationV2', (a, el) => {

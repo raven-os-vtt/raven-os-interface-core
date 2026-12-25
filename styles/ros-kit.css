@@ -53,6 +53,8 @@
 .ros.application .form-footer button { height: 34px; border: 1px solid var(--red-dim); border-radius: 0; background: #1a0a0e; color: var(--text); font: 700 13px var(--head); letter-spacing: .08em; text-transform: uppercase; line-height: 1;
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
 .ros.ros.ros.ros.ros.application .form-footer button.ros-go { background: var(--yellow); border-color: var(--yellow); color: #120608; } .ros.ros.ros.ros.ros.application .form-footer button.ros-go:hover { background: #fff35a; }
+/* Not ready to send yet: still clearly the main button, only dimmed. */
+.ros.ros.ros.ros.ros.application .form-footer button:is(.ros-go, .rfx-go):disabled { background: #6e680d !important; border-color: #6e680d !important; color: #120608 !important; opacity: 1; cursor: not-allowed; }
 .ros.application .form-footer button:hover { border-color: var(--red); box-shadow: inset 0 0 12px rgba(255, 70, 85, .35); }
 
 /* Content root: put this on the template's outer element (or on any wrapper in a dialog or macro). */
