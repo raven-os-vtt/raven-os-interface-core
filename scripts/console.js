@@ -92,6 +92,8 @@ class RavenConsole extends ApplicationV2 {
   busy = new Set();
   /** What each button on screen does, by key. Rebuilt on every redraw. */
   runs = new Map();
+  /** What each field on a drawn page does with what is typed or picked in it, by key. Rebuilt on every redraw. */
+  fields = new Map();
   /** The HTML each part shows now: a part is only replaced when it really changed, so nothing flickers or loses its scroll. */
   shown = {};
   /** The page on screen: { app } for one the console draws, { app, win } for a docked window. null is Home. */
@@ -113,11 +115,11 @@ class RavenConsole extends ApplicationV2 {
   #button(key, run, cls, inner, attrs = '') { this.runs.set(key, run); return `<button type="button" class="${cls}" data-action="run" data-run="${esc(key)}" ${attrs}>${inner}</button>`; }
 
   async _renderHTML() {
-    this.runs.clear();
+    this.runs.clear(); this.fields.clear();
     const ctx = context(), list = active(ctx), rows = rowsOf(list, ctx), counts = countNeeds(rows), sorted = arrange(rows, ctx.actor?.id);
     if (this.page && !this.page.win && !list.some((a) => a.id === this.page.app)) this.page = null;
-    const own = this.page && !this.page.win ? apps.get(this.page.app).page : null;
-    const [main, side] = this.#beside(ctx) ? ['', this.#crewSide(ctx, list)] : this.page?.win ? ['', ''] : own === 'crew' ? this.#crewPage(ctx, list) : own === 'calendar' ? this.#calendarPage(ctx, list) : [ctx.isGM ? this.#gmMain(ctx, list, sorted) : this.#playerMain(ctx, list, sorted), this.#side(ctx, list)];
+    const mine = this.page && !this.page.win ? apps.get(this.page.app) : null, own = mine?.page ?? null;
+    const [main, side] = this.#beside(ctx) ? ['', this.#crewSide(ctx, list)] : this.page?.win ? ['', ''] : typeof mine?.draw === 'function' ? this.#drawn(mine, ctx) : own === 'crew' ? this.#crewPage(ctx, list) : own === 'calendar' ? this.#calendarPage(ctx, list) : [ctx.isGM ? this.#gmMain(ctx, list, sorted) : this.#playerMain(ctx, list, sorted), this.#side(ctx, list)];
     return { head: this.#head(ctx, sorted), rail: this.#rail(ctx, list, counts), main, side, bar: this.page?.win ? this.#bar() : '', foot: esc(this.status) };
   }
 
@@ -128,14 +130,20 @@ class RavenConsole extends ApplicationV2 {
       content.innerHTML = `<div class="ros-root rcn-root"><header class="rcn-head" data-part="head"></header><div class="rcn-body"><nav class="rcn-rail" data-part="rail" aria-label="Apps"></nav>
         <main class="rcn-main ros-scroll" data-part="main"></main><aside class="rcn-side ros-scroll" data-part="side"></aside><div class="rcn-page"><div class="rcn-bar" data-part="bar"></div><div class="rcn-slot"></div></div></div><footer class="rcn-foot" data-part="foot" role="status"></footer></div>`;
       root = content.querySelector('.rcn-root');
+      for (const type of ['input', 'change']) root.addEventListener(type, (ev) => this.#typed(ev));
+      root.addEventListener('dragover', (ev) => { if (this.#dropsOn()) ev.preventDefault(); }); root.addEventListener('drop', (ev) => this.#dropped(ev));
       this.#watch?.disconnect(); this.#watch = new ResizeObserver(() => this.#glue()); // it also sees changes in a popped-out page this.#watch.observe(root.querySelector('.rcn-slot'));
     }
-    const at = () => root.ownerDocument.activeElement, focus = root.contains(at()) ? at()?.dataset?.run : null;
+    const at = () => root.ownerDocument.activeElement, was = root.contains(at()) ? at() : null, focus = was?.dataset?.run ?? null;
+    // A field someone is typing in: what they typed, and where the cursor is, come back after the redraw.
+    const typing = was?.dataset?.field ? { key: was.dataset.field, text: /^(INPUT|TEXTAREA)$/.test(was.tagName) && was.type !== 'checkbox' && was.value !== was.defaultValue ? was.value : null, from: was.selectionStart ?? null, to: was.selectionEnd ?? null } : null;
     for (const [part, html] of Object.entries(parts)) {
       if (this.shown[part] === html) continue;
       root.querySelector(`[data-part="${part}"]`).innerHTML = html; this.shown[part] = html;
     }
     if (focus && !root.contains(at())) root.querySelector(`[data-run="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+    if (typing && !root.contains(at())) { const el = root.querySelector(`[data-field="${CSS.escape(typing.key)}"]`); if (el) { if (typing.text !== null) el.value = typing.text; el.focus({ preventScroll: true }); try { if (typing.from !== null) el.setSelectionRange(typing.from, typing.to); } catch { /* not a text field */ } } }
+    root.dataset.page = this.page && !this.page.win ? this.page.app : '';
     root.classList.toggle('folded', folded()); root.classList.toggle('paged', !!this.page); root.classList.toggle('docked', !!this.page?.win); root.classList.toggle('beside', this.#beside(context()));
     this.#glue();
     if (this.fresh) { this.fresh = false; root.classList.remove('boot'); void root.offsetWidth; root.classList.add('boot'); }
@@ -224,6 +232,32 @@ class RavenConsole extends ApplicationV2 {
       ${this.#list('Open, step in if you like', '', deals, ctx)}
       ${crews ? `<section><h2 class="ros-hd cyan">The crews</h2><div class="rcn-glances">${crews}</div></section>` : ''}
       ${soon.length ? `<section><h2 class="ros-hd quiet">Coming up</h2>${soon.map((n, i) => this.#button(`soon:${i}:${n.id}`, n.open, 'rcn-soon', `<span>${esc(n.when)}</span><b>${esc(n.name)}</b>`)).join('')}</section>` : ''}`;
+  }
+
+  /* ---------------- A page an app draws itself ---------------- */
+  /** `draw(ctx, tools)` gives [main, side] as HTML. A page that fails says so and leaves the console standing. */
+  #drawn(a, ctx) {
+    try { const [main = '', side = ''] = a.draw(ctx, this.#tools()) ?? []; return [main, side]; } catch (e) { console.error(`${ID} | console page ${a.id}`, e); return ['<p class="ros-empty">This page could not be drawn.</p>', '']; }
+  }
+  /** What a drawn page gets: buttons and fields that the console wires up, and a way to ask for a redraw. */
+  #tools() {
+    return { esc, button: (key, run, cls, inner, attrs = '') => this.#button(key, run, cls, inner, attrs), field: (key, fn) => { this.fields.set(String(key), fn); return `data-field="${esc(key)}"`; }, redraw: () => this.render(), say: (t) => { this.status = String(t ?? ''); } };
+  }
+  /** Something was typed or picked in a field of a drawn page. A field listens for `change`, or for `input` when it says data-on="input". A line of text in answer becomes the status line. */
+  async #typed(ev) {
+    const el = ev.target?.closest?.('[data-field]'), fn = el ? this.fields.get(el.dataset.field) : null;
+    if (!fn || (el.dataset.on ?? 'change') !== ev.type) return;
+    try { const said = await fn(el.type === 'checkbox' ? el.checked : el.value, el); if (typeof said === 'string') { this.status = said; refresh(); } }
+    catch (e) { console.error(`${ID} | console`, e); this.status = e?.message ?? 'That did not work.'; refresh(); }
+  }
+  #dropsOn() { const a = this.page && !this.page.win ? apps.get(this.page.app) : null; return typeof a?.drop === 'function' ? a : null; }
+  /** Something from Foundry (an actor from the sidebar, say) was dropped on a drawn page that takes drops. */
+  async #dropped(ev) {
+    const a = this.#dropsOn(); if (!a) return;
+    let data = null; try { data = JSON.parse(ev.dataTransfer?.getData('text/plain') ?? ''); } catch { return; }
+    ev.preventDefault();
+    try { const said = await a.drop(data, context()); if (typeof said === 'string') this.status = said; } catch (e) { console.error(`${ID} | console`, e); this.status = e?.message ?? 'That did not work.'; }
+    refresh();
   }
 
   /** Is the HQ console docked with the base's state beside it (the GM's Crew HQ)? */
@@ -465,14 +499,16 @@ export function registerConsole(core) {
   game.settings.register(ID, 'console-folded', { scope: 'client', config: false, type: Boolean, default: false });
   game.settings.register(ID, 'console-at-login', { name: 'RAVEN_OS_CORE.console.login.name', hint: 'RAVEN_OS_CORE.console.login.hint', scope: 'client', config: true, type: Boolean, default: false });
   game.keybindings.register(ID, 'console', { name: 'RAVEN_OS_CORE.console.key', editable: [{ key: 'KeyO', modifiers: ['Shift'] }], onDown: () => { toggleConsole(); return true; } });
-  for (const a of builtIns(core)) apps.set(a.id, a);
+  for (const a of [...builtIns(core), ...(core.apps ?? [])]) apps.set(a.id, a);
 }
 export function startConsole() {
   addButton();
   if (game.settings.get(ID, 'console-at-login')) openConsole();
   setTimeout(refresh, 6000); // some modules read their own data a moment after the world is ready (Go-Bag's weights)
 }
-export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()] });
+/** Open the console at one app, as its line in the rail does. */
+async function goTo(id) { openConsole(); if (app.minimized && !app.out) await app.maximize(); await app.opening; app.visit(id); }
+export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), go: goTo, register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()] });
 
 /* Without Crew Tools' strip (module off, or its HUD hidden) the way in is a button with the token controls. */
 Hooks.on('getSceneControlButtons', (controls) => {

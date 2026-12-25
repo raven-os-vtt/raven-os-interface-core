@@ -1,0 +1,116 @@
+/* RAVEN//OS contacts: the players' Contacts page and the GM's Cast page in the console (prefix rct-), their dialogs, and
+   the card "Someone wants to meet you" (#ros-meet, at the end). Same tokens and components as ros-kit.css.
+   How things stand, always with the word beside the colour: New cyan, Good green, Trusted green filled, Burned grey, Hostile red.
+   A quiet label is purple, like other hidden things. Yellow stays for what waits on you. */
+
+/* ---- the two pages: a wider column for the person ---- */
+.ros.ros .rcn-root:is([data-page="raven-os-contacts"], [data-page="raven-os-cast"]) .rcn-body { grid-template-columns: 164px minmax(0, 1fr) 352px; }
+.ros.ros .rcn-root.folded:is([data-page="raven-os-contacts"], [data-page="raven-os-cast"]) .rcn-body { grid-template-columns: 48px minmax(0, 1fr) 352px; }
+.ros.ros .rcn-root[data-page="raven-os-cast"] .rcn-body { grid-template-columns: 164px minmax(0, 1fr) 392px; }
+.ros.ros .rcn-root.folded[data-page="raven-os-cast"] .rcn-body { grid-template-columns: 48px minmax(0, 1fr) 392px; }
+.ros.ros .rcn-root :is([data-find], [data-none])[hidden] { display: none !important; }
+
+.ros.ros .rct-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ros.ros .rct-tools .ros-btn { flex: none; margin: 0; }
+.ros.ros .rct-tools select { flex: 0 1 auto; min-width: 0; max-width: 100%; height: 34px; }
+.ros.ros .rct-search { flex: 1 1 180px; min-width: 0; height: 34px; font-weight: 500; font-size: 13px; }
+.ros.ros .rct-search::placeholder, .ros.ros .rct-f input::placeholder, .ros.ros .rct-labs .add::placeholder { color: var(--muted); opacity: 1; }
+.ros.ros .rcn-root .rct-hint { margin: -8px 0 0; font-size: 12px; color: var(--soft); }
+.ros.ros .rcn-root .ros-note { font-size: 12px; color: var(--soft); }
+.ros.ros .rct-wait { flex: none; max-width: 46%; font-size: 12px; color: var(--soft); text-align: right; }
+
+/* ---- a face: a picture, or initials ---- */
+.ros.ros .rct-face { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 34px; height: 38px; overflow: hidden; border: 1px solid var(--red-dim); background: var(--bg); color: var(--ros-red-text); font: 700 14px/1 var(--head); letter-spacing: .04em; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+.ros.ros .rct-face img { width: 100%; height: 100%; object-fit: cover; object-position: top; border: 0; border-radius: 0; }
+.ros.ros .rct-card .rct-face { width: 58px; height: 66px; font-size: 22px; }
+.ros.ros .rct-face.big { width: 92px; height: 104px; font-size: 34px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+.ros.ros .rct-face.new { border-color: var(--cyan); color: var(--cyan); } .ros.ros .rct-face:is(.good, .trusted) { border-color: var(--green); color: var(--green); }
+.ros.ros .rct-face.burned { border-color: var(--muted); color: var(--muted); } .ros.ros .rct-face.hostile { border-color: var(--red); color: var(--ros-red-text); }
+
+/* ---- how things stand ---- */
+.ros.ros .rct-word { flex: none; font: 700 12px/1.3 var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); white-space: nowrap; }
+.ros.ros .rct-word.good { color: var(--green); } .ros.ros .rct-word.burned { color: var(--muted); } .ros.ros .rct-word.hostile { color: var(--ros-red-text); }
+.ros.ros span.rct-word.trusted { padding: 0 6px; background: var(--green); color: #06140d; }
+.ros.ros select.rct-word { height: 26px; padding: 0 4px; font-size: 12px; letter-spacing: .04em; } .ros.ros select.rct-word.trusted { color: var(--green); border-color: var(--green); }
+.ros.ros select.rct-word option { color: var(--text); text-transform: none; letter-spacing: 0; }
+.ros.ros .rct-cue { margin: 0; padding: 6px 10px; border: 1px solid var(--muted); color: var(--soft); font-size: 12.5px; font-weight: 600; } .ros.ros .rct-cue.hostile { border-color: var(--red); color: var(--ros-red-text); }
+
+/* ---- labels ---- */
+.ros.ros .rct-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ros.ros .rct-chip { height: 20px; padding: 0 7px; cursor: default; color: var(--soft); }
+.ros.ros .rct-chip.quiet, .ros.ros .rct-lab.quiet { border-color: #6b4f9a; background: #1a1326; color: #d9c2ff; } .ros.ros .rct-chip i { margin-right: 4px; font-size: 9px; }
+
+/* ---- a player's list ---- */
+.ros.ros .rct-crew { display: flex; flex-wrap: wrap; gap: 6px; }
+.ros.ros .rct-mate { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border: 1px solid var(--cyan-dim); background: #081215; } .ros.ros .rct-mate b { font-weight: 600; } .ros.ros .rct-mate span:last-child { font-size: 12px; color: var(--soft); }
+.ros.ros :is(.rct-mate, .rct-knows) .dot { align-self: center; box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); } .ros.ros .rct-mate .dot.on { border-color: var(--green); background: var(--green); }
+.ros.ros .rct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 8px; }
+.ros.ros button:is(.rct-card, .rct-line) { --btn-hover: #1d0c10; --btn-on: #0d1a1e; display: flex; align-items: stretch; justify-content: flex-start; gap: 10px; box-sizing: border-box; width: 100%; height: auto; min-height: 84px; margin: 0; padding: 8px 10px; border: 1px solid var(--red-deep); border-radius: 0; background: var(--panel); color: var(--text); font: 13px/1.3 var(--ros-body); text-align: left; white-space: normal; cursor: pointer; box-shadow: none; }
+.ros.ros button:is(.rct-card, .rct-line):hover { border-color: var(--red); }
+.ros.ros button:is(.rct-card, .rct-line).on { --btn-hover: #0c2429; border-color: var(--cyan) !important; background: #0d1a1e; box-shadow: inset 0 0 12px rgba(94, 246, 255, .2); }
+.ros.ros .rct-card.hostile { border-color: var(--red-dim); background: #1f090d; } .ros.ros :is(.rct-card.burned, .rct-card.gone, .rct-line.gone) { border-style: dashed; background: var(--panel2); } .ros.ros :is(.rct-card.burned, .rct-card.gone, .rct-line.gone) b { color: var(--soft); }
+.ros.ros :is(.rct-card, .rct-line) .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ros.ros .rct-card .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; } .ros.ros .rct-card b { min-width: 0; font: 700 18px/1.1 var(--head); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ros.ros .rct-card .about { font-size: 12px; color: var(--soft); } .ros.ros .rct-card .rct-chips { margin-top: auto; }
+@keyframes rct-new { from { box-shadow: 0 0 0 2px var(--ros-green), 0 0 22px rgba(63, 255, 168, .7); } }
+@media (prefers-reduced-motion: no-preference) { .ros.ros .rct-card.fresh { animation: rct-new 1.6s ease-out; } }
+.ros.ros .rct-card.fresh { border-color: var(--green); }
+
+/* ---- the person beside the list ---- */
+.ros.ros .rct-top { display: flex; gap: 12px; } .ros.ros .rct-top > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ros.ros .rct-top h2 { border: 0; font: 700 26px/1.05 var(--head); letter-spacing: .02em; color: var(--text); overflow-wrap: anywhere; } .ros.ros .rct-top p { font-size: 12.5px; color: var(--soft); }
+.ros.ros .rct-say { margin: 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--cyan); font-size: 14.5px; font-style: normal; color: var(--text); }
+.ros.ros .rct-facts { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 8px; margin: 0; font-size: 12.5px; } .ros.ros .rct-facts dt { margin: 0; font-weight: 400; color: var(--muted); } .ros.ros .rct-facts dd { margin: 0; }
+.ros.ros .rct-wide { width: 100%; margin: 0; } .ros.ros .rct-end { margin-top: auto; }
+
+/* ---- the cast list ---- */
+.ros.ros button.rct-line { align-items: center; min-height: 48px; padding: 4px 10px; } .ros.ros .rct-line + .rct-line { margin-top: -2px; }
+.ros.ros .rct-line b { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ros.ros .rct-line b small { margin-left: 6px; font-weight: 400; color: var(--muted); }
+.ros.ros .rct-line .tx { gap: 0; } .ros.ros .rct-line :is(.about, .who) { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ros.ros .rct-line .about { color: var(--soft); } .ros.ros .rct-line .who { color: var(--muted); }
+.ros.ros .rct-line .rct-chips { flex: none; max-width: 44%; justify-content: flex-end; }
+.ros.ros .rcn-row > .rct-face { align-self: center; }
+
+/* ---- the person a GM is working on ---- */
+.ros.ros .rct-as { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--cyan-dim); background: #081215; } .ros.ros .rct-as b { font: 700 14px/1.2 var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); } .ros.ros .rct-as button { flex: none; width: auto; margin: 0; }
+.ros.ros .rct-f { display: flex; flex-direction: column; align-self: stretch; gap: 3px; font-size: 12px; color: var(--soft); }
+.ros.ros .rct-f :is(input, select, textarea) { box-sizing: border-box; width: 100%; font-weight: 500; font-size: 13px; }
+.ros.ros .rct-f input.name { height: 34px; font: 700 19px/1 var(--head); letter-spacing: .02em; } .ros.ros .rct-f input:disabled { color: var(--soft); border-style: dashed; opacity: 1; }
+.ros.ros .rct-f textarea { min-height: 62px; padding: 6px 8px; resize: vertical; background: #0e0608; color: var(--text); border: 1px solid var(--red-dim); border-radius: 0; font: 500 13px/1.4 var(--ros-body); }
+.ros.ros .rct-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .ros.ros .rct-acts :is(button, select) { flex: none; width: auto; margin: 0; } .ros.ros .rct-acts select { height: 28px; max-width: 100%; }
+.ros.ros .rct-labs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ros.ros .rct-lab { display: inline-flex; align-items: center; height: 26px; padding: 0 2px 0 8px; border: 1px solid var(--red-dim); font: 600 12px/1 var(--ros-body); white-space: nowrap; }
+.ros.ros .rct-lab button { --btn-on: transparent; display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: 11px; line-height: 1; cursor: pointer; box-shadow: none; } .ros.ros .rct-lab button:first-of-type { margin-left: 4px; }
+.ros.ros .rct-lab button:hover { color: var(--text); } .ros.ros .rct-lab.quiet button.lock { --btn-ink: #d9c2ff; color: #d9c2ff; } .ros.ros .rct-lab button.x { font-size: 15px; }
+.ros.ros .rct-labs .add { flex: 1 1 120px; min-width: 100px; height: 26px; font-weight: 500; }
+.ros.ros .rct-knows { display: grid; grid-template-columns: minmax(0, 1fr) auto 96px 24px; align-items: center; gap: 4px 8px; padding: 4px 0; border-bottom: 1px solid #2a0f15; }
+.ros.ros .rct-knows b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ros.ros .rct-knows .when { font-size: 12px; color: var(--muted); text-align: right; } .ros.ros .rct-knows :is(select, button) { width: 100%; margin: 0; padding: 0 4px; }
+.ros.ros .rct-knows .lit { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .ros.ros .rct-knows .lit small { margin-right: 2px; font-size: 12px; color: var(--muted); } .ros.ros .rct-knows .lit button { width: auto; padding: 0 10px; }
+.ros.ros .rct-tick { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; color: var(--text); cursor: pointer; } .ros.ros .rct-tick span { flex: 1; min-width: 0; } .ros.ros .rct-tick small { flex: none; font-size: 12px; color: var(--muted); }
+.ros.ros .rct-tick span b { margin-right: 6px; } .ros.ros .rct-tick:has(input:disabled) { color: var(--muted); cursor: default; }
+.ros.ros .rct-private { padding: 8px 10px 10px; border: 1px solid #4a3568; background: #130d1c; } .ros.ros .rcn-root .rct-private .ros-hd { color: var(--purple); border-color: #4a3568; text-shadow: none; }
+
+/* ---- dialogs ---- */
+.ros.ros .rct-form { display: flex; flex-direction: column; gap: 8px; } .ros.ros .rct-form :is(h2, p) { margin: 0; } .ros.ros .rct-form .ros-hd { margin-top: 4px; } .ros.ros .rct-form .ros-note { font-size: 12px; color: var(--soft); }
+.ros.ros .rct-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; } .ros.ros .rct-tick.crew { font-weight: 600; }
+
+/* ---- narrow consoles ---- */
+@container rcn (max-width: 820px) { .ros.ros .rct-line .rct-chips { display: none; } .ros.ros .rct-wait { max-width: none; text-align: left; } }
+
+/* ---- the card: someone wants to meet you. Outside any window, so it repeats the colours. ---- */
+#ros-meet { --tone: #fcee0a; position: fixed; z-index: 9990; left: 50%; bottom: 118px; transform: translateX(-50%); box-sizing: border-box; width: min(600px, calc(100vw - 24px)); display: flex; align-items: stretch; border: 1px solid var(--tone); background: #0b0608 repeating-linear-gradient(0deg, rgba(255, 70, 85, .04) 0 1px, transparent 1px 4px); color: #f5e9ea; font: 13px/1.35 Inter, system-ui, sans-serif; box-shadow: 0 14px 44px rgba(0, 0, 0, .8), 0 0 26px -6px var(--tone); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%); }
+#ros-meet.met { --tone: #5ef6ff; background-image: linear-gradient(160deg, rgba(94, 246, 255, .16), transparent 55%); }
+@keyframes ros-meet-rise { from { opacity: 0; bottom: 90px; } }
+@media (prefers-reduced-motion: no-preference) { #ros-meet { animation: ros-meet-rise .3s ease-out; } }
+#ros-meet .who { flex: none; width: 116px; min-height: 128px; display: grid; place-items: center; overflow: hidden; background: #1b0b10; border-right: 1px solid var(--tone); color: var(--tone); } #ros-meet .who i { font-size: 48px; opacity: .9; }
+#ros-meet .who img { width: 100%; height: 100%; object-fit: cover; object-position: top; border: 0; border-radius: 0; } #ros-meet .who span { font: 700 40px/1 Rajdhani, 'Arial Narrow', sans-serif; }
+#ros-meet .say { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 12px 44px 12px 16px; }
+#ros-meet header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; } #ros-meet header b { font: 700 22px/1.15 Rajdhani, 'Arial Narrow', sans-serif; letter-spacing: .03em; color: var(--tone); } #ros-meet.met header b { font-size: 28px; color: #f5e9ea; text-shadow: 0 0 18px rgba(94, 246, 255, .6); }
+#ros-meet small { font-size: 12px; color: #e8c9cd; } #ros-meet.met header small { font: 700 13px/1 Rajdhani, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #5ef6ff; }
+#ros-meet p { margin: 0; font-size: 13.5px; color: #e8c9cd; overflow-wrap: anywhere; } #ros-meet p.now { font-size: 17px; line-height: 1.35; color: #fff; }
+#ros-meet footer { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#ros-meet button { width: auto; height: 34px; min-height: 0; margin: 0; padding: 0 14px; border: 1px solid #7a2531; border-radius: 0; background: #1a0a0e; color: #f5e9ea; font: 700 13px/1 Rajdhani, 'Arial Narrow', sans-serif; letter-spacing: .1em; text-transform: uppercase; box-shadow: none; cursor: pointer; }
+#ros-meet button:is(:hover, :focus-visible) { border-color: #ff4655; } #ros-meet button:disabled { opacity: .5; cursor: default; }
+#ros-meet button.go { height: 40px; padding: 0 20px; background: #fcee0a; border-color: #fcee0a; color: #120608; font-size: 15px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); } #ros-meet button.go:is(:hover, :focus-visible) { background: #fff35a; }
+#ros-meet.met button { border-color: #145a63; background: #061a1f; color: #5ef6ff; margin-left: auto; } #ros-meet.met button:is(:hover, :focus-visible) { border-color: #5ef6ff; }
+#ros-meet .lab { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border: 1px solid #7a2531; color: #e8c9cd; font: 600 11px/1 Inter, sans-serif; }
+#ros-meet button.shut { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: #c98d96; font: 400 20px/1 Inter, sans-serif; letter-spacing: 0; margin: 0; }

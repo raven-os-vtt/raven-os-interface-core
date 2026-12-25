@@ -44,6 +44,19 @@ One window that shows what needs you and opens everything else. Open it with the
 - **On a second screen:** with the [PopOut!](https://github.com/League-of-Foundry-Developers/fvtt-module-popout) module, the button in the console's title bar gives it a browser window of its own. Its tabs and the dialogs they open stay in that window, and Escape on the main screen leaves it alone. Character sheets, item sheets and the city map open on the main screen.
 - It keeps no records. Each part appears only when its module is active; none of them is required.
 
+## Contacts: the people a character knows
+
+Every character has a **Contacts** page in the console, and the GM has the **Cast**. A contact is a person, not a shop.
+
+- **The GM adds someone** with just a name ("New person…"), from an actor ("From an actor…", or drag one onto the page: name and picture follow the sheet), and fills in the rest only if it matters: one line about them, the first thing they say, where you find them.
+- **Labels** say what they are: Fixer, Bartender, Tyger Claws. The usual ones are suggested and any other word works. A label does nothing by itself. Click the lock to **keep one quiet**: then only the characters the GM lights it for see it. So one person can be a bartender to everybody and a Fixer to one.
+- **Introduce to…** one character or a whole crew: *add quietly* (they simply know them), *send an introduction* (a card: "Someone wants to meet you", with a line of theirs; "Go meet them" shows who it is) or *play the meeting* (the same card, and it waits for the GM when they go).
+- **How things stand** is one word per character, set by the GM: New, Good, Trusted, Burned or Hostile. It is a cue for the table; nothing happens by itself.
+- **A player can introduce a contact to a crewmate**, with no GM online. Only the introduction is passed on: the crewmate starts at New and sees the open labels. Tick "Ask me first" on someone and a player's introduction of them waits for the GM instead.
+- **See it as…** shows the GM a person exactly as one character sees them. The GM's note is for the GM only.
+- Players see only what their own character knows. That is the privacy of a character sheet, not secrecy: Foundry sends world settings and every actor to every browser, so someone who reads the data from the browser's console can find more.
+- Nothing here is a service. A module that offers something through a person adds its own button to their card (`api.contacts.actions.register`, below).
+
 ## For module authors: using RAVEN//OS in your own module
 
 Your module keeps its own code and IDs; Interface Core only gives it the look. Three steps:
@@ -112,6 +125,15 @@ Visual Tools has its own skins (Windows, RED palette, canvas, sidebar, chat). Bo
 
 **Crews (0.9.x, not released yet):** `api.crews` is the shared crew registry for RAVEN//OS modules, and a GM edits it under Configure Settings → RAVEN//OS crews (or `api.crews.openEditor()`). A crew is `{ id, name, userIds, members: [{ userId, actorId, character, how, problem }] }`: a member is a player plus the one character they play in that crew. `actorId` is the GM's explicit choice; `character` is what the membership means right now. Without a choice it is the player's assigned character (or their only character), but only while they are in one crew; a player in several crews, a deleted character or several unassigned characters means `character: null` with a `problem`, never "any character". Read: `list()`, `get(id)`, `has(crewId, userId, actorId)`, `ofUser(userId)`, `ofActor(actorId)`, `characterOf(crewId, userId)`, `problems()`. GM: `save({ id, name, members })`, `remove(id)`, `backups()`, `restore(index)`. The hook `raven-os.crewsChanged` fires on any change. Interface Core's own setting is the store. While the HQ Extension is active its crew list is kept in step with the same ids, both ways, including changes made while either module was switched off; a restore point is saved before such a catch-up. No game data belongs in a crew.
 
+**Contacts (0.15.0, not released yet):** `api.contacts`. Reading, for a character the user may see: `of(actor)` gives the people that character knows, as that character knows them (`{ id, name, img, about, hello, where, labels, word, since, via, retired }`); `get(personId, actor)`, `knows(actor, personId)`, `pending(actor)` (people who want to meet them; who it is stays unsaid). A player, on their own character: `meet(personId, actor)`, `pass({ personId, to: [actorIds], actor })`. A GM: `cast()`, `preview(personId, actor)`, `save({ id?, name, about, hello, where, labels: ['Bartender', { t: 'Fixer', quiet: true }], actorId, askFirst, retired })`, `fromActor(actor)`, `remove(id)`, `note(id, text)`, `introduce({ personId, to: [actorIds], how: 'quiet' | 'invite' | 'play', via, line, sees, word })`, `settle(personId, actorId)`, `answer(personId, actorId, 'through' | 'play' | 'no')`, `forget(personId, actorId)`, `setWord(personId, actorId, word)`, `reveal(personId, actorId, label, on)`. `open(personId?)` opens the console there. The hook `raven-os.contactsChanged` fires when any of it changes. `words` and `types` are the lists.
+
+A label grants nothing. What a person will do for a character is your module's to keep, and its button goes on their card:
+
+```js
+const off = game.modules.get('raven-os-interface-core')?.api?.contacts?.actions.register('my-module',
+  ({ person, actor }) => (iSellThrough(person.id, actor.id) ? [{ id: 'shelf', label: 'See the shelf', run: () => openShelf(person.id, actor) }] : []));
+```
+
 ### Your module in the console
 
 ```js
@@ -127,6 +149,8 @@ Hooks.once('ready', () => {
 });
 ```
 
+A page of your own inside the console (0.15.0): give `page: 'drawn'` and `draw(ctx, tools)`, which returns `[main, side]` as HTML. `tools.button(key, run, classes, innerHTML, attrs)` makes a button the console wires up (a line of text it returns becomes the status line), `tools.field(key, fn)` gives the attribute for an input or select (`fn(value, element)` runs on `change`, or on `input` with `data-on="input"`), `tools.redraw()` draws again, `tools.esc` escapes text. `drop(data)` receives what is dropped on the page. `api.console.go(id)` opens the console at an app.
+
 `dock: 'window-id'` (or a function that gives it) names the ApplicationV2 window your app opens; the console then shows it inside itself. If two apps share a window, `showing: () => true` says which of them it is on right now. `state` is `needs`, `waiting` or, for GMs, `deal`. A row may carry `actorId` (whose character) and `extra: [{ label, run }]`. Also optional: `tiles`, `spend` and `card` for players, `actions` (Stir things up) and `about({ user, actor })` for GMs. Every function is asked again on each redraw, so answer from your data as it is now, and only with what this user may see. A `run` that returns a text shows it as the status line. `full: true` on an app or on a card's button closes the console after opening, for things that fill the screen (a map). A line for the message drawer: `Hooks.callAll('raven-os.message', { from, text, open })`.
 
 More parts, each a function that gets the same context (0.13.0): `news` gives `{ id, title, detail, icon, open }` for "Just happened" on a player's Home, and `putAway()` clears it; `links` gives `{ id, label, hint, icon, run }` for "Your containers"; `dates` gives `{ id, at, name, open }` with `at` in campaign time, for the calendar; a tile may have a `menu` of `{ id, label, on, img, run }` that unfolds when pointed at. `api.pickDate({ title, at, min, time })` asks for a date on the campaign calendar and gives seconds, or null. `api.payout.fill({ label, money, note, userIds })` opens Crew Tools' payout with a job filled in; a GM still checks and applies it.
@@ -138,6 +162,7 @@ More parts, each a function that gets the same context (0.13.0): `news` gives `{
 - The "Ranged Weapon Skills" heading can wrap onto two lines on a narrow character sheet.
 - Popped-out windows: tested with the PopOut! module (Crew Tools Player Hub and GM Dashboard) in a simulated pop-out window, because the test browser blocks real pop-ups. Foundry V13 has no pop-out of its own. Pneuma Visual Tools' window skin does not carry into PopOut! windows; our look does.
 - The HP and humanity colours come from the actor's data when a sheet is drawn, so they follow RED's own wound states.
+- Contacts (0.15.0): built and tested outside Foundry so far (the rules by automated tests, the pages in a stand-in page). Not tested yet in a real world: a player writing with no GM online, two GMs changing the cast at once, the picture picker, a dragged actor, the console on a second screen.
 - Found something odd? [Open an issue](https://github.com/raven-os-vtt/raven-os-interface-core/issues) with a screenshot and which switches were on.
 
 ## Credits
@@ -146,6 +171,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.15.0** (not released) **Contacts:** the people a character knows, for every RAVEN//OS module. A Contacts page for players and a Cast page for the GM: people with labels that can be kept quiet, a word per character for how things stand, introductions (quietly, with a card, or played by the GM), players introducing a contact to a crewmate with no GM online, and "See it as" for the GM. No services, money or items: other modules add their own buttons to a person's card (`api.contacts`). A module can now draw a page of its own inside the console.
 - **0.14.0** (not released) **The console works on a second screen:** popped out with PopOut!, it takes its tabs and dialogs along instead of scattering them over the main screen. **Quick tabs** under the RAVEN//OS button. The main button of a dialog stays yellow, only dimmed, until everything needed is filled in. The Calendar page no longer has "Weather and holidays": it only opened Crew Tools' date window, and the date is moved on the page itself.
 - **0.13.0** (not released) **The calendar works from the console:** the time and date on top, buttons that move time on (and back), notes added and removed (Simple Calendar keeps them), goods and gig dates in amber. The clock in the header opens it on every page, for players too (they only look). **Crew HQ** is the HQ console itself, with the base, the alarm and power, and who is where beside it. **Home:** point at Wearing for a quick loadout, your linked containers, and what just happened to you. **Payouts:** the names fold into a count, the in-game date is picked from the calendar, Apply payout is yellow. **Crew Tools' strip** has one RAVEN//OS button in place of HQ, Fixer and the hub, and wears the look when it is on for Crew Tools. Buttons keep their colours with every Visual Tools theme. For modules: `api.pickDate()`, `api.payout.fill()`, and `news`, `links`, `dates` and tile menus for console apps.
 - **0.12.0** (not released) Tabs open inside the console, other modules' windows included; each can be taken out ("Own window"). A GM's Home is an overview; the players and the base moved to **Crew HQ**. New **Calendar** page. In Crew Tools' payout window: tick everyone, no one or one crew, and keep downtime for people who weren't there within that crew. "Back to RAVEN" in our windows is easier to see. The close button of Crew Tools' windows shows its icon again with the Crew Tools look on.

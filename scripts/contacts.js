@@ -1,0 +1,209 @@
+/**
+ * RAVEN//OS — Interface Core · contacts: the people a character knows (0.15.0)
+ *
+ *   game.modules.get('raven-os-interface-core').api.contacts
+ *
+ * The rules are in contacts-core.js. This file is where things are kept in a Foundry world, and who may write what.
+ *   - The cast, who knows whom, and the GM's notes: three world settings (`people`, `links`, `castNotes`). Only a GM can write them.
+ *   - What a player does: a flag on their own character (`flags.raven-os-interface-core.contacts`). A player can write
+ *     that with no GM online, so going to meet someone and giving a name to a crewmate never wait for a GM.
+ * No money, items or services are kept here. A module that offers something through a person adds its own buttons to
+ * their card (`actions.register`) and keeps its own records of who may ask for it.
+ *
+ * Privacy is what Foundry gives a character sheet: our windows show a player only what their own character knows.
+ * Foundry sends world settings and every actor to every browser, so this is not secrecy against someone who reads
+ * the data from the browser's console.
+ */
+import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, WORDS, TYPES, LIMIT } from './contacts-core.js';
+import { list as crewList } from './crews.js';
+
+const ID = 'raven-os-interface-core', FLAG = 'contacts';
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const setting = (key) => { try { return obj(game.settings.get(ID, key)); } catch { return {}; } };
+const low = (t) => String(t).toLowerCase();
+
+let cache = null, soon = null;
+/** Something that the picture is made of changed: forget it, and tell whoever shows it once the burst is over. */
+function changed() { cache = null; clearTimeout(soon); soon = setTimeout(() => Hooks.callAll('raven-os.contactsChanged'), 120); }
+
+export function registerContacts() {
+  for (const key of ['people', 'links', 'castNotes']) game.settings.register(ID, key, { scope: 'world', config: false, type: Object, default: {}, onChange: changed });
+  Hooks.on('updateActor', (a, c) => { if (c?.flags?.[ID] !== undefined || c?.name !== undefined || c?.img !== undefined || c?.ownership !== undefined) changed(); });
+  Hooks.on('createActor', changed); Hooks.on('deleteActor', changed);
+  Hooks.on('raven-os.crewsChanged', changed);
+  Hooks.on('updateUser', (_u, c) => { if (c?.character !== undefined) changed(); });
+}
+
+/* ---------------- reading ---------------- */
+
+/** Everything, put together: { people, links, own, knows, pending }. Worked out once per change. */
+function picture() {
+  if (cache) return cache;
+  const people = cleanPeople(setting('people')), links = cleanLinks(setting('links')), own = {};
+  for (const a of game.actors) { const f = a.type === 'character' ? a.flags?.[ID]?.[FLAG] : null; if (f) own[a.id] = cleanOwn(f); }
+  return (cache = { people, links, own, ...resolve({ people, links, own }) });
+}
+/** A person as shown: a linked sheet gives the name and the picture. */
+function shown(p) { const a = p.actorId ? game.actors.get(p.actorId) : null; return a ? { ...p, name: a.name, img: a.img ?? '' } : p; }
+
+/** The characters who can know someone: every crew member's character, and every player's assigned one. [{ actor, user, crewId, crew }] */
+export function characters() {
+  const seen = new Map();
+  for (const c of crewList()) for (const m of c.members) { const actor = game.actors.get(m.character); if (actor && !seen.has(actor.id)) seen.set(actor.id, { actor, user: game.users.get(m.userId) ?? null, crewId: c.id, crew: c.name }); }
+  for (const user of game.users) if (!user.isGM && user.character && !seen.has(user.character.id)) seen.set(user.character.id, { actor: user.character, user, crewId: '', crew: '' });
+  return [...seen.values()].sort((a, b) => a.crew.localeCompare(b.crew) || a.actor.name.localeCompare(b.actor.name));
+}
+const actorOf = (a) => (typeof a === 'string' ? game.actors.get(a) : a) ?? null;
+const mayRead = (actor) => !!actor && (game.user.isGM || actor.testUserPermission(game.user, 'OWNER'));
+/** The characters this user plays. */
+export const myActors = () => (game.user.isGM ? [] : characters().filter((c) => c.user?.id === game.user.id).map((c) => c.actor));
+
+/** The people one character knows, as that character knows them, friends first. Somebody else's character: nothing. */
+export function of(actor) {
+  const a = actorOf(actor); if (!mayRead(a)) return [];
+  const p = picture();
+  return Object.entries(p.knows).filter(([, known]) => known[a.id]).map(([id, known]) => cardFor(id, shown(p.people[id]), known[a.id])).sort(byStanding);
+}
+export const get = (personId, actor) => of(actor).find((c) => c.id === personId) ?? null;
+/** Does this character know this person? Only answered for a character the user may see. */
+export function knows(actor, personId) { const a = actorOf(actor); return mayRead(a) && !!picture().knows[personId]?.[a.id]; }
+/** People who want to meet this character: [{ personId, k, line, via, viaName, mode, asked, at }]. Who it is stays unsaid until they go. */
+export function pending(actor) {
+  const a = actorOf(actor); if (!mayRead(a)) return [];
+  return picture().pending.filter((x) => x.to === a.id && !x.needsOk).map((x) => ({ personId: x.personId, k: x.k, line: x.line, via: x.via, viaName: x.via ? game.actors.get(x.via)?.name ?? '' : '', mode: x.mode, asked: x.asked, at: x.at }));
+}
+/** GM: the whole cast. [{ id, person, known: { actorId: link }, waits: [pending], note }] by name. */
+export function cast() {
+  if (!game.user.isGM) return [];
+  const p = picture(), notes = setting('castNotes');
+  return Object.entries(p.people).map(([id, person]) => ({ id, person: shown(person), linked: !!(person.actorId && game.actors.get(person.actorId)), known: p.knows[id] ?? {}, waits: p.pending.filter((x) => x.personId === id), note: String(notes[id] ?? '') }))
+    .sort((a, b) => a.person.name.localeCompare(b.person.name));
+}
+/** GM: someone as one character sees them, whether or not that character knows them yet. */
+export function preview(personId, actor) {
+  if (!game.user.isGM) return null;
+  const p = picture(), a = actorOf(actor), person = p.people[personId]; if (!person || !a) return null;
+  return cardFor(personId, shown(person), p.knows[personId]?.[a.id] ?? { word: p.links[personId]?.[a.id]?.word, sees: p.links[personId]?.[a.id]?.sees ?? [] });
+}
+/** Words a GM is offered for a label: the suggested ones, then every other one in use. */
+export const labels = () => labelsUsed(game.user.isGM ? picture().people : {});
+
+/* ---------------- what other modules add ---------------- */
+
+const offers = new Map();
+/** A module's buttons on a person's card: `fn({ person, actor })` gives [{ id, label, hint?, run }]. It decides for whom. Returns a way to take it off again. */
+function registerActions(id, fn) { if (!id || typeof fn !== 'function') throw new Error('actions.register needs an id and a function.'); offers.set(String(id), fn); changed(); return () => { offers.delete(String(id)); changed(); }; }
+export function actionsFor(person, actor) {
+  return [...offers].flatMap(([id, fn]) => { try { return (fn({ person, actor }) ?? []).filter((x) => x?.label && typeof x.run === 'function').map((x) => ({ ...x, id: `${id}:${x.id ?? x.label}` })); } catch (e) { console.warn(`${ID} | contacts: ${id}`, e); return []; } });
+}
+
+/* ---------------- writing: a GM ---------------- */
+
+const gm = () => { if (!game.user.isGM) throw new Error('Only a GM can change the cast.'); };
+let line = Promise.resolve();
+/** One change at a time, each starting from what the last one left. */
+const inTurn = (fn) => { const run = line.then(fn, fn); line = run.catch(() => {}); return run; };
+const write = async (key, value) => { await game.settings.set(ID, key, value); cache = null; };
+const now = () => Date.now(), today = () => (Number.isFinite(game.time?.worldTime) ? game.time.worldTime : null);
+const token = () => foundry.utils.randomID();
+
+/** Create someone (no id) or change them. Only what is given changes. Returns the id. */
+export async function save({ id = null, ...fields }) {
+  gm();
+  return inTurn(async () => {
+    const all = cleanPeople(setting('people')), key = id ?? token(), before = all[key];
+    if (id && !before) throw new Error('That person is no longer on the list.');
+    const next = cleanPerson({ ...(before ?? {}), ...fields });
+    if (!next) throw new Error('Give them a name.');
+    if (next.actorId && Object.entries(all).some(([k, p]) => k !== key && p.actorId === next.actorId)) throw new Error(`${game.actors.get(next.actorId)?.name ?? 'That sheet'} is already someone on the list.`);
+    // A label that is gone, or no longer kept quiet, needs no "shown to" any more.
+    const gone = (before?.labels ?? []).filter((l) => l.quiet && !next.labels.some((n) => n.quiet && low(n.t) === low(l.t)));
+    if (gone.length) { let links = cleanLinks(setting('links')); for (const l of gone) links = relabel(links, key, l.t); await write('links', links); }
+    await write('people', { ...all, [key]: next });
+    return key;
+  });
+}
+/** Someone from a sheet: the name and the picture follow the sheet. An actor already on the list is that person. */
+export async function fromActor(actor) {
+  gm();
+  const a = actorOf(actor); if (!a) throw new Error('That sheet no longer exists.');
+  const had = Object.entries(cleanPeople(setting('people'))).find(([, p]) => p.actorId === a.id);
+  return had ? Promise.resolve(had[0]) : save({ name: a.name, img: a.img ?? '', actorId: a.id });
+}
+export async function remove(id) {
+  gm();
+  return inTurn(async () => {
+    const all = cleanPeople(setting('people')); if (!all[id]) return;
+    delete all[id]; const notes = { ...setting('castNotes') }; delete notes[id];
+    await write('links', withoutPerson(cleanLinks(setting('links')), id)); await write('castNotes', notes); await write('people', all);
+  });
+}
+export async function note(id, text) { gm(); return inTurn(() => write('castNotes', { ...setting('castNotes'), [id]: String(text ?? '').slice(0, LIMIT.note) })); }
+
+const links = () => cleanLinks(setting('links'));
+/** Tokens of every introduction crewmates have made of this person to this character. */
+const introsTo = (personId, actorId) => Object.values(picture().own).map((o) => o.intro[personId]?.[actorId]?.k).filter(Boolean);
+/**
+ * Introduce someone. `to`: character ids. `how`: 'quiet', 'invite' or 'play'. `via`: the character who gave the name
+ * (optional). `sees`: quiet labels these characters are shown. Whoever already knows them is left as they are.
+ * Returns the characters something changed for.
+ */
+export async function introduce({ personId, to = [], how = 'invite', via = '', line: said = '', sees = [], word = 'New' }) {
+  gm();
+  return inTurn(async () => {
+    cache = null; const p = picture(); if (!p.people[personId]) throw new Error('That person is no longer on the list.');
+    if (p.people[personId].retired) throw new Error('They are retired. Bring them back first.');
+    const r = addLinks(links(), p.knows[personId], { personId, to, how, via, line: said, sees, word, since: today(), now: now(), token });
+    if (r.added.length) await write('links', r.links);
+    return r.added;
+  });
+}
+/** A meeting the GM played is over. */
+export async function settle(personId, actorId) { gm(); return inTurn(() => write('links', settleLink(links(), personId, actorId, today(), now()))); }
+/** A player's introduction that waited for the GM: 'through' (they get the card), 'play' (the GM plays it) or 'no'. */
+export async function answer(personId, actorId, how) {
+  gm();
+  return inTurn(async () => {
+    cache = null; const p = picture(), w = p.pending.find((x) => x.personId === personId && x.to === actorId);
+    if (!w) return false;
+    if (how === 'no') await write('links', block(links(), personId, actorId, introsTo(personId, actorId), now()));
+    else await write('links', addLinks(links(), p.knows[personId], { personId, to: [actorId], how: how === 'play' ? 'play' : 'invite', via: w.by === 'gm' ? w.via : w.by, since: today(), now: now(), token }).links);
+    return true;
+  });
+}
+/** Take an invitation back, or make a character and a person strangers again. */
+export async function forget(personId, actorId) { gm(); return inTurn(async () => { cache = null; await write('links', block(links(), personId, actorId, introsTo(personId, actorId), now())); }); }
+export async function setWord(personId, actorId, word) { gm(); if (!WORDS.includes(word)) throw new Error(`How things stand is one of: ${WORDS.join(', ')}.`); return inTurn(() => write('links', wordLink(links(), personId, actorId, word))); }
+/** Show a quiet label to one character, or hide it again. */
+export async function reveal(personId, actorId, label, on = true) { gm(); return inTurn(() => write('links', revealLink(links(), personId, actorId, label, on))); }
+
+/* ---------------- writing: a player, on their own character ---------------- */
+
+const mine = (actor) => { const a = actorOf(actor); if (!a || !a.isOwner) throw new Error('That is not your character.'); return a; };
+/**
+ * Go and meet whoever asked. Gives { met: card } when you know them now, or { waiting: true } when the GM plays the
+ * meeting and has been told you are there. null when nobody was waiting.
+ */
+export async function meet(personId, actor) {
+  const a = mine(actor); cache = null;
+  const w = picture().pending.find((x) => x.personId === personId && x.to === a.id && !x.needsOk);
+  if (!w) return get(personId, a) ? { met: get(personId, a) } : null;
+  if (w.mode === 'play') { if (!w.asked) await a.update({ [`flags.${ID}.${FLAG}.asked.${personId}`]: w.k }); cache = null; return { waiting: true }; }
+  await a.update({ [`flags.${ID}.${FLAG}.met.${personId}`]: { k: w.k, since: today() } });
+  cache = null; return { met: get(personId, a) };
+}
+/** Give someone's name to crewmates. It only counts from a character who knows them. Returns how many names were given. */
+export async function pass({ personId, to = [], actor }) {
+  const a = mine(actor); cache = null;
+  const p = picture(), person = p.people[personId];
+  if (!person || !p.knows[personId]?.[a.id]) throw new Error('You can only introduce someone you know.');
+  if (person.retired) throw new Error('They are not around any more.');
+  const ok = new Set(characters().map((c) => c.actor.id)), list = [...new Set(to)].filter((t) => t !== a.id && ok.has(t));
+  if (!list.length) return 0;
+  await a.update(Object.fromEntries(list.map((t) => [`flags.${ID}.${FLAG}.intro.${personId}.${t}`, { k: token(), at: now() }])));
+  cache = null; return list.length;
+}
+
+export const contactsApi = Object.freeze({ version: 1, words: WORDS, types: TYPES, of, get, knows, pending, characters, cast, preview, labels, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass,
+  actions: Object.freeze({ register: registerActions }) });
+export { cleanLabels };

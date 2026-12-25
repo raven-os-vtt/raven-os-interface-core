@@ -10,13 +10,16 @@
  *    Tools matching settings (chat skin Cyberpunk Minimal; windows, sidebar and canvas controls on RAVEN//OS themes
  *    saved as the player's own Visual Tools themes); one click turns it all off and puts the player's old settings back.
  * 4. Console (scripts/console.js): one window that shows what needs you and opens every other RAVEN//OS and Pneuma window.
- * 5. api: game.modules.get('raven-os-interface-core').api
+ * 5. Contacts (scripts/contacts.js): the people a character knows, for every RAVEN//OS module. A Contacts page for players, a Cast page for the GM.
+ * 6. api: game.modules.get('raven-os-interface-core').api
  */
 import { registerCrews, reconcileStores, crewsApi } from './crews.js';
 import { CrewEditor, openCrewEditor } from './crew-editor.js';
 import { fillPayout } from './payout-crews.js';
 import { pickDate } from './console-calendar.js';
 import { registerConsole, startConsole, consoleApi, openConsole } from './console.js';
+import { registerContacts, contactsApi } from './contacts.js';
+import { contactApps, startContacts, openContacts } from './contacts-ui.js';
 const ID = 'raven-os-interface-core';
 
 /** The RED parts a player can switch on. Order = order in Configure Settings. */
@@ -57,7 +60,7 @@ function applyAll() { for (const doc of allDocs()) applyClasses(doc); }
  */
 function addStylesheets(doc = document) {
   const mod = game.modules.get(ID);
-  for (const file of ['styles/ros-kit.css', 'styles/ros-console.css', 'styles/red-skin.css', 'styles/red-detail.css']) {
+  for (const file of ['styles/ros-kit.css', 'styles/ros-console.css', 'styles/ros-contacts.css', 'styles/red-skin.css', 'styles/red-detail.css']) {
     const href = `${foundry.utils.getRoute(`modules/${ID}/${file}`)}?v=${mod.version}`;
     if (doc.head.querySelector(`link[data-raven-os="${file}"]`)) continue;
     const link = doc.createElement('link');
@@ -95,6 +98,7 @@ Hooks.once('init', () => {
     restricted: false,
   });
   registerCrews();
+  registerContacts();
   game.settings.registerMenu(ID, 'crews', {
     name: 'RAVEN_OS_CORE.crews.menuName',
     label: 'RAVEN_OS_CORE.crews.menuLabel',
@@ -103,7 +107,7 @@ Hooks.once('init', () => {
     type: CrewEditor,
     restricted: true,
   });
-  registerConsole({ openSetup: () => new RosSetup().render({ force: true }), openCrewEditor });
+  registerConsole({ openSetup: () => new RosSetup().render({ force: true }), openCrewEditor, apps: contactApps() });
   game.settings.registerMenu(ID, 'console', {
     name: 'RAVEN_OS_CORE.console.menuName',
     label: 'RAVEN_OS_CORE.console.menuLabel',
@@ -131,8 +135,10 @@ Hooks.once('init', () => {
     openSetup: () => new RosSetup().render({ force: true }),
     /** Shared crew registry: crews as player + character pairs, for every RAVEN//OS module. See scripts/crews.js. */
     crews: Object.freeze({ ...crewsApi, openEditor: openCrewEditor }),
-    /** The console: open(), register(app), refresh(). See scripts/console.js and the README. */
+    /** The console: open(), go(id), register(app), refresh(). See scripts/console.js and the README. */
     console: consoleApi,
+    /** The people a character knows: of(actor), knows(actor, personId), introduce(...), actions.register(...). See scripts/contacts.js and the README. */
+    contacts: Object.freeze({ ...contactsApi, open: openContacts }),
     /** The campaign calendar as a date picker: pickDate({ title, at, min, time }) gives campaign time in seconds, or null. */
     pickDate,
     /** GM: Crew Tools' payout window with a job filled in: fill({ label, money, note, userIds }). Nothing is paid by it. */
@@ -140,7 +146,7 @@ Hooks.once('init', () => {
   };
 });
 
-Hooks.once('ready', () => { startConsole(); reconcileStores().catch((e) => console.error(`${ID} | crews`, e)); });
+Hooks.once('ready', () => { startConsole(); startContacts(); reconcileStores().catch((e) => console.error(`${ID} | crews`, e)); });
 
 // Popout! (in Paul's world) opens windows in a new browser window: give that page the same classes. Untested.
 Hooks.on('PopOut:popout', (_app, win) => { if (win?.document) { popouts.add(win); addStylesheets(win.document); applyClasses(win.document); } });

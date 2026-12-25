@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { WORDS, TYPES, cleanPerson, cleanPeople, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, seenLabels, labelsUsed, summary, introduce, settle, setWord, reveal, block, relabel, withoutPerson, byStanding } from '../scripts/contacts-core.js';
+
+// Ids as Foundry makes them: letters and digits only.
+const P = 'personBar00000001', IV = 'actorIvars0000001', SE = 'actorSess00000001', TQ = 'actorTorque000001', JR = 'actorJackrabbit01';
+const bar = () => cleanPeople({ [P]: { name: 'Marta Vale', about: 'Pours at the Afterlife.', hello: 'What are you having?', where: 'The Afterlife', labels: ['Bartender', { t: 'Fixer', quiet: true }] } });
+let n = 0; const token = () => `tok${String(++n).padStart(6, '0')}`;
+const own = (o) => Object.fromEntries(Object.entries(o).map(([a, v]) => [a, cleanOwn(v)]));
+const state = (people, links, o = {}) => resolve({ people, links: cleanLinks(links), own: own(o) });
+
+test('a person needs a name and nothing else', () => {
+  assert.equal(cleanPerson({}), null); assert.equal(cleanPerson({ name: '   ' }), null); assert.equal(cleanPerson(null), null);
+  assert.deepEqual(cleanPerson({ name: '  Old   Reyes ' }), { name: 'Old Reyes', img: '', actorId: '', about: '', hello: '', where: '', labels: [], askFirst: false, retired: false });
+  assert.deepEqual(Object.keys(cleanPeople({ ok1: { name: 'A' }, 'bad id': { name: 'B' }, ok2: {} })), ['ok1']);
+});
+test('labels: any word, several or none, the same word once, open unless kept quiet', () => {
+  assert.deepEqual(cleanLabels(['Bartender', { t: 'Fixer', quiet: true }, 'bartender', '', '  Tyger   Claws ']), [{ t: 'Bartender', quiet: false }, { t: 'Fixer', quiet: true }, { t: 'Tyger Claws', quiet: false }]);
+  assert.equal(cleanLabels(Array.from({ length: 30 }, (_, i) => `L${i}`)).length, 12); assert.deepEqual(cleanLabels(null), []);
+  assert.equal(TYPES.length, 22); assert.equal(new Set(TYPES).size, 22);
+  const people = cleanPeople({ a: { name: 'A', labels: ['Fixer', 'Tyger Claws', 'Aldecaldos'] }, b: { name: 'B', labels: ['tyger claws', 'Zebra'] } });
+  assert.deepEqual(labelsUsed(people).slice(22), ['Aldecaldos', 'Tyger Claws', 'Zebra']); assert.deepEqual(labelsUsed({}), [...TYPES]);
+});
+
+test('added quietly: they know them, with the word and the date the GM gave', () => {
+  const people = bar(), r = introduce({}, {}, { personId: P, to: [SE], how: 'quiet', word: 'Good', since: 2385833512, now: 5, token });
+  assert.deepEqual(r.added, [SE]);
+  const s = state(people, r.links);
+  assert.deepEqual(s.knows[P], { [SE]: { word: 'Good', sees: [], since: 2385833512, via: '' } }); assert.deepEqual(s.pending, []);
+});
+test('an invitation waits until that character goes; the answer does not depend on anyone\'s clock', () => {
+  const people = bar(), { links } = introduce({}, {}, { personId: P, to: [SE, TQ], how: 'invite', via: IV, line: 'Ivars sent me.', now: 9_999_999_999, token });
+  const k = links[P][SE].k; let s = state(people, links);
+  assert.deepEqual(s.knows[P], {}); assert.deepEqual(s.pending.map((p) => [p.to, p.by, p.mode, p.line, p.needsOk]), [[SE, 'gm', 'invite', 'Ivars sent me.', false], [TQ, 'gm', 'invite', 'Ivars sent me.', false]]);
+  s = state(people, links, { [SE]: { met: { [P]: { k, since: 100 } } } }); // her computer may say any time at all
+  assert.deepEqual(s.knows[P], { [SE]: { word: 'New', sees: [], since: 100, via: IV } }); assert.deepEqual(s.pending.map((p) => p.to), [TQ]);
+  // an answer to some other invitation is no answer to this one
+  assert.deepEqual(state(people, links, { [TQ]: { met: { [P]: { k: 'someOtherToken', since: 1 } } } }).knows[P], {});
+  // no line of their own: the person's first words are used
+  assert.equal(state(people, introduce({}, {}, { personId: P, to: [SE], token }).links).pending[0].line, 'What are you having?');
+});
+test('a meeting the GM plays: the player goes, the GM says when they have met', () => {
+  const people = bar(); let { links } = introduce({}, {}, { personId: P, to: [SE], how: 'play', token });
+  assert.deepEqual(state(people, links).pending.map((p) => [p.mode, p.asked]), [['play', false]]);
+  const went = { [SE]: { asked: { [P]: links[P][SE].k } } };
+  assert.deepEqual(state(people, links, went).pending.map((p) => [p.mode, p.asked]), [['play', true]]); assert.deepEqual(state(people, links, went).knows[P], {});
+  links = settle(links, P, SE, 777, 1);
+  assert.deepEqual(state(people, links, went), { knows: { [P]: { [SE]: { word: 'New', sees: [], since: 777, via: '' } } }, pending: [] });
+});
+
+test('a crewmate gives their name: no GM needed, and only someone who knows them can', () => {
+  const people = bar(), base = introduce({}, {}, { personId: P, to: [IV], how: 'quiet', since: 1, token }).links;
+  const gave = { [IV]: { intro: { [P]: { [JR]: { k: 'introOne', at: 50 } } } } };
+  let s = state(people, base, gave);
+  assert.deepEqual(s.pending.map((p) => [p.to, p.by, p.via, p.needsOk, p.k]), [[JR, IV, IV, false, 'introOne']]);
+  s = state(people, base, { ...gave, [JR]: { met: { [P]: { k: 'introOne', since: 60 } } } });
+  assert.deepEqual(s.knows[P][JR], { word: 'New', sees: [], since: 60, via: IV }); assert.deepEqual(s.pending, []);
+  // Jackrabbit passes it on to Torque: a chain works
+  s = state(people, base, { ...gave, [JR]: { met: { [P]: { k: 'introOne', since: 60 } }, intro: { [P]: { [TQ]: { k: 'introTwo', at: 70 } } } }, [TQ]: { met: { [P]: { k: 'introTwo', since: 80 } } } });
+  assert.deepEqual(Object.keys(s.knows[P]).sort(), [IV, JR, TQ].sort());
+  // two strangers can't vouch each other into knowing someone
+  s = state(people, {}, { [SE]: { intro: { [P]: { [TQ]: { k: 'x1', at: 1 } } }, met: { [P]: { k: 'x2', since: 1 } } }, [TQ]: { intro: { [P]: { [SE]: { k: 'x2', at: 1 } } }, met: { [P]: { k: 'x1', since: 1 } } } });
+  assert.deepEqual(s, { knows: { [P]: {} }, pending: [] });
+  // introducing yourself to yourself is nothing
+  assert.deepEqual(state(people, base, { [IV]: { intro: { [P]: { [IV]: { k: 'self', at: 1 } } } } }).pending, []);
+});
+test('an introduction never resets what is already there, and passes on nothing but the open labels', () => {
+  const people = bar(); let links = introduce({}, {}, { personId: P, to: [IV], how: 'quiet', word: 'Trusted', sees: ['Fixer'], since: 1, token }).links;
+  const before = structuredClone(links);
+  const again = introduce(links, state(people, links).knows[P], { personId: P, to: [IV], how: 'invite', word: 'New', token });
+  assert.deepEqual(again.added, []); assert.deepEqual(again.links, before);
+  // a crewmate's introduction to someone who already knows them does nothing either
+  assert.deepEqual(state(people, links, { [SE]: { intro: { [P]: { [IV]: { k: 'late', at: 5 } } } } }).pending, []);
+  // Ivars sees both labels; whoever he introduces sees the open one only, and starts at New
+  const s = state(people, links, { [IV]: { intro: { [P]: { [SE]: { k: 'i1', at: 5 } } } }, [SE]: { met: { [P]: { k: 'i1', since: 9 } } } });
+  assert.deepEqual(cardFor(P, people[P], s.knows[P][IV]).labels, ['Bartender', 'Fixer']); assert.equal(cardFor(P, people[P], s.knows[P][IV]).word, 'Trusted');
+  assert.deepEqual(cardFor(P, people[P], s.knows[P][SE]).labels, ['Bartender']); assert.equal(cardFor(P, people[P], s.knows[P][SE]).word, 'New');
+  // the GM lights the quiet label for Sess, then puts it out again
+  links = reveal(links, P, SE, 'fixer', true);
+  assert.deepEqual(seenLabels(people[P], cleanLinks(links)[P][SE].sees), ['Bartender', 'Fixer']);
+  assert.deepEqual(seenLabels(people[P], cleanLinks(reveal(links, P, SE, 'Fixer', false))[P][SE].sees), ['Bartender']);
+  // and what she already had is kept when the GM invites her properly later
+  links = setWord(links, P, SE, 'Good');
+  const later = introduce(links, {}, { personId: P, to: [SE], how: 'quiet', word: 'New', since: 3, token }).links;
+  assert.equal(later[P][SE].word, 'Good'); assert.deepEqual(later[P][SE].sees, ['fixer']); // stored as typed, matched without regard to case
+});
+test('"ask me first": a player\'s introduction of them waits for the GM, who lets it through, plays it or says no', () => {
+  const people = cleanPeople({ [P]: { name: 'Static', askFirst: true } }), base = introduce({}, {}, { personId: P, to: [IV], how: 'quiet', token }).links;
+  const o = { [IV]: { intro: { [P]: { [JR]: { k: 'ask1', at: 5 } } } }, [JR]: { met: { [P]: { k: 'ask1', since: 9 } } } };
+  let s = state(people, base, o);
+  assert.deepEqual(s.pending.map((p) => [p.to, p.by, p.needsOk]), [[JR, IV, true]]); assert.equal(s.knows[P][JR], undefined); // going early changes nothing
+  // let it through: it becomes the GM's own invitation
+  const through = introduce(base, s.knows[P], { personId: P, to: [JR], how: 'invite', via: IV, token }).links;
+  assert.deepEqual(state(people, through, o).pending.map((p) => [p.to, p.by, p.needsOk, p.via]), [[JR, 'gm', false, IV]]);
+  assert.deepEqual(state(people, through, { ...o, [JR]: { met: { [P]: { k: through[P][JR].k, since: 9 } } } }).knows[P][JR], { word: 'New', sees: [], since: 9, via: IV });
+  // no: gone, and the same introduction can't come back; a new one is asked about again
+  const no = block(base, P, JR, ['ask1'], 6);
+  assert.deepEqual(state(people, no, o).pending, []);
+  assert.deepEqual(state(people, no, { [IV]: { intro: { [P]: { [JR]: { k: 'ask2', at: 7 } } } } }).pending.map((p) => p.k), ['ask2']);
+});
+test('taking it back and forgetting', () => {
+  const people = bar(); let links = introduce({}, {}, { personId: P, to: [IV, SE], how: 'quiet', word: 'Good', since: 1, token }).links;
+  links = block(links, P, SE, [], 2);
+  assert.deepEqual(Object.keys(state(people, links).knows[P]), [IV]);
+  // someone who came to know them through a crewmate: that introduction stops counting
+  const o = { [IV]: { intro: { [P]: { [TQ]: { k: 'viaIvars', at: 3 } } } }, [TQ]: { met: { [P]: { k: 'viaIvars', since: 4 } } } };
+  assert.ok(state(people, links, o).knows[P][TQ]);
+  assert.equal(state(people, block(links, P, TQ, ['viaIvars'], 5), o).knows[P][TQ], undefined);
+  // a retired person keeps who they know, and meets nobody new
+  const retired = cleanPeople({ [P]: { ...people[P], retired: true } });
+  assert.deepEqual(Object.keys(state(retired, links, { [IV]: { intro: { [P]: { [JR]: { k: 'r1', at: 9 } } } } }).knows[P]), [IV]);
+  assert.deepEqual(state(retired, links, { [IV]: { intro: { [P]: { [JR]: { k: 'r1', at: 9 } } } } }).pending, []);
+  assert.deepEqual(withoutPerson(links, P), {});
+});
+
+test('what reaches a player: their own view of the person and nothing else', () => {
+  const people = cleanPeople({ [P]: { name: 'Marta Vale', actorId: 'actorMarta0000001', img: 'm.webp', about: 'Pours.', hello: 'Hi.', where: 'Afterlife', labels: ['Bartender', { t: 'Fixer', quiet: true }], askFirst: true } });
+  const card = cardFor(P, people[P], { word: 'Good', sees: [], since: 5, via: IV });
+  assert.deepEqual(card, { id: P, name: 'Marta Vale', img: 'm.webp', about: 'Pours.', hello: 'Hi.', where: 'Afterlife', labels: ['Bartender'], word: 'Good', since: 5, via: IV, retired: false });
+  assert.ok(!JSON.stringify(card).includes('Fixer')); assert.ok(!('actorId' in card)); assert.ok(!('askFirst' in card));
+  assert.deepEqual(cardFor(P, people[P], undefined).word, 'New');
+});
+test('renaming or removing a label follows through to what characters were shown', () => {
+  let links = reveal({}, P, SE, 'Fixer', true);
+  assert.deepEqual(relabel(links, P, 'fixer', 'Broker')[P][SE].sees, ['Broker']); assert.deepEqual(relabel(links, P, 'Fixer')[P][SE].sees, []);
+  assert.deepEqual(relabel(links, 'nobodyHere', 'Fixer'), links);
+});
+test('the cast list says who knows them in words', () => {
+  const name = (id) => ({ [IV]: 'Ivars', [SE]: 'Sess', [TQ]: 'Torque', [JR]: 'Jackrabbit' })[id];
+  assert.equal(summary({}, [], name), 'Nobody yet');
+  assert.equal(summary({ [IV]: {} }, [{ to: SE }], name), 'Known to Ivars · on their way to Sess');
+  assert.equal(summary({}, [{ to: SE }], name), 'on their way to Sess');
+  assert.equal(summary({ [IV]: {}, [SE]: {}, [TQ]: {}, [JR]: {} }, [], name), 'Known to Ivars, Jackrabbit and 2 more');
+});
+test('order: friends first, trouble last', () => {
+  const list = WORDS.map((word, i) => ({ word, name: `N${i}` })).concat([{ word: 'Good', name: 'Aaa' }]).sort(byStanding);
+  assert.deepEqual(list.map((x) => `${x.word}:${x.name}`), ['Trusted:N2', 'Good:Aaa', 'Good:N1', 'New:N0', 'Burned:N3', 'Hostile:N4']);
+});
+test('what is stored is cleaned: odd words, odd ids and broken records fall away', () => {
+  assert.deepEqual(cleanLinks({ [P]: { [SE]: { state: 'weird', word: 'Friendly', sees: ['A', 'a'], no: ['ok1', 'not ok'], since: 'x' }, 'bad id': {} }, 'bad id': {} }),
+    { [P]: { [SE]: { state: '', k: '', word: '', since: null, via: '', line: '', sees: ['A'], no: ['ok1'], at: 0 } } });
+  assert.deepEqual(cleanOwn({ met: { [P]: { k: 'ok1', since: 'x' }, bad: {} }, asked: { [P]: 'ok2', other: 5 }, intro: { [P]: { [SE]: { k: 'ok3', at: 4 }, [TQ]: {} } } }),
+    { met: { [P]: { k: 'ok1', since: null } }, asked: { [P]: 'ok2' }, intro: { [P]: { [SE]: { k: 'ok3', at: 4 } } } });
+  assert.deepEqual(cleanOwn(null), { met: {}, asked: {}, intro: {} });
+});
