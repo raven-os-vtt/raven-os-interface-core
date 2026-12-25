@@ -98,7 +98,7 @@ const STATES = ['needs', 'waiting', 'deal'];
 export function cleanRow(appId, row) {
   if (!row || !row.id || !row.title || !STATES.includes(row.state) || typeof row.open !== 'function') return null;
   return { appId, id: String(row.id), state: row.state, title: String(row.title), detail: String(row.detail ?? ''), action: String(row.action ?? 'Open'), open: row.open,
-    actorId: row.actorId ?? null, extra: (row.extra ?? []).filter((x) => x?.label && typeof x.run === 'function') };
+    actorId: row.actorId ?? null, icon: row.icon ? String(row.icon) : null, extra: (row.extra ?? []).filter((x) => x?.label && typeof x.run === 'function') };
 }
 /** Rows by state. The active character's rows come first; the order an app gave is kept inside that. */
 export function arrange(rows, activeId = null) {

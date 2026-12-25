@@ -42,3 +42,8 @@ test('calendar: weeks run Sunday to Saturday, leap years and year ends hold', ()
   assert.deepEqual(monthBy({ y: 2045, m: 11 }, 1), { y: 2046, m: 0 }); assert.deepEqual(monthBy({ y: 2045, m: 0 }, -1), { y: 2044, m: 11 });
   assert.deepEqual([dayAt(2045, 7, 8).iso, dayAt(2045, 7, 8).nc], ['2045-08-08', '2045:7:7']);
 });
+
+test('a row may bring an icon of its own', () => {
+  const row = (icon) => cleanRow('a', { id: 1, title: 'x', state: 'deal', open() {}, icon });
+  assert.equal(row('fa-solid fa-bolt').icon, 'fa-solid fa-bolt'); assert.equal(row(undefined).icon, null);
+});

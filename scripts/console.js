@@ -11,13 +11,13 @@
  */
 import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, DAYS } from './console-core.js';
 import { builtIns, people, first, characterOf } from './console-apps.js';
-import { month, notesOn, today, comingUp, calendarTools } from './console-calendar.js';
+import { month, notesOn, today, comingUp, calendarTools, longDate, moveTime, setTime, undoTime, STEPS, canNote, addNote, removeNote } from './console-calendar.js';
 import { ofUser, ofActor } from './crews.js';
 
 const ID = 'raven-os-interface-core', KEEP = 20, SMALL = 10;
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
 const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
-const HQ_APP = 'raven-crew-hq';
+const HQ_APP = 'raven-crew-hq', CREW_PAGE = 'raven-os-crew', CALENDAR = 'raven-os-calendar';
 const apps = new Map();
 const messages = [];
 let app = null, hudBtn = null, warned = new Set();
@@ -95,7 +95,7 @@ class RavenConsole extends ApplicationV2 {
     const ctx = context(), list = active(ctx), rows = rowsOf(list, ctx), counts = countNeeds(rows), sorted = arrange(rows, ctx.actor?.id);
     if (this.page && !this.page.win && !list.some((a) => a.id === this.page.app)) this.page = null;
     const own = this.page && !this.page.win ? apps.get(this.page.app).page : null;
-    const [main, side] = this.page?.win ? ['', ''] : own === 'crew' ? this.#crewPage(ctx, list) : own === 'calendar' ? this.#calendarPage() : [ctx.isGM ? this.#gmMain(ctx, list, sorted) : this.#playerMain(ctx, list, sorted), this.#side(ctx, list)];
+    const [main, side] = this.#beside(ctx) ? ['', this.#crewSide(ctx, list)] : this.page?.win ? ['', ''] : own === 'crew' ? this.#crewPage(ctx, list) : own === 'calendar' ? this.#calendarPage(ctx, list) : [ctx.isGM ? this.#gmMain(ctx, list, sorted) : this.#playerMain(ctx, list, sorted), this.#side(ctx, list)];
     return { head: this.#head(ctx, sorted), rail: this.#rail(ctx, list, counts), main, side, bar: this.page?.win ? this.#bar() : '', foot: esc(this.status) };
   }
 
@@ -114,7 +114,7 @@ class RavenConsole extends ApplicationV2 {
       root.querySelector(`[data-part="${part}"]`).innerHTML = html; this.shown[part] = html;
     }
     if (focus && !root.contains(document.activeElement)) root.querySelector(`[data-run="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
-    root.classList.toggle('folded', folded()); root.classList.toggle('paged', !!this.page); root.classList.toggle('docked', !!this.page?.win);
+    root.classList.toggle('folded', folded()); root.classList.toggle('paged', !!this.page); root.classList.toggle('docked', !!this.page?.win); root.classList.toggle('beside', this.#beside(context()));
     this.#glue();
     if (this.fresh) { this.fresh = false; root.classList.remove('boot'); void root.offsetWidth; root.classList.add('boot'); }
   }
@@ -123,7 +123,7 @@ class RavenConsole extends ApplicationV2 {
   #head(ctx, { needs, deals }) {
     const clock = clockOf(game.time?.worldTime), phase = phaseOf(clock?.hour), get = (m, k) => { try { return game.settings.get(m, k); } catch { return null; } };
     const weather = weatherNow({ nc: game.modules.get('simple-weather-night-city')?.active ? get('simple-weather-night-city', 'nightCityRecords') : null, crew: game.modules.get('pneuma-crewtools')?.active ? get('pneuma-crewtools', 'calendarForecast') : null }, clock);
-    const box = clock ? `<div class="rcn-clock"><b>${esc(clock.date)}, ${clock.time}</b><span>${PHASE_LABEL[phase]}${weather ? `, ${esc(weather.name.toLowerCase())}` : ''}</span></div>` : '';
+    const box = clock ? this.#button('clock', () => this.go(CALENDAR), 'rcn-clock', `<b>${esc(clock.date)}, ${clock.time}</b><span>${PHASE_LABEL[phase]}${weather ? `, ${esc(weather.name.toLowerCase())}` : ''}</span>`, 'title="Open the calendar"') : '';
     const need = needs.length ? `${plural(needs.length, 'thing')} ${needs.length === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now';
     let who, sub, mark, face = '';
     if (ctx.isGM) {
@@ -139,7 +139,7 @@ class RavenConsole extends ApplicationV2 {
   }
 
   #rail(ctx, list, counts) {
-    const at = this.page?.app ?? null, here = at === HQ_APP && ctx.isGM ? 'raven-os-crew' : at;
+    const at = (this.page?.win ? dockApp(this.page.win, ctx)?.id : null) ?? this.page?.app ?? null, here = at === HQ_APP && ctx.isGM ? CREW_PAGE : at;
     const item = (a) => { const n = counts.get(a.id); return this.#button(`app:${a.id}`, a.page ? () => this.go(a.id) : this.#opener(a, () => this.#open(a, ctx)), `rcn-nav${here === a.id ? ' here' : ''}`, `<i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i><span>${esc(a.label)}</span>${n ? `<em>${n}</em>` : ''}`, `aria-label="${esc(a.label)}${n ? `, ${n} waiting for you` : ''}" title="${esc(a.label)}"${here === a.id ? ' aria-current="page"' : ''}`); };
     const rail = list.filter((a) => (typeof a.rail === 'function' ? ask(a, 'rail', ctx, true) : a.rail) !== false && (a.page || typeof a.open === 'function'));
     return `${this.#button('home', () => this.home(), `rcn-nav${here ? '' : ' here'}`, '<i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span>', `aria-label="Home" title="Home"${here ? '' : ' aria-current="page"'}`)}${rail.filter((a) => !a.bottom).map(item).join('')}<div class="rcn-gap"></div>${rail.filter((a) => a.bottom).map(item).join('')}
@@ -147,7 +147,7 @@ class RavenConsole extends ApplicationV2 {
   }
 
   #row(r, primary, ctx) {
-    const other = !ctx.isGM && r.actorId && r.actorId !== ctx.actor?.id ? game.actors.get(r.actorId)?.name : null, key = `${r.appId}:${r.id}`, icon = apps.get(r.appId)?.icon ?? 'fa-solid fa-circle';
+    const other = !ctx.isGM && r.actorId && r.actorId !== ctx.actor?.id ? game.actors.get(r.actorId)?.name : null, key = `${r.appId}:${r.id}`, icon = r.icon ?? apps.get(r.appId)?.icon ?? 'fa-solid fa-circle';
     return `<div class="rcn-row ${r.state}${primary ? ' first' : ''}"><i class="rcn-ico ${esc(icon)}" aria-hidden="true"></i><div class="tx"><b>${esc(r.title)}</b>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}${other ? `<span class="as">As ${esc(other)}</span>` : ''}</div>
       ${r.extra.map((x, i) => this.#button(`${key}:x${i}`, x.run, 'ros-btn small', esc(x.label))).join('')}${this.#button(key, r.open, `ros-btn small${primary ? ' rcn-go' : ''}`, esc(r.action))}</div>`;
   }
@@ -159,16 +159,25 @@ class RavenConsole extends ApplicationV2 {
   /** The row of figures. A tile leads somewhere through `run`, or through `page`, the id of a console page. */
   #tiles(ctx, list) {
     const tiles = list.flatMap((a) => ask(a, 'tiles', ctx, []).map((t) => ({ ...t, key: `tile:${a.id}:${t.id}`, run: t.page ? () => this.go(t.page) : t.run }))).sort((a, b) => (a.order ?? 500) - (b.order ?? 500));
-    const tile = (t) => { const inner = `<small>${esc(t.label)}</small><b class="${esc(t.tone ?? '')}${String(t.value).length > 11 ? ' long' : ''}" title="${esc(t.value)}">${esc(t.value)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}`; return t.run ? this.#button(t.key, t.run, 'rcn-tile', inner) : `<div class="rcn-tile">${inner}</div>`; };
+    const menu = (t) => (t.menu?.length ? `<div class="rcn-pop" role="group" aria-label="${esc(t.menuTitle ?? t.label)}"><div class="hd">${esc(t.menuTitle ?? t.label)}</div>${t.menu.map((x) => this.#button(`${t.key}:${x.id}`, x.run, `it${x.on ? ' on' : ''}`, `${x.img ? `<img src="${esc(x.img)}" alt="">` : '<span class="ph"></span>'}<span>${esc(x.label)}</span>${x.on ? '<i class="fa-solid fa-check" aria-hidden="true"></i>' : ''}`)).join('')}</div>` : '');
+    const tile = (t) => { const inner = `<small>${esc(t.label)}</small><b class="${esc(t.tone ?? '')}${String(t.value).length > 11 ? ' long' : ''}" title="${esc(t.value)}">${esc(t.value)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}`; const box = t.run ? this.#button(t.key, t.run, 'rcn-tile', inner) : `<div class="rcn-tile">${inner}</div>`; return t.menu?.length ? `<div class="rcn-has">${box}${menu(t)}</div>` : box; };
     return tiles.length ? `<div class="rcn-tiles">${tiles.map(tile).join('')}</div>` : '';
   }
   #playerMain(ctx, list, { needs, waiting }) {
     const sort = (l) => l.sort((a, b) => (a.order ?? 500) - (b.order ?? 500));
     const spend = sort(list.flatMap((a) => ask(a, 'spend', ctx, []).map((t) => ({ ...t, key: `spend:${a.id}:${t.id}` }))));
+    const links = list.flatMap((a) => ask(a, 'links', ctx, []).map((l) => ({ ...l, key: `link:${a.id}:${l.id}` })));
     return `${this.#tiles(ctx, list)}
-      ${this.#list('Needs you', 'yellow', needs, ctx, { primary: true, empty: 'Nothing right now. New orders, Hand Offs and votes show up here.' })}
+      ${this.#news(ctx, list)}
+      ${this.#list('Needs you', 'yellow', needs, ctx, { primary: true, empty: 'Nothing right now. New orders, gigs, Hand Offs and votes show up here.' })}
       ${this.#list('Waiting on someone else', 'quiet', waiting, ctx)}
-      ${spend.length ? `<section><h2 class="ros-hd cyan">Spend your hours</h2><div class="rcn-spend">${spend.map((s) => this.#button(s.key, s.run, 'rcn-pick', `<b>${esc(s.label)}</b><span>${esc(s.hint ?? '')}</span>`)).join('')}</div></section>` : ''}`;
+      ${spend.length ? `<section><h2 class="ros-hd cyan">Spend your hours</h2><div class="rcn-spend">${spend.map((s) => this.#button(s.key, s.run, 'rcn-pick', `<b>${esc(s.label)}</b><span>${esc(s.hint ?? '')}</span>`)).join('')}</div></section>` : ''}
+      ${links.length ? `<section><h2 class="ros-hd amber">Your containers</h2><div class="rcn-spend">${links.map((l) => this.#button(l.key, l.run, 'rcn-pick stash', `<b><i class="${esc(l.icon ?? 'fa-solid fa-box-archive')}" aria-hidden="true"></i> ${esc(l.label)}</b><span>${esc(l.hint ?? '')}</span>`)).join('')}</div></section>` : ''}`;
+  }
+  /** What happened to this player lately, until they put it away. */
+  #news(ctx, list) {
+    const with_ = list.map((a) => [a, ask(a, 'news', ctx, [])]).filter(([, l]) => l.length); if (!with_.length) return '';
+    return `<section class="rcn-newsbox"><h2 class="ros-hd"><span>Just happened</span>${this.#button('news:away', () => { for (const [a] of with_) a.putAway?.(); }, 'ros-mini', 'Got it')}</h2>${with_.flatMap(([a, l]) => l.map((n) => `<div class="rcn-row news"><i class="rcn-ico ${esc(n.icon ?? a.icon)}" aria-hidden="true"></i><div class="tx"><b>${esc(n.title)}</b>${n.detail ? `<span>${esc(n.detail)}</span>` : ''}</div>${this.#button(`news:${a.id}:${n.id}`, n.open, 'ros-btn small', 'Show me')}</div>`)).join('')}</section>`;
   }
 
   /** The players by crew, each with what every app has to say about them. */
@@ -179,9 +188,9 @@ class RavenConsole extends ApplicationV2 {
     const crews = this.#crews(ctx, list).map((s) => {
       const who = (l) => names(l.map((m) => first(m.actor.name)), 4), on = s.members.filter((m) => m.user.active), base = s.members.filter((m) => has(m, 'base')), stuck = s.members.filter((m) => m.facts.some((f) => f.pressing)), idle = s.members.filter((m) => has(m, 'downtime'));
       const lines = [['Online', on, 'nobody'], ['Has something to do', stuck], ['In the base', base], ['Downtime to spend', idle]].filter(([, l, none]) => l.length || none).map(([t, l, none]) => `<div class="${t === 'Has something to do' ? 'hot' : ''}"><dt>${t}</dt><dd>${esc(l.length ? who(l) : none)}</dd></div>`).join('');
-      return this.#button(`crew:${s.name}`, () => this.go('raven-os-crew'), 'rcn-glance', `<b>${esc(s.name || 'The players')}</b><dl>${lines}</dl>`);
+      return this.#button(`crew:${s.name}`, () => this.go(CREW_PAGE), 'rcn-glance', `<b>${esc(s.name || 'The players')}</b><dl>${lines}</dl>`);
     }).join('');
-    const soon = comingUp();
+    const soon = comingUp(14, 5, (y, m, d) => this.#datesOn(ctx, list, y, m, d));
     return `${this.#tiles(ctx, list)}
       ${this.#list('Needs you', 'yellow', needs, ctx, { primary: true, empty: 'Nothing. Everything runs by itself until you want in.' })}
       ${this.#list('Deals you can step into', '', deals, ctx)}
@@ -189,7 +198,14 @@ class RavenConsole extends ApplicationV2 {
       ${soon.length ? `<section><h2 class="ros-hd quiet">Coming up</h2>${soon.map((n, i) => this.#button(`soon:${i}:${n.id}`, n.open, 'rcn-soon', `<span>${esc(n.when)}</span><b>${esc(n.name)}</b>`)).join('')}</section>` : ''}`;
   }
 
-  /** The Crew HQ page (GM): everyone by crew, the base and what you can do to it. */
+  /** Is the HQ console docked with the base's state beside it (the GM's Crew HQ)? */
+  #beside(ctx) { return ctx.isGM && this.page?.app === HQ_APP && !!this.page.win; }
+  /** Beside the HQ console: the base at a glance, who is where, and what can be set off in it. */
+  #crewSide(ctx, list) {
+    const line = ({ user, actor, facts }) => { const base = facts.some((f) => f.tag === 'base'), rest = facts.filter((f) => f.pressing || f.tag === 'downtime'); return `<div class="rcn-mate${user.active ? '' : ' away'}"><span class="dot${user.active ? ' on' : ''}" title="${user.active ? 'Online' : 'Offline'}"></span>${this.#button(`who:${actor.id}:${user.id}`, () => { actor.sheet.render(true); }, 'rcn-name', esc(first(actor.name)), `title="${esc(`${actor.name}, played by ${user.name}`)}"`)}${base ? '<i class="fa-solid fa-warehouse" title="In the base" aria-label="In the base"></i>' : ''}<span class="facts">${rest.map((f) => `<span class="${f.pressing ? 'hot' : ''}">${esc(f.text)}</span>`).join('')}</span></div>`; };
+    return `${this.#cards(ctx, list)}${this.#stir(ctx, list, 'crew', 'In the base')}${this.#crews(ctx, list).map((s) => `<section><h2 class="ros-hd cyan">${esc(s.name || 'The players')}</h2>${s.members.sort((a, b) => b.user.active - a.user.active).map(line).join('')}</section>`).join('')}`;
+  }
+  /** The Crew HQ page without the HQ module: everyone by crew. */
   #crewPage(ctx, list) {
     const person = ({ user, actor, facts }) => `<div class="rcn-person${user.active ? '' : ' away'}"><span class="dot${user.active ? ' on' : ''}" title="${user.active ? 'Online' : 'Offline'}"></span>${this.#button(`who:${actor.id}:${user.id}`, () => { actor.sheet.render(true); }, 'rcn-name', esc(first(actor.name)), `title="${esc(`${actor.name}, played by ${user.name}`)}"`)}
       <span class="facts">${facts.length ? facts.map((f) => `<span class="${f.pressing ? 'hot' : ''}">${esc(f.text)}</span>`).join('') : `<span>${user.active ? 'Nothing open' : 'Offline'}</span>`}</span></div>`;
@@ -200,19 +216,25 @@ class RavenConsole extends ApplicationV2 {
     return [main, `${this.#cards(ctx, list)}${this.#stir(ctx, list, 'crew', 'In the base')}`];
   }
 
-  /** The Calendar page: one month, the day you clicked beside it. */
-  #calendarPage() {
+  /** What the apps say falls on one day: goods arriving, dates of gigs. In the shape of a note. */
+  #datesOn(ctx, list, y, m, d) {
+    const from = Date.UTC(y, m, d) / 1000; return list.flatMap((a) => ask(a, 'dates', ctx, []).filter((x) => x.at >= from && x.at < from + 86400).map((x) => ({ id: `${a.id}:${x.id}`, name: x.name, open: x.open, at: x.at, app: true }))).sort((a, b) => a.at - b.at);
+  }
+  /** The Calendar page: the clock, one month, and the day you clicked beside it. Only a GM can change anything. */
+  #calendarPage(ctx, list) {
     const now = today(); if (!now) return ['<p class="ros-empty">This world keeps no date.</p>', ''];
     this.month ??= { y: now.y, m: now.m }; this.day ??= { ...now };
     const { y, m } = this.month, { label, weeks } = month(y, m), sel = this.day, move = (by) => () => { this.month = by ? monthBy(this.month, by) : { y: now.y, m: now.m }; if (!by) this.day = { ...now }; this.render(); };
-    const cell = (c) => (c ? this.#button(`day:${y}-${m}-${c.d}`, () => { this.day = { y, m, d: c.d }; this.render(); }, `rcn-day${c.today ? ' today' : ''}${c.past ? ' past' : ''}${sel.y === y && sel.m === m && sel.d === c.d ? ' sel' : ''}`,
-      `<b>${c.d}</b>${c.weather ? `<i class="fa-solid ${SKY[c.weather.kind]}" title="${esc(c.weather.name)}" aria-hidden="true"></i>` : ''}${c.notes.slice(0, 2).map((n) => `<span>${esc(n.name)}</span>`).join('')}${c.notes.length > 2 ? `<span>${c.notes.length - 2} more</span>` : ''}`,
-      `aria-label="${c.d} ${esc(label)}${c.today ? ', today' : ''}${c.notes.length ? `, ${plural(c.notes.length, 'note')}` : ''}"`) : '<div class="rcn-day none"></div>');
-    const main = `<div class="rcn-month"><h2>${esc(label)}</h2>${this.#button('cal:prev', move(-1), 'ros-btn small', '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>', 'aria-label="Month before"')}${this.#button('cal:now', move(0), 'ros-btn small', 'Today')}${this.#button('cal:next', move(1), 'ros-btn small', '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>', 'aria-label="Month after"')}</div>
+    const cell = (c) => { if (c) c.notes = [...c.notes, ...this.#datesOn(ctx, list, y, m, c.d)]; return (c ? this.#button(`day:${y}-${m}-${c.d}`, () => { this.day = { y, m, d: c.d }; this.render(); }, `rcn-day${c.today ? ' today' : ''}${c.past ? ' past' : ''}${sel.y === y && sel.m === m && sel.d === c.d ? ' sel' : ''}`,
+      `<b>${c.d}</b>${c.weather ? `<i class="fa-solid ${SKY[c.weather.kind]}" title="${esc(c.weather.name)}" aria-hidden="true"></i>` : ''}${c.notes.slice(0, 2).map((n) => `<span class="${n.app ? 'app' : ''}">${esc(n.name)}</span>`).join('')}${c.notes.length > 2 ? `<span>${c.notes.length - 2} more</span>` : ''}`,
+      `aria-label="${c.d} ${esc(label)}${c.today ? ', today' : ''}${c.notes.length ? `, ${plural(c.notes.length, 'note')}` : ''}"`) : '<div class="rcn-day none"></div>'); };
+    const undo = ctx.isGM ? undoTime() : null, clock = clockOf(game.time.worldTime);
+    const top = `<div class="rcn-now"><div><small>In Night City it is</small><b>${esc(clock.time)}</b><span>${esc(longDate())}</span></div>${ctx.isGM ? `<div class="steps"><small>Move time on</small>${STEPS.map(([t, s]) => this.#button(`time:${s}`, () => moveTime(s), 'ros-btn small', `+${t}`)).join('')}${this.#button('time:set', setTime, 'ros-btn small set', 'Set…')}${undo ? this.#button('time:undo', undo.run, 'ros-btn small', esc(undo.label)) : ''}</div>` : ''}</div>`;
+    const main = `${top}<div class="rcn-month"><h2>${esc(label)}</h2>${this.#button('cal:prev', move(-1), 'ros-btn small', '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>', 'aria-label="Month before"')}${this.#button('cal:now', move(0), 'ros-btn small', 'Today')}${this.#button('cal:next', move(1), 'ros-btn small', '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>', 'aria-label="Month after"')}</div>
       <div class="rcn-cal">${DAYS.map((d) => `<div class="wd">${d}</div>`).join('')}${weeks.flat().map(cell).join('')}</div>`;
-    const on = notesOn(sel.y, sel.m, sel.d), its = month(sel.y, sel.m).weeks.flat().find((c) => c?.d === sel.d);
-    const side = `<section><h2 class="ros-hd cyan">${sel.d} ${esc(month(sel.y, sel.m).label)}</h2>${its?.weather ? `<p class="ros-note">${esc(its.weather.name)}</p>` : ''}${on.map((n) => this.#button(`note:${n.id}`, n.open, 'rcn-soon', `<b>${esc(n.name)}</b>`)).join('') || '<p class="ros-empty">No notes on this day.</p>'}</section>
-      <section class="rcn-tools">${calendarTools().map((t) => this.#button(`cal:${t.id}`, t.run, 'ros-btn small set', esc(t.label))).join('')}</section>`;
+    const on = [...notesOn(sel.y, sel.m, sel.d), ...this.#datesOn(ctx, list, sel.y, sel.m, sel.d)], its = month(sel.y, sel.m).weeks.flat().find((c) => c?.d === sel.d);
+    const side = `<section><h2 class="ros-hd cyan">${sel.d} ${esc(month(sel.y, sel.m).label)}</h2>${its?.weather ? `<p class="ros-note">${esc(its.weather.name)}</p>` : ''}${on.map((n) => `<div class="rcn-note${n.app ? ' app' : ''}">${this.#button(`note:${n.id}`, n.open, 'rcn-soon', `<b>${esc(n.name)}</b>${n.at ? `<span>${esc(clockOf(n.at).time)}</span>` : ''}`)}${n.text ? `<p>${esc(n.text)}</p>` : ''}${canNote() && !n.app ? this.#button(`drop:${n.id}`, () => removeNote(n), 'ros-mini bad', 'Remove') : ''}</div>`).join('') || '<p class="ros-empty">Nothing on this day.</p>'}${canNote() ? this.#button('cal:add', () => addNote({ ...sel }), 'ros-btn small set', 'Add a note…') : ''}</section>
+      <section class="rcn-tools">${(ctx.isGM ? calendarTools() : []).map((t) => this.#button(`cal:${t.id}`, t.run, 'ros-btn small set', esc(t.label))).join('')}</section>`;
     return [main, side];
   }
 
@@ -235,7 +257,7 @@ class RavenConsole extends ApplicationV2 {
   /** Over a docked window: what it is, and the way to let it go. */
   #bar() {
     const w = windowOf(this.page.win);
-    return `<b>${esc(apps.get(this.page.app)?.label ?? w?.title ?? '')}</b>${this.#button('undock', () => this.release(this.page?.win), 'ros-mini', '<i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Own window', 'title="Take this out of the console, into a window of its own"')}`;
+    return `<b>${esc(this.#beside(context()) ? apps.get(CREW_PAGE)?.label : (dockApp(this.page.win, context()) ?? apps.get(this.page.app))?.label ?? w?.title ?? '')}</b>${this.#button('undock', () => this.release(this.page?.win), 'ros-mini', '<i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Own window', 'title="Take this out of the console, into a window of its own"')}`;
   }
   /** Open an app. Something half filled in (`keep`) is shown as it is: asking its owner to open it again would empty it. */
   #open(a, ctx) {
@@ -244,7 +266,12 @@ class RavenConsole extends ApplicationV2 {
   }
   home() { this.#putAway(); this.page = null; this.render(); }
   /** One of the console's own pages. */
-  go(appId) { if (!apps.get(appId)?.page) return; this.#putAway(); this.page = { app: appId }; this.render(); }
+  go(appId) {
+    if (!apps.get(appId)?.page) return;
+    // A GM's Crew HQ is the HQ console itself, with the base's state beside it.
+    const hq = appId === CREW_PAGE ? apps.get(HQ_APP) : null, ctx = context(); if (hq && ctx.isGM && active(ctx).includes(hq)) { this.clicked = Date.now(); return this.#open(hq, ctx); }
+    this.#putAway(); this.page = { app: appId }; if (appId === CALENDAR) { this.month = null; this.day = null; } this.render();
+  }
   #putAway() { windowOf(this.page?.win)?.element.classList.add('rcn-away'); }
   /** Show a window inside the console. */
   dock(id, appId) {
@@ -311,7 +338,7 @@ const strip = () => (game.modules.get('pneuma-crewtools')?.active ? game.modules
 function paintButton() {
   if (!hudBtn) return;
   const ctx = context(), n = [...countNeeds(rowsOf(active(ctx), ctx)).values()].reduce((a, b) => a + b, 0);
-  hudBtn.innerHTML = `RAVEN${n ? `<em>${n}</em>` : ''}`;
+  hudBtn.innerHTML = `<i class="fa-solid fa-crow" aria-hidden="true"></i><span>RAVEN<b>//</b>OS</span>${n ? `<em>${n}</em>` : ''}`;
   hudBtn.title = n ? `RAVEN//OS console: ${plural(n, 'thing')} ${n === 1 ? 'needs' : 'need'} you` : 'RAVEN//OS console';
   hudBtn.classList.toggle('calls', n > 0);
 }
@@ -352,7 +379,7 @@ function take({ from, text, open }) {
   messages.length = Math.min(messages.length, KEEP); refresh();
 }
 Hooks.on('raven-os.message', take);
-Hooks.on('raven-os-fixer.ping', (p) => { if (p?.kind !== 'waiting') take({ from: 'Fixer', text: p?.text, open: p?.open }); });
+Hooks.on('raven-os-fixer.ping', (p) => { if (p?.kind !== 'waiting') take({ from: p?.tab === 'gigs' ? 'Gigs' : 'Fixer', text: p?.text, open: p?.open }); });
 
 /* What can change a row, a figure or the sky. Everything is read again; nothing is carried over. */
 Hooks.on('raven-os.crewsChanged', refresh);
@@ -360,6 +387,7 @@ Hooks.on('updateSetting', (s) => { if (/^(raven-crew-hq\.(vote|crews)|pneuma-cre
 Hooks.on('updateUser', (u, c) => { if ('character' in (c ?? {})) refresh(); });
 Hooks.on('userConnected', refreshOpen);
 Hooks.on('updateWorldTime', refreshOpen);
+for (const h of ['createJournalEntry', 'updateJournalEntry', 'deleteJournalEntry']) Hooks.on(h, (j) => { if (j?.flags?.['foundryvtt-simple-calendar'] || j?.flags?.['foundryvtt-simple-calendar-reborn']) refreshOpen(); });
 Hooks.on('updateScene', (_s, c) => { if (c?.flags) refreshOpen(); });
 for (const h of ['createToken', 'deleteToken', 'canvasReady', 'createActor', 'deleteActor']) Hooks.on(h, refreshOpen);
 const mine = (a) => !!a && !game.user.isGM && a === characterOf(game.user);

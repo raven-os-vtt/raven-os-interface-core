@@ -55,7 +55,6 @@ const hq = {
     const who = inside(b.scene), isIn = !!actor && who.some((a) => a.id === actor.id), mode = b.scene.flags?.[HQ]?.mode ?? 'normal';
     const people = who.length ? `${names(who.map((a) => first(a.name)))} ${who.length === 1 ? 'is' : 'are'} inside.` : 'Nobody is inside.';
     return { title: hqName(b), text: `Morale ${b.link.levels?.moraleBoost ?? 0}. ${people}`, alert: [mode === 'blackout' ? 'The power is out.' : mode === 'emergency' ? 'Running on emergency lights.' : '', b.scene.flags?.[HQ]?.alarm ? 'The alarm is going off.' : ''].filter(Boolean).join(' '),
-      more: isGM ? { label: 'HQ console', run: () => { api(HQ).openConsole(); } } : null,
       button: isGM ? { label: 'View the map', full: true, run: () => b.scene.view() } : actor ? { label: isIn ? 'Leave base' : 'Enter base', run: () => (isIn ? api(HQ).leaveBase(b.scene) : api(HQ).enterBase(b.scene)) } : null };
   },
   about({ actor }) { return bases().some(({ scene }) => scene.tokens.some((t) => t.actorId === actor.id)) ? [{ text: 'In the base', tag: 'base' }] : []; },
@@ -66,7 +65,6 @@ const hq = {
     return [
       { id: 'power', place: 'crew', icon: 'fa-solid fa-plug-circle-xmark', on: mode !== 'normal', label: (mode === 'normal' ? "Cut the HQ's power" : "Restore the HQ's power") + name, run: async () => { await api(HQ).setMode(b.scene, mode === 'normal' ? 'blackout' : 'normal'); return mode === 'normal' ? 'The HQ has gone dark.' : 'The HQ has power again.'; } },
       { id: 'alarm', place: 'crew', icon: 'fa-solid fa-bell', on: alarm, label: (alarm ? 'Stop the HQ alarm' : 'Sound the HQ alarm') + name, run: async () => { await api(HQ).setAlarm(b.scene, !alarm); return alarm ? 'The alarm is off.' : 'The alarm is going off.'; } },
-      { id: 'vote', place: 'crew', icon: 'fa-solid fa-square-poll-vertical', label: 'Start a crew vote', run: () => { api(HQ).openConsole(); } },
     ];
   },
 };
@@ -93,8 +91,10 @@ const loadout = {
   tiles({ actor }) {
     if (!api(LM).worn) return [];
     const w = api(LM).worn(actor);
-    return [{ id: 'worn', order: 40, label: 'Wearing', value: w ? w.name : 'No loadout', tone: w ? 'good' : 'dim', run: () => api(LM).open(actor) }];
+    return [{ id: 'worn', order: 40, label: 'Wearing', value: w ? w.name : 'No loadout', tone: w ? 'good' : 'dim', run: () => api(LM).open(actor), menuTitle: 'Gear up',
+      menu: (api(LM).loadouts?.(actor) ?? []).map((l) => ({ id: l.id, label: l.name, on: l.worn, img: l.art, run: async () => { await api(LM).gearUp(actor, l.id); } })) }];
   },
+  links: ({ actor }) => (api(LM).stashes?.(actor) ?? []).map((s) => ({ id: s.actor.id, label: s.name, icon: s.vehicle ? 'fa-solid fa-car-side' : 'fa-solid fa-box-archive', hint: `${plural(s.items, 'item')} of gear`, run: () => { s.actor.sheet.render(true); } })),
 };
 const goBag = {
   id: GB, label: 'Go-Bag', when: ({ isGM, actor }) => !isGM && !!actor && !!api(GB)?.weight, rail: false,
@@ -142,7 +142,7 @@ const money = {
 export const builtIns = (core) => [hq, downtime, hub, payouts, gmHub, loadout, goBag, city, hudMessage, money,
   { id: 'raven-os-crew', label: 'Crew HQ', icon: 'fa-solid fa-warehouse', order: 20, page: 'crew', when: ({ isGM }) => isGM,
     tiles: () => { const all = people().flatMap((s) => s.members), on = all.filter((m) => m.user.active).length; return [{ id: 'online', order: 10, label: 'Players online', value: `${on} of ${all.length}`, tone: on ? 'good' : 'dim', page: 'raven-os-crew' }]; } },
-  { id: 'raven-os-calendar', label: 'Calendar', icon: 'fa-solid fa-calendar-days', order: 45, page: 'calendar', when: ({ isGM }) => isGM && hasCalendar() },
+  { id: 'raven-os-calendar', label: 'Calendar', icon: 'fa-solid fa-calendar-days', order: 48, page: 'calendar', when: () => hasCalendar() },
   { id: 'raven-os-crews', label: 'Edit crews', icon: 'fa-solid fa-people-group', order: 60, dock: 'raven-os-crews', when: ({ isGM }) => isGM, open: () => core.openCrewEditor() },
   { id: 'raven-os-look', label: 'My look', icon: 'fa-solid fa-palette', order: 900, dock: 'raven-os-setup', bottom: true, open: () => core.openSetup() },
   { id: 'foundry-settings', label: 'Settings', icon: 'fa-solid fa-gear', order: 910, bottom: true, when: ({ isGM }) => isGM, open: () => { game.settings.sheet.render(true); } },

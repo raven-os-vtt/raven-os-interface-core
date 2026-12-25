@@ -14,7 +14,8 @@
  */
 import { registerCrews, reconcileStores, crewsApi } from './crews.js';
 import { CrewEditor, openCrewEditor } from './crew-editor.js';
-import './payout-crews.js';
+import { fillPayout } from './payout-crews.js';
+import { pickDate } from './console-calendar.js';
 import { registerConsole, startConsole, consoleApi, openConsole } from './console.js';
 const ID = 'raven-os-interface-core';
 
@@ -132,6 +133,10 @@ Hooks.once('init', () => {
     crews: Object.freeze({ ...crewsApi, openEditor: openCrewEditor }),
     /** The console: open(), register(app), refresh(). See scripts/console.js and the README. */
     console: consoleApi,
+    /** The campaign calendar as a date picker: pickDate({ title, at, min, time }) gives campaign time in seconds, or null. */
+    pickDate,
+    /** GM: Crew Tools' payout window with a job filled in: fill({ label, money, note, userIds }). Nothing is paid by it. */
+    payout: Object.freeze({ fill: fillPayout }),
   };
 });
 

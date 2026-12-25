@@ -34,7 +34,7 @@
 /* !important: Visual Tools' themes recolour every current button in every window (dark text on dark). */
 .ros.ros .rcn-nav.here { color: var(--cyan) !important; border: 0 !important; border-left: 2px solid var(--cyan) !important; background: #0d1a1e !important; box-shadow: none !important; }
 .ros.ros .rcn-nav.quiet { color: var(--muted); font-size: 13px; }
-.ros.ros .rcn-nav em, #pneuma-crewtools-calendar .rcn-hudbtn em { margin-left: auto; min-width: 18px; padding: 0 3px; background: #fcee0a; color: #120608; font: 700 13px/19px Rajdhani, sans-serif; text-align: center; letter-spacing: 0; }
+.ros.ros .rcn-nav em, #pneuma-crewtools-calendar .rcn-hudbtn em { font-style: normal; margin-left: auto; min-width: 18px; padding: 0 3px; background: #fcee0a; color: #120608; font: 700 13px/19px Rajdhani, sans-serif; text-align: center; letter-spacing: 0; }
 .ros.ros .rcn-root.folded .rcn-nav > span { display: none; }
 .ros.ros .rcn-root.folded .rcn-nav { position: relative; }
 .ros.ros .rcn-root.folded .rcn-nav em { position: absolute; right: 2px; top: 2px; min-width: 14px; font-size: 10.5px; line-height: 14px; }
@@ -155,6 +155,8 @@
   .ros.ros .rcn-row { flex-wrap: wrap; } .ros.ros .rcn-row .tx { flex-basis: 70%; }
 }
 
+@container rcn (max-width: 980px) { .ros.ros .rcn-root.docked.beside .rcn-side { display: none; } .ros.ros .rcn-root.docked.beside .rcn-page { grid-column: 2 / -1; } }
+
 /* ---- Movement: rain, mast lights, a short power-up when the window opens ---- */
 /* The power-up is a light bar passing over the header. It never hides the header, so a paused tab can't leave it blank. */
 .rcn-root .rcn-head::after { content: ""; position: absolute; inset: 0 0 auto; height: 40px; opacity: 0; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(94, 246, 255, .55)); }
@@ -167,8 +169,67 @@
   .rcn-root.boot .rcn-head::after { animation: rcn-boot .6s ease-out; }
 }
 
-/* ---- The button in Crew Tools' strip ---- */
-#pneuma-crewtools-calendar .rcn-hudbtn { display: flex; align-items: center; gap: 6px; width: auto; height: 26px; padding: 0 9px; border: 1px solid #ff4655; border-radius: 0; background: #3f141b; color: #f5e9ea; font: 700 12px/1 Rajdhani, 'Arial Narrow', sans-serif; letter-spacing: .14em; cursor: pointer; }
-#pneuma-crewtools-calendar .rcn-hudbtn:hover { background: #7a2531; }
-#pneuma-crewtools-calendar .rcn-hudbtn em { font-style: normal; line-height: 16px; min-width: 14px; }
-#pneuma-crewtools-calendar .rcn-hudbtn.calls { box-shadow: 0 0 10px rgba(255, 70, 85, .7); }
+/* ---- 0.13.0: the clock leads to the calendar, quick choices, news, containers, Crew HQ, time and notes ---- */
+.ros.ros button.rcn-clock { display: block; width: auto; height: auto; min-height: 0; margin: 0; border-radius: 0; line-height: 1.3; color: var(--text); cursor: pointer; box-shadow: none; }
+.ros.ros button.rcn-clock:hover { border-color: var(--cyan) !important; }
+.ros.ros .rcn-has { position: relative; } .ros.ros .rcn-has > .rcn-tile { height: 100%; }
+.ros.ros .rcn-pop { position: absolute; z-index: 30; top: 100%; left: 0; right: 0; min-width: 190px; display: none; flex-direction: column; padding: 4px; border: 1px solid var(--red); background: #0e0608; box-shadow: 0 10px 30px rgba(0, 0, 0, .8), 0 0 18px rgba(255, 70, 85, .3); max-height: 320px; overflow-y: auto; }
+.ros.ros .rcn-has:is(:hover, :focus-within) .rcn-pop { display: flex; }
+.ros.ros .rcn-pop .hd { padding: 3px 6px 5px; font: 700 12px/1.2 var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--red); }
+.ros.ros .rcn-pop .it { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: auto; min-height: 34px; margin: 0; padding: 3px 6px; border: 0; border-radius: 0; background: transparent; color: var(--text); font: 600 13px/1.25 var(--ros-body); text-align: left; cursor: pointer; box-shadow: none; }
+.ros.ros .rcn-pop .it > span:not(.ph) { flex: 1; min-width: 0; } .ros.ros .rcn-pop :is(img, .ph) { flex: none; width: 26px; height: 26px; border: 1px solid var(--red-dim); border-radius: 50%; object-fit: cover; object-position: top; background: #0b0608; } .ros.ros .rcn-pop .it.on, .ros.ros .rcn-pop .it.on i { color: var(--green); } .ros.ros .rcn-pop .it.on img { border-color: var(--green); }
+.ros.ros .rcn-root .ros-hd.amber { color: var(--amber); text-shadow: 0 0 8px rgba(255, 169, 64, .45); border-bottom-color: var(--amber-dim); }
+.ros.ros .rcn-pick.stash { border-color: var(--amber-dim); background: #1a1105; --btn-hover: #241706; } .ros.ros .rcn-pick.stash:hover { border-color: var(--amber); box-shadow: inset 0 0 12px rgba(255, 169, 64, .2); } .ros.ros .rcn-pick.stash i { color: var(--amber); font-size: 12px; }
+.ros.ros .rcn-newsbox .ros-hd { display: flex; align-items: center; justify-content: space-between; color: var(--green); text-shadow: 0 0 8px rgba(63, 255, 168, .4); border-bottom-color: #1c6b4a; }
+.ros.ros .rcn-row.news { border-color: #1c6b4a; background: #08130e; } .ros.ros .rcn-row.news .rcn-ico { color: var(--green); border-color: #1c6b4a; }
+
+/* The HQ console with the base's state beside it. */
+.ros.ros .rcn-root.docked.beside .rcn-page { grid-column: 2; grid-row: 1; } .ros.ros .rcn-root.docked.beside .rcn-side { display: flex; grid-column: 3; grid-row: 1; }
+.ros.ros .rcn-mate { display: grid; grid-template-columns: 10px auto 16px minmax(0, 1fr); align-items: center; gap: 0 8px; padding: 4px 0; border-bottom: 1px solid #2a0f15; } .ros.ros .rcn-mate > i { font-size: 11px; color: var(--cyan); }
+.ros.ros .rcn-mate .dot { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); } .ros.ros .rcn-mate .dot.on { border-color: var(--green); background: var(--green); }
+.ros.ros .rcn-mate .facts { grid-column: 4; display: flex; flex-direction: column; align-items: flex-end; font-size: 11.5px; color: var(--muted); text-align: right; } .ros.ros .rcn-mate .hot { color: var(--yellow); } .ros.ros .rcn-mate.away .rcn-name { color: var(--muted); }
+
+.ros.ros .rcn-now { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; padding: 10px 14px; border: 1px solid var(--cyan-dim); background: #081215; } .ros.ros .rcn-now small { display: block; font-size: 11px; color: var(--muted); }
+.ros.ros .rcn-now > div:first-child { display: grid; grid-template-columns: auto auto; column-gap: 14px; align-items: baseline; } .ros.ros .rcn-now > div:first-child small { grid-column: 1 / -1; } .ros.ros .rcn-now b { font: 700 38px/1 var(--head); color: var(--cyan); text-shadow: 0 0 18px rgba(94, 246, 255, .5); } .ros.ros .rcn-now span { font: 600 17px/1.2 var(--head); letter-spacing: .03em; }
+.ros.ros .rcn-now .steps { display: flex; flex-wrap: wrap; gap: 5px; } .ros.ros .rcn-now .steps small { flex-basis: 100%; } .ros.ros .rcn-now .steps .ros-btn { width: auto; margin: 0; }
+.ros.ros button.rcn-day { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; } .ros.ros .rcn-day span.app { background: #1f1406; color: var(--amber); }
+.ros.ros .rcn-note { padding: 2px 0 6px; border-bottom: 1px solid #2a0f15; } .ros.ros .rcn-note .rcn-soon { border-bottom: 0; justify-content: space-between; } .ros.ros .rcn-note .rcn-soon span { min-width: 0; } .ros.ros .rcn-note.app b { color: var(--amber); } .ros.ros .rcn-note p { font-size: 12px; color: var(--soft); } .ros.ros .rcn-note .ros-mini { width: auto; margin: 4px 0 0; }
+
+/* The date picker */
+.ros.ros .rcn-picker { height: auto; container: none; } .ros.ros .rcn-cal.small { margin-top: 8px; } .ros.ros .rcn-cal.small .rcn-day { min-height: 38px; height: 38px; text-align: center; padding: 0; display: grid; place-items: center; justify-content: center; align-content: center; } .ros.ros .rcn-cal.small .rcn-day:disabled { opacity: .3; cursor: default; }
+.ros.ros .rcn-cal.small .rcn-day em { position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2px; background: var(--cyan); }
+.ros.ros .rcn-picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; } .ros.ros .rcn-picked b { font: 700 18px/1.2 var(--head); color: var(--cyan); } .ros.ros .rcn-picked label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); }
+.ros.ros .rcn-picked input { width: 132px; height: 32px; padding: 0 8px; border: 1px solid var(--red-dim); border-radius: 0; background: #0e0608; color: var(--text); color-scheme: dark; }
+
+/* Visual Tools' themes paint hovered and pressed buttons in every window (grey, or the theme's accent). Ours keep their own. */
+.ros.ros.ros.ros.ros .ros-root button:not(:disabled):is(:hover, :focus-visible) { background-color: var(--btn-hover, #2a0f15); }
+.ros.ros.ros.ros.ros .ros-root :is(.ros-btn.gear, .rcn-go, .rfx-go) { --btn-hover: #fff35a; } .ros.ros.ros.ros.ros .ros-root :is(.ros-btn.set, .ros-mini.cyan, .rcn-pick, .rcn-glance, .rcn-clock, .rfx-trade) { --btn-hover: #0c2429; } .ros.ros.ros.ros.ros .ros-root .rcn-pick.stash { --btn-hover: #2a1b07; }
+.ros.ros.ros.ros.ros .ros-root .ros-pill.on { --btn-hover: var(--red); } .ros.ros.ros.ros.ros .ros-root .ros-pill.cyan.on { --btn-hover: var(--cyan); } .ros.ros.ros.ros.ros .ros-root .ros-pill.amber.on { --btn-hover: var(--amber); }
+
+/* ---- Crew Tools' payout: names on demand, a date that can be picked, one yellow way out ---- */
+.pneuma-crewtools .rcn-names { position: relative; } .pneuma-crewtools .rcn-names > .rcn-count { display: inline-block; width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0 !important; background: none !important; clip-path: none; box-shadow: none !important; color: var(--ros-cyan, #5ef6ff) !important; font: 700 14px/1.4 inherit; letter-spacing: 0; text-transform: none; text-decoration: underline dotted; cursor: help; width: max-content; justify-content: flex-start; text-align: left; }
+.pneuma-crewtools .rcn-names > :is([data-recipient-list], [data-preview-recipients]) { position: absolute; z-index: 40; top: 100%; left: 0; display: none !important; width: max-content; max-width: 320px; max-height: 300px; overflow-y: auto; padding: 8px 12px; border: 1px solid #ff4655; background: #0b0608; box-shadow: 0 10px 30px rgba(0, 0, 0, .8); font-size: 0; white-space: normal; }
+.pneuma-crewtools .rcn-names:is(:hover, :focus-within) > :is([data-recipient-list], [data-preview-recipients]) { display: block !important; } .pneuma-crewtools .rcn-names > span a { display: block; padding: 3px 0; font-size: 13px; color: var(--ros-cyan, #5ef6ff); }
+.pneuma-crewtools :is(.reward-summary, .preview-heading) { overflow: visible; } .pneuma-crewtools .rcn-pickable { cursor: pointer; text-decoration: underline dotted; }
+:is(html.ros-red-crewtools .pneuma-crewtools, .pneuma-crewtools.rcn-docked) button[data-apply-payout] { background: #fcee0a !important; border-color: #fcee0a !important; color: #120608 !important; font-weight: 700; } :is(html.ros-red-crewtools .pneuma-crewtools, .pneuma-crewtools.rcn-docked) button[data-apply-payout]:hover:not(:disabled) { background: #fff35a !important; box-shadow: 0 0 18px rgba(252, 238, 10, .4); }
+
+/* ---- Crew Tools' strip: one button into everything of ours ---- */
+/* HQ, Fixer and the hub are in the console, so their own buttons step aside while ours is there. The scene map and the
+   Biomonitor stay: nothing in the console does their work. Crew Tools' own code and markup are untouched. */
+#pneuma-crewtools-calendar:has(.rcn-hudbtn) > :is([data-shortcut-owner="raven-os-fixer"], [data-shortcut-owner^="raven-crew-hq"]), #pneuma-crewtools-calendar:has(.rcn-hudbtn) [data-hud-action="hub"] { display: none !important; }
+#pneuma-crewtools-calendar:has(.rcn-hudbtn) { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-rows: auto !important; grid-auto-rows: auto; width: 184px; gap: 4px 6px; padding: 7px 8px 8px 10px; align-content: start; }
+#pneuma-crewtools-calendar:has(.rcn-hudbtn) > .pneuma-calendar-date { grid-column: 1 !important; grid-row: 1 !important; } #pneuma-crewtools-calendar:has(.rcn-hudbtn) > .pneuma-crew-hud { grid-column: 2 !important; grid-row: 1 !important; }
+#pneuma-crewtools-calendar:has(.rcn-hudbtn) > .pneuma-external-shortcut { grid-column: 1 / -1 !important; justify-self: center; } #pneuma-crewtools-calendar > [data-shortcut-owner="raven-os-interface-core"] { order: 99; display: block; justify-self: stretch !important; width: 100% !important; max-width: none; }
+#pneuma-crewtools-calendar .rcn-hudbtn { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 36px; margin: 2px 0 0; padding: 0 10px; border: 0; border-radius: 0; background: linear-gradient(100deg, #7a1626, #c22338 45%, #5a101d) !important; color: #fff3f4 !important; font: 700 17px/1 Rajdhani, 'Arial Narrow', sans-serif; letter-spacing: .08em; white-space: nowrap; text-shadow: 0 0 10px rgba(255, 70, 85, .9); cursor: pointer; overflow: hidden; pointer-events: auto; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px)); }
+#pneuma-crewtools-calendar .rcn-hudbtn::before { content: ""; position: absolute; inset: 1.5px; clip-path: inherit; background: linear-gradient(180deg, rgba(94, 246, 255, .12), transparent 45%), repeating-linear-gradient(0deg, rgba(255, 70, 85, .14) 0 1px, transparent 1px 3px), #14060a; }
+#pneuma-crewtools-calendar .rcn-hudbtn::after { content: ""; position: absolute; top: 0; bottom: 0; left: -45%; width: 34%; transform: skewX(-24deg); background: linear-gradient(90deg, transparent, rgba(94, 246, 255, .4), transparent); }
+#pneuma-crewtools-calendar .rcn-hudbtn > * { position: relative; z-index: 1; } #pneuma-crewtools-calendar .rcn-hudbtn i { color: #ff4655; font-size: 15px; } #pneuma-crewtools-calendar .rcn-hudbtn b { color: #5ef6ff; font-weight: 700; text-shadow: 0 0 10px rgba(94, 246, 255, .9); }
+#pneuma-crewtools-calendar .rcn-hudbtn em { min-width: 16px; margin: 0; padding: 0 4px; font: 700 13px/18px Rajdhani, sans-serif; text-shadow: none; } #pneuma-crewtools-calendar .rcn-hudbtn:is(:hover, :focus-visible)::before { background: linear-gradient(180deg, rgba(94, 246, 255, .22), transparent 60%), #3a0f18; }
+#pneuma-crewtools-calendar .rcn-hudbtn.calls { background: #fcee0a !important; }
+@keyframes rcn-sweep { 0%, 72% { left: -45%; } 100% { left: 120%; } }
+@media (prefers-reduced-motion: no-preference) { #pneuma-crewtools-calendar .rcn-hudbtn::after { animation: rcn-sweep 5s ease-in-out infinite; } }
+/* With the look on for Crew Tools, the strip and its week view wear it too: its own colour variables, given ours. */
+html.ros-red-crewtools :is(#pneuma-crewtools-calendar, #pneuma-crewtools-calendar-week) { --pneuma-calendar-frame-border: #7a2531; --pneuma-calendar-accent: #ff4655; --pneuma-calendar-font-color: #f5e9ea; --pneuma-hud-icon-color: #ff8a95; --pneuma-hud-attention-color: #fcee0a; --pneuma-weather-popup-background: linear-gradient(135deg, rgba(23, 11, 14, .96), rgba(11, 6, 8, .96));
+  --pneuma-calendar-frame-background: linear-gradient(115deg, rgba(255, 70, 85, .16), transparent 52%), repeating-linear-gradient(0deg, transparent 0 4px, rgba(255, 70, 85, .05) 4px 5px), linear-gradient(180deg, rgba(20, 6, 10, .96), rgba(11, 6, 8, .96)); }
+html.ros-red-crewtools #pneuma-crewtools-calendar { font-family: Rajdhani, 'Arial Narrow', sans-serif; color: #f5e9ea; } html.ros-red-crewtools #pneuma-crewtools-calendar .pneuma-calendar-month-day { font-size: 26px; color: #f5e9ea; text-shadow: 0 0 14px rgba(255, 70, 85, .6); } html.ros-red-crewtools #pneuma-crewtools-calendar :is(.pneuma-calendar-weekday, .pneuma-calendar-year) { font-size: 13px; font-weight: 600; letter-spacing: .08em; color: #c98d96; }
+html.ros-red-crewtools #pneuma-crewtools-calendar-week .pneuma-week-actions button { color: #f5e9ea !important; background: #1a0a0e !important; border-color: #7a2531 !important; border-radius: 0; }
