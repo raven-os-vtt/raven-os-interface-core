@@ -324,6 +324,8 @@ class RavenConsole extends ApplicationV2 {
     if (!run || this.busy.has(key)) return;
     this.busy.add(key); this.clicked = Date.now();
     try { const said = await run(); if (typeof said === 'string') this.status = said; else this.status = ''; } catch (e) { console.error(`${ID} | console`, e); this.status = e?.message ?? 'That did not work.'; } finally { this.busy.delete(key); refresh(); }
+    // Simple Calendar comes to the front whenever its data changes. Whoever clicked here is working here.
+    if (/^(time:|cal:add|drop:)/.test(key)) for (const ms of [50, 500]) setTimeout(() => { if (this.rendered && !this.minimized) this.bringToFront(); }, ms);
   }
   static async #fold() { await game.settings.set(ID, 'console-folded', !folded()); this.render(); }
   static #forget() { messages.length = 0; this.render(); }

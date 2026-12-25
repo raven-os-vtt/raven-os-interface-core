@@ -124,7 +124,7 @@ async function sendToHud() {
     window: { title: "Message a player's HUD", icon: 'fa-solid fa-comment-dots' }, classes: ['ros'], position: { width: 420 }, rejectClose: false,
     content: `<div class="ros-root ros-pad rcn-form"><label>Who sees it<select name="to"><option value="">Everyone online</option>${online.map((u) => `<option value="${u.id}">${esc(u.character?.name ?? u.name)} (${esc(u.name)})</option>`).join('')}</select></label>
       <label>What it says<textarea name="text" rows="3" maxlength="200" placeholder="You're being watched from the rooftop." autofocus></textarea></label><p class="ros-note">It shows on their screen for two minutes, or until they close it.</p></div>`,
-    ok: { label: 'Send', callback: (_ev, button) => ({ to: button.form.elements.to.value, text: button.form.elements.text.value.trim() }) },
+    ok: { label: 'Send', class: 'ros-go', callback: (_ev, button) => ({ to: button.form.elements.to.value, text: button.form.elements.text.value.trim() }) },
   });
   if (!data) return null;
   if (!data.text) return 'Nothing was sent: the message was empty.';

@@ -68,7 +68,7 @@ export const canNote = () => game.user.isGM && !!simple()?.addNote && !!simple()
 export async function addNote({ y, m, d }) {
   const esc = foundry.utils.escapeHTML, data = await foundry.applications.api.DialogV2.prompt({ window: { title: `Note for ${longDate(Date.UTC(y, m, d) / 1000)}`, icon: 'fa-solid fa-note-sticky' }, classes: ['ros'], position: { width: 460 }, rejectClose: false,
     content: '<div class="ros-root ros-pad rcn-form"><label>What it says<input type="text" name="title" maxlength="80" placeholder="Meet Rourke at the pier" autocomplete="off" autofocus></label><label>More (optional)<textarea name="text" rows="3" maxlength="2000"></textarea></label><label>Who sees it<select name="who"><option value="gm">Only GMs</option><option value="all">Everyone</option></select></label></div>',
-    ok: { label: 'Add note', callback: (_ev, b) => { const f = b.form.elements; return { title: f.title.value.trim(), text: f.text.value.trim(), all: f.who.value === 'all' }; } } });
+    ok: { label: 'Add note', class: 'ros-go', callback: (_ev, b) => { const f = b.form.elements; return { title: f.title.value.trim(), text: f.text.value.trim(), all: f.who.value === 'all' }; } } });
   if (!data) return null; if (!data.title) return 'Nothing was added: the note was empty.';
   const day = { year: y, month: m, day: d - 1, hour: 0, minute: 0, seconds: 0 };
   // Simple Calendar gives a note to its writer only. Other GMs can open every journal anyway.
@@ -101,6 +101,6 @@ export async function pickDate({ title = 'Pick a date', at = game.time.worldTime
       box.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); if (b.dataset.day) sel = { ...on, d: Number(b.dataset.day) }; else if (b.dataset.move === '0') { const t = today(); on = { y: t.y, m: t.m }; sel = t; } else on = monthBy(on, Number(b.dataset.move)); box.innerHTML = grid(); show(); });
       box.addEventListener('dblclick', (ev) => { if (ev.target.closest('[data-day]') && ok && !ok.disabled) ok.click(); }); root.querySelector('[name="clock"]')?.addEventListener('input', show); show();
     },
-    ok: { label: 'Choose', callback: (_ev, b) => value(b.form) } });
+    ok: { label: 'Choose', class: 'ros-go', callback: (_ev, b) => value(b.form) } });
   return Number.isFinite(got) ? got : null;
 }

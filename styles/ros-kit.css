@@ -52,6 +52,7 @@
 .ros.application .form-footer { gap: 8px; padding: 8px 14px 10px; background: #080405; border-top: 1px solid var(--red-dim); }
 .ros.application .form-footer button { height: 34px; border: 1px solid var(--red-dim); border-radius: 0; background: #1a0a0e; color: var(--text); font: 700 13px var(--head); letter-spacing: .08em; text-transform: uppercase; line-height: 1;
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.ros.ros.ros.ros.ros.application .form-footer button.ros-go { background: var(--yellow); border-color: var(--yellow); color: #120608; } .ros.ros.ros.ros.ros.application .form-footer button.ros-go:hover { background: #fff35a; }
 .ros.application .form-footer button:hover { border-color: var(--red); box-shadow: inset 0 0 12px rgba(255, 70, 85, .35); }
 
 /* Content root: put this on the template's outer element (or on any wrapper in a dialog or macro). */
@@ -62,7 +63,17 @@
 .ros.ros .ros-sr { position: absolute; left: -9999px; }
 .ros.ros select, .ros.ros input[type="text"], .ros.ros input[type="number"], .ros.ros input[type="search"] {
   height: 30px; background: #0e0608; color: var(--text); border: 1px solid var(--red-dim); border-radius: 0; font: 600 12px var(--ros-body); padding: 0 6px; }
-.ros.ros input[type="checkbox"] { accent-color: var(--red); width: 16px; height: 16px; margin: 0; }
+/* Our own tick box and radio. Foundry draws a 20px icon in ::before, which covered the text beside a smaller box. */
+.ros.ros.ros input[type="checkbox"], .ros.ros.ros input[type="radio"] { appearance: none; box-sizing: border-box; display: inline-grid; place-content: center; flex: none; width: 16px; height: 16px; min-width: 16px; margin: 0; padding: 0; vertical-align: middle; background: #0e0608; border: 1px solid var(--dim); border-radius: 0; box-shadow: none; cursor: pointer; }
+.ros.ros.ros input[type="radio"] { border-radius: 50%; }
+.ros.ros.ros input[type="checkbox"]::before, .ros.ros.ros input[type="radio"]::before { content: none; }
+.ros.ros.ros input[type="checkbox"]::after, .ros.ros.ros input[type="radio"]::after { content: ""; display: block; width: 10px; height: 10px; margin: 0; background: transparent; border-radius: 0; outline: none; }
+.ros.ros.ros input[type="checkbox"]::after { clip-path: polygon(10% 48%, 0 60%, 38% 96%, 100% 18%, 88% 6%, 36% 70%); }
+.ros.ros.ros input[type="radio"]::after { width: 8px; height: 8px; border-radius: 50%; }
+.ros.ros.ros input[type="checkbox"]:checked, .ros.ros.ros input[type="radio"]:checked { border-color: var(--cyan); }
+.ros.ros.ros input[type="checkbox"]:checked::after, .ros.ros.ros input[type="radio"]:checked::after { background: var(--cyan); }
+.ros.ros.ros input[type="checkbox"]:hover:not(:disabled), .ros.ros.ros input[type="radio"]:hover:not(:disabled) { border-color: var(--red); }
+.ros.ros.ros input[type="checkbox"]:disabled, .ros.ros.ros input[type="radio"]:disabled { opacity: .5; cursor: default; }
 .ros.ros :focus-visible { outline: 1px solid var(--cyan); outline-offset: 1px; }
 .ros, .ros * { scrollbar-width: thin; scrollbar-color: var(--red-dim) transparent; }
 .ros.ros .ros-scroll { overflow-y: auto; min-height: 0; }
