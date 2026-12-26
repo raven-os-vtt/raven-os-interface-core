@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clockOf, phaseOf, weatherKind, weatherNow, skySVG, cleanRow, arrange, countNeeds, names, plural, monthGrid, monthBy, dayAt } from '../scripts/console-core.js';
+import { clockOf, phaseOf, weatherKind, weatherNow, skySVG, cleanRow, arrange, countNeeds, names, plural, monthGrid, monthBy, dayAt, filled } from '../scripts/console-core.js';
 
 test('campaign clock: 2045, UTC, with both weather keys', () => {
   assert.deepEqual(clockOf(2385833512), { hour: 19, date: '8 Aug 2045', time: '19:31', iso: '2045-08-08', nc: '2045:7:7' });
@@ -46,4 +46,14 @@ test('calendar: weeks run Sunday to Saturday, leap years and year ends hold', ()
 test('a row may bring an icon of its own', () => {
   const row = (icon) => cleanRow('a', { id: 1, title: 'x', state: 'deal', open() {}, icon });
   assert.equal(row('fa-solid fa-bolt').icon, 'fa-solid fa-bolt'); assert.equal(row(undefined).icon, null);
+});
+
+test('a row carries what it waits on, its steps and a bar that follows campaign time', () => {
+  const open = () => {}, r = cleanRow('fixer', { id: 1, title: 'Rifle', state: 'waiting', open, waitsOn: 'Items being delivered', bar: { from: 100, to: 200 }, tone: 'amber', steps: [{ label: 'Ordered', state: 'done' }, { label: 'Sourcing', state: 'now' }, { label: 'The dealer' }, {}], extra: [{ label: 'It arrives now', run: open, tone: 'green' }, { label: 'x', run: open, tone: 'pink' }] });
+  assert.equal(r.waitsOn, 'Items being delivered'); assert.equal(r.tone, 'amber'); assert.deepEqual(r.steps.map((s) => s.state), ['done', 'now', 'todo']); assert.deepEqual(r.extra.map((x) => x.tone), ['green', null]);
+  assert.equal(filled(r.bar, 150), 0.5); assert.equal(filled(r.bar, 50), 0); assert.equal(filled(r.bar, 900), 1); assert.equal(filled({ value: 0.3 }, 0), 0.3); assert.equal(filled(null, 0), null);
+  const old = cleanRow('fixer', { id: 2, title: 'Old', state: 'waiting', open, bar: { from: 5, to: 5 } }); assert.deepEqual([old.bar, old.steps, old.waitsOn, old.tone], [null, [], '', null]);
+});
+test('a month can start on the campaign\'s own weekday', () => {
+  assert.deepEqual(monthGrid(2045, 7, 0).weeks[0], [1, 2, 3, 4, 5, 6, 7]); assert.deepEqual(monthGrid(2045, 7, undefined).weeks[0], [null, null, 1, 2, 3, 4, 5]);
 });

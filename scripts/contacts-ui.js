@@ -109,7 +109,7 @@ function learnNews() {
 }
 function showContact(personId) { st.sel = personId; st.q = ''; st.type = ''; return consoleApi.go(CONTACTS); }
 const playerTasks = () => myActors().flatMap((a) => pending(a).map((w) => (w.mode === 'play' && w.asked
-  ? { id: `meet-${w.k}`, state: 'waiting', actorId: a.id, icon: 'fa-solid fa-user-secret', title: 'Someone is expecting you', detail: 'Your GM plays this meeting.', action: 'Contacts', open: () => consoleApi.go(CONTACTS) }
+  ? { id: `meet-${w.k}`, state: 'waiting', actorId: a.id, icon: 'fa-solid fa-user-secret', title: 'Someone is expecting you', detail: 'Your GM plays this meeting.', waitsOn: 'Waiting for your GM', action: 'Contacts', open: () => consoleApi.go(CONTACTS) }
   : { id: `meet-${w.k}`, state: 'needs', actorId: a.id, icon: 'fa-solid fa-user-secret', title: 'Someone wants to meet you', detail: w.line ? `“${w.line}”` : '', action: 'Go meet them', open: async () => { const said = await goMeet(w.personId, a); await consoleApi.go(CONTACTS); return said; } })));
 
 /* ================= the GM: Cast ================= */

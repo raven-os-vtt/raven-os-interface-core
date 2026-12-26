@@ -9,6 +9,7 @@
 import { names, plural } from './console-core.js';
 import { hasCalendar } from './console-calendar.js';
 import { list as crewList } from './crews.js';
+import { sendMessage } from './console-message.js';
 
 const api = (id) => { const m = game.modules.get(id); return m?.active ? m.api ?? null : null; };
 /** Who this player is right now: their assigned character, else the one a GM paired with them in a crew. */
@@ -110,26 +111,25 @@ const goBag = {
 const MAP = 'night-city-map';
 const city = { id: MAP, label: 'City map', icon: 'fa-solid fa-map-location-dot', order: 50, full: true, when: () => !!api(MAP)?.open, open: () => api(MAP).open() };
 
-/* ---- A line on a player's HUD (Pneuma's Combat Tools shows it) ---- */
-const CMB = 'pneuma-combattools';
+/* ---- A line to a player's screen ---- */
 const hudMessage = {
-  id: CMB, label: 'HUD messages', rail: false, when: ({ isGM }) => isGM && api(CMB)?.hud?.version >= 3,
-  actions: () => [{ id: 'hud', order: 20, icon: 'fa-solid fa-comment-dots', label: "Message a player's HUD", run: sendToHud }],
+  id: 'raven-os-message', label: 'Messages', rail: false, when: ({ isGM }) => isGM,
+  actions: () => [{ id: 'hud', order: 20, icon: 'fa-solid fa-comment-dots', label: 'Message a player', run: sendToHud }],
 };
 async function sendToHud() {
   const online = game.users.filter((u) => u.active && !u.isGM);
   if (!online.length) return 'No players are online to read it.';
   const esc = foundry.utils.escapeHTML;
   const data = await foundry.applications.api.DialogV2.prompt({
-    window: { title: "Message a player's HUD", icon: 'fa-solid fa-comment-dots' }, classes: ['ros'], position: { width: 420 }, rejectClose: false,
+    window: { title: 'Message a player', icon: 'fa-solid fa-comment-dots' }, classes: ['ros'], position: { width: 420 }, rejectClose: false,
     content: `<div class="ros-root ros-pad rcn-form"><label>Who sees it<select name="to"><option value="">Everyone online</option>${online.map((u) => `<option value="${u.id}">${esc(u.character?.name ?? u.name)} (${esc(u.name)})</option>`).join('')}</select></label>
-      <label>What it says<textarea name="text" rows="3" maxlength="200" placeholder="You're being watched from the rooftop." autofocus></textarea></label><p class="ros-note">It shows on their screen for two minutes, or until they close it.</p></div>`,
+      <label>What it says<textarea name="text" rows="3" maxlength="200" placeholder="You're being watched from the rooftop." autofocus></textarea></label><p class="ros-note">It pops up on their screen until they close it, and stays in the messages on their Home.</p></div>`,
     ok: { label: 'Send', class: 'ros-go', callback: (_ev, button) => ({ to: button.form.elements.to.value, text: button.form.elements.text.value.trim() }) },
   });
   if (!data) return null;
   if (!data.text) return 'Nothing was sent: the message was empty.';
-  api(CMB).hud.send({ source: 'raven-os-interface-core', text: data.text, mode: 'timed', duration: 120, recipients: data.to ? [data.to] : online.map((u) => u.id) });
-  return `Sent to ${data.to ? first(game.users.get(data.to)?.character?.name ?? game.users.get(data.to)?.name) : plural(online.length, 'player')}.`;
+  const to = data.to ? [data.to] : online.map((u) => u.id), got = await sendMessage({ to, text: data.text }), who = (ids) => names(ids.map((id) => first(game.users.get(id)?.character?.name ?? game.users.get(id)?.name)), 4), missed = to.filter((id) => !got.includes(id));
+  return `${got.length ? `On screen for ${who(got)}.` : ''}${missed.length ? ` No answer from ${who(missed)}: they may have to reload.` : ''}`.trim();
 }
 
 /* ---- Money, straight from RED's sheet ---- */

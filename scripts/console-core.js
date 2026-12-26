@@ -19,9 +19,9 @@ const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'A
 export const DAYS = Object.freeze(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
 /** Noon on a day (month from 0, day from 1), in the shape `weatherNow` takes. */
 export const dayAt = (y, m, d) => clockOf(Date.UTC(y, m, d, 12) / 1000);
-/** A month as weeks from Sunday to Saturday; null where a day belongs to another month. */
-export function monthGrid(y, m) {
-  const lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = [...Array(lead).fill(null), ...Array.from({ length: n }, (_, i) => i + 1)];
+/** A month as weeks of seven days; null where a day belongs to another month. `lead`: how far into the week the 1st falls (weeks from Sunday when left out). */
+export function monthGrid(y, m, lead = new Date(Date.UTC(y, m, 1)).getUTCDay()) {
+  const n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = [...Array(lead).fill(null), ...Array.from({ length: n }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   return { label: `${LONG[m]} ${y}`, weeks: Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7)) };
 }
@@ -93,12 +93,18 @@ export function skySVG({ phase = 'dusk', kind = 'clear', seed = 4171 } = {}) {
     + (drops ? `<path class="rcn-rain" d="${drops}" stroke="#5ef6ff" stroke-width="1" opacity=".32" fill="none"/>` : '') + '</svg>';
 }
 
-const STATES = ['needs', 'waiting', 'deal'];
+const STATES = ['needs', 'waiting', 'deal'], TONES = ['yellow', 'green', 'amber', 'cyan', 'purple', 'red'];
+const toneOf = (t) => (TONES.includes(t) ? t : null);
+/** A row's bar: `{ from, to }` in campaign time, or `{ value }` from 0 to 1. */
+const cleanBar = (b) => (Number.isFinite(b?.value) ? { value: b.value } : Number.isFinite(b?.from) && Number.isFinite(b?.to) && b.to > b.from ? { from: b.from, to: b.to } : null);
+/** How full that bar is at this moment, 0 to 1. */
+export const filled = (bar, now) => (bar ? Math.min(1, Math.max(0, 'value' in bar ? bar.value : (now - bar.from) / (bar.to - bar.from))) : null);
 /** One task row as the console keeps it, or null when an app hands over something unusable. */
 export function cleanRow(appId, row) {
   if (!row || !row.id || !row.title || !STATES.includes(row.state) || typeof row.open !== 'function') return null;
   return { appId, id: String(row.id), state: row.state, title: String(row.title), detail: String(row.detail ?? ''), action: String(row.action ?? 'Open'), open: row.open,
-    actorId: row.actorId ?? null, icon: row.icon ? String(row.icon) : null, extra: (row.extra ?? []).filter((x) => x?.label && typeof x.run === 'function') };
+    actorId: row.actorId ?? null, icon: row.icon ? String(row.icon) : null, extra: (row.extra ?? []).filter((x) => x?.label && typeof x.run === 'function').map((x) => ({ ...x, tone: toneOf(x.tone) })), tone: toneOf(row.tone),
+    waitsOn: row.waitsOn ? String(row.waitsOn) : '', bar: cleanBar(row.bar), steps: (Array.isArray(row.steps) ? row.steps : []).filter((s) => s?.label).map((s) => ({ label: String(s.label), state: ['done', 'now'].includes(s.state) ? s.state : 'todo' })) };
 }
 /** Rows by state. The active character's rows come first; the order an app gave is kept inside that. */
 export function arrange(rows, activeId = null) {

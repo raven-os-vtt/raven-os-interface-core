@@ -4,7 +4,7 @@
  * Tools or Simple Calendar, and both follow. Notes are Simple Calendar's (Reborn) own, made and removed through its API;
  * weather comes from Night City Weather, else Crew Tools' forecast. Nothing is stored here.
  */
-import { clockOf, weatherNow, monthGrid, monthBy, dayAt, DAYS } from './console-core.js';
+import { clockOf, weatherNow, monthGrid, monthBy, dayAt, DAYS as REAL } from './console-core.js';
 
 const simple = () => { try { return globalThis.SimpleCalendar?.api ?? null; } catch { return null; } };
 const get = (mod, key) => { try { return game.modules.get(mod)?.active ? game.settings.get(mod, key) : null; } catch { return null; } };
@@ -22,10 +22,16 @@ export function notesOn(y, m, d) {
 }
 export const today = () => { const c = clockOf(game.time?.worldTime); return c ? { y: Number(c.iso.slice(0, 4)), m: Number(c.iso.slice(5, 7)) - 1, d: Number(c.iso.slice(8, 10)) } : null; };
 
+/**
+ * The weekdays are Simple Calendar's where it is there: the campaign's record (Kieran, 2026-12-25), though it can differ from the real
+ * calendar that Crew Tools counts by. Otherwise the real ones, from Sunday.
+ */
+const weekday = (y, m, d) => { try { const n = simple()?.timestampToDate?.(Date.UTC(y, m, d, 12) / 1000), w = n?.weekdays; return n?.month === m && n.day === d - 1 && w?.length === 7 && Number.isInteger(n.dayOfTheWeek) ? { at: n.dayOfTheWeek, names: w.map(String) } : null; } catch { return null; } };
+export const dayNames = () => { const t = today(), w = t && weekday(t.y, t.m, t.d); return w ? w.names.map((n) => n.slice(0, 3)) : REAL; };
 /** One month: { label, weeks: [[null | { d, today, past, notes, weather }]] }. */
 export function month(y, m) {
   const now = today(), src = weatherSources(), at = Date.UTC(now.y, now.m, now.d);
-  const { label, weeks } = monthGrid(y, m);
+  const { label, weeks } = monthGrid(y, m, weekday(y, m, 1)?.at);
   return { label, weeks: weeks.map((w) => w.map((d) => { if (!d) return null; const t = Date.UTC(y, m, d);
     return { d, today: t === at, past: t < at, notes: notesOn(y, m, d), weather: weatherNow(src, dayAt(y, m, d)) }; })) };
 }
@@ -46,9 +52,9 @@ export function calendarTools() {
 }
 
 /* ---- the clock (GM) ---- */
-const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
+const LONG = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
 /** "Tuesday 8 August 2045" */
-export const longDate = (at = game.time.worldTime) => new Date(at * 1000).toLocaleDateString('en-GB', LONG).replace(',', '');
+export const longDate = (at = game.time.worldTime) => { const d = new Date(at * 1000), w = weekday(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); return `${w ? w.names[w.at] : d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${d.toLocaleDateString('en-GB', LONG)}`; };
 const said = (at) => { const c = clockOf(at); return `${c.date}, ${c.time}`; };
 /** Where the clock stood before it was moved here, to put it back. */
 let before = null;
@@ -89,7 +95,7 @@ export async function pickDate({ title = 'Pick a date', at = game.time.worldTime
   let sel = { y: Number(c.iso.slice(0, 4)), m: Number(c.iso.slice(5, 7)) - 1, d: Number(c.iso.slice(8, 10)) }, on = { y: sel.y, m: sel.m };
   const esc = foundry.utils.escapeHTML, floor = min === null ? null : Math.floor(min / 86400);
   const grid = () => { const { label, weeks } = month(on.y, on.m); return `<div class="rcn-month"><h2>${esc(label)}</h2><button type="button" class="ros-btn small" data-move="-1" aria-label="Month before"><i class="fa-solid fa-chevron-left"></i></button><button type="button" class="ros-btn small" data-move="0">Today</button><button type="button" class="ros-btn small" data-move="1" aria-label="Month after"><i class="fa-solid fa-chevron-right"></i></button></div>
-    <div class="rcn-cal small">${DAYS.map((d) => `<div class="wd">${d}</div>`).join('')}${weeks.flat().map((x) => (x ? `<button type="button" class="rcn-day${x.today ? ' today' : ''}${sel.y === on.y && sel.m === on.m && sel.d === x.d ? ' sel' : ''}" data-day="${x.d}" ${floor !== null && Date.UTC(on.y, on.m, x.d) / 86400000 < floor ? 'disabled' : ''} title="${esc(x.notes.map((n) => n.name).join(', '))}"><b>${x.d}</b>${x.notes.length ? '<em></em>' : ''}</button>` : '<div class="rcn-day none"></div>')).join('')}</div>`; };
+    <div class="rcn-cal small">${dayNames().map((d) => `<div class="wd">${esc(d)}</div>`).join('')}${weeks.flat().map((x) => (x ? `<button type="button" class="rcn-day${x.today ? ' today' : ''}${sel.y === on.y && sel.m === on.m && sel.d === x.d ? ' sel' : ''}" data-day="${x.d}" ${floor !== null && Date.UTC(on.y, on.m, x.d) / 86400000 < floor ? 'disabled' : ''} title="${esc(x.notes.map((n) => n.name).join(', '))}"><b>${x.d}</b>${x.notes.length ? '<em></em>' : ''}</button>` : '<div class="rcn-day none"></div>')).join('')}</div>`; };
   const value = (form) => { const [h, mi] = time ? form.elements.clock.value.split(':').map(Number) : [12, 0]; return Date.UTC(sel.y, sel.m, sel.d, h || 0, mi || 0) / 1000; };
   const got = await foundry.applications.api.DialogV2.prompt({ window: { title, icon: 'fa-solid fa-calendar-days' }, classes: ['ros', 'ros-picker'], position: { width: 460 }, rejectClose: false,
     content: `<div class="ros-root ros-pad rcn-root rcn-picker"><div data-grid>${grid()}</div><div class="rcn-picked"><b data-said></b>${time ? `<label>Time<input type="time" name="clock" value="${c.time}"></label>` : ''}</div></div>`,

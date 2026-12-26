@@ -12,10 +12,11 @@
  * On a second screen (the PopOut! module) the console takes its docked windows along: their elements move into that page
  * with it, and so do the small dialogs that a click there opens. Closing or popping in brings everything back.
  */
-import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, DAYS } from './console-core.js';
+import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, filled } from './console-core.js';
 import { builtIns, people, first, characterOf } from './console-apps.js';
-import { month, notesOn, today, comingUp, calendarTools, longDate, moveTime, setTime, undoTime, STEPS, canNote, addNote, removeNote } from './console-calendar.js';
+import { dayNames, month, notesOn, today, comingUp, calendarTools, longDate, moveTime, setTime, undoTime, STEPS, canNote, addNote, removeNote } from './console-calendar.js';
 import { ofUser, ofActor } from './crews.js';
+import { startMessages } from './console-message.js';
 
 const ID = 'raven-os-interface-core', KEEP = 20, SMALL = 10;
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
@@ -132,7 +133,9 @@ class RavenConsole extends ApplicationV2 {
       root = content.querySelector('.rcn-root');
       for (const type of ['input', 'change']) root.addEventListener(type, (ev) => this.#typed(ev));
       root.addEventListener('dragover', (ev) => { if (this.#dropsOn()) ev.preventDefault(); }); root.addEventListener('drop', (ev) => this.#dropped(ev));
-      this.#watch?.disconnect(); this.#watch = new ResizeObserver(() => this.#glue()); // it also sees changes in a popped-out page this.#watch.observe(root.querySelector('.rcn-slot'));
+      this.#watch?.disconnect(); this.#watch = new ResizeObserver(() => this.#glue()); this.#watch.observe(root.querySelector('.rcn-slot')); // it also sees changes in a popped-out page
+      const sheet = (ev) => { if (!ev.target?.closest?.('[data-sheet]')) return; ev.preventDefault(); context().actor?.sheet.render(true); };
+      root.addEventListener('dblclick', sheet); root.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') sheet(ev); });
     }
     const at = () => root.ownerDocument.activeElement, was = root.contains(at()) ? at() : null, focus = was?.dataset?.run ?? null;
     // A field someone is typing in: what they typed, and where the cursor is, come back after the redraw.
@@ -155,23 +158,23 @@ class RavenConsole extends ApplicationV2 {
     const weather = weatherNow({ nc: game.modules.get('simple-weather-night-city')?.active ? get('simple-weather-night-city', 'nightCityRecords') : null, crew: game.modules.get('pneuma-crewtools')?.active ? get('pneuma-crewtools', 'calendarForecast') : null }, clock);
     const box = clock ? this.#button('clock', () => this.go(CALENDAR), 'rcn-clock', `<b>${esc(clock.date)}, ${clock.time}</b><span>${PHASE_LABEL[phase]}${weather ? `, ${esc(weather.name.toLowerCase())}` : ''}</span>`, 'title="Open the calendar"') : '';
     const need = needs.length ? `${plural(needs.length, 'thing')} ${needs.length === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now';
-    let who, sub, mark, face = '';
+    let who, sub, mark, face = '', sheet = '';
     if (ctx.isGM) {
       const players = people().flatMap((s) => s.members), on = players.filter((m) => m.user.active).length;
       mark = 'Game master'; who = 'Night City is yours'; sub = `${on} of ${plural(players.length, 'player')} online${deals.length ? `. ${plural(deals.length, 'thing')} open` : ''}`;
     } else {
       const a = ctx.actor, role = a?.system?.roleInfo?.activeRole, crew = a ? ofActor(a.id)[0] : ofUser(game.user.id)[0];
       mark = crew?.name ?? 'No crew'; who = a?.name ?? game.user.name; sub = a ? role || 'No role set' : 'You have no character yet. Ask your GM to assign one.';
-      if (a) face = `<img class="rcn-face" src="${esc(a.img)}" alt="">`;
+      if (a) { sheet = ` data-sheet tabindex="0" title="Double-click for ${esc(a.name)}'s sheet"`; face = `<img class="rcn-face" src="${esc(a.img)}" alt="" data-sheet title="Double-click for ${esc(a.name)}'s sheet">`; }
     }
-    return `<div class="rcn-sky">${skySVG({ phase, kind: weather?.kind })}</div><div class="rcn-shade"></div><div class="rcn-id">${face}<div class="rcn-who"><div class="rcn-mark">${esc(mark)}</div><h1>${esc(who)}</h1><p>${esc(sub)}</p>
+    return `<div class="rcn-sky">${skySVG({ phase, kind: weather?.kind })}</div><div class="rcn-shade"></div><div class="rcn-id">${face}<div class="rcn-who"><div class="rcn-mark">${esc(mark)}</div><h1${sheet}>${esc(who)}</h1><p>${esc(sub)}</p>
       <p class="rcn-need${needs.length ? ' on' : ''}">${need}${ctx.isGM && !needs.length ? '. The rest runs by itself.' : ''}</p></div>${box}</div>`;
   }
 
   /** The app on screen now, as the rail names it. null is Home. */
   here(ctx = context()) { const at = (this.page?.win ? dockApp(this.page.win, ctx)?.id : null) ?? this.page?.app ?? null; return at === HQ_APP && ctx.isGM ? CREW_PAGE : at; }
   /** Go to an app, as its line in the rail does. */
-  visit(id) { const ctx = context(), a = active(ctx).find((x) => x.id === id); if (!a) return null; this.clicked = Date.now(); return a.page ? this.go(a.id) : this.#opener(a, () => this.#open(a, ctx))(); }
+  visit(id) { const ctx = context(), a = active(ctx).find((x) => x.id === id); if (!a) return null; this.clicked = Date.now(); this.expect(); return a.page ? this.go(a.id) : this.#opener(a, () => this.#open(a, ctx))(); }
   #rail(ctx, list, counts) {
     const here = this.here(ctx);
     const pins = strip()?.register ? quickIds(ctx, list) : null;
@@ -184,8 +187,11 @@ class RavenConsole extends ApplicationV2 {
 
   #row(r, primary, ctx) {
     const other = !ctx.isGM && r.actorId && r.actorId !== ctx.actor?.id ? game.actors.get(r.actorId)?.name : null, key = `${r.appId}:${r.id}`, icon = r.icon ?? apps.get(r.appId)?.icon ?? 'fa-solid fa-circle';
-    return `<div class="rcn-row ${r.state}${primary ? ' first' : ''}"><i class="rcn-ico ${esc(icon)}" aria-hidden="true"></i><div class="tx"><b>${esc(r.title)}</b>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}${other ? `<span class="as">As ${esc(other)}</span>` : ''}</div>
-      ${r.extra.map((x, i) => this.#button(`${key}:x${i}`, x.run, 'ros-btn small', esc(x.label))).join('')}${this.#button(key, r.open, `ros-btn small${primary ? ' rcn-go' : ''}`, esc(r.action))}</div>`;
+    const full = filled(r.bar, Number(game.time?.worldTime) || 0);
+    const track = r.steps.length ? `<div class="rcn-steps">${r.steps.map((s) => `<span class="${s.state}"${s.state === 'now' ? ' aria-current="step"' : ''}>${esc(s.label)}</span>`).join('')}</div>` : '';
+    const bar = full === null ? '' : `<div class="rcn-bar2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(full * 100)}"><i style="width:${Math.max(1, Math.round(full * 100))}%"></i></div>`;
+    return `<div class="rcn-row ${r.state}${primary ? ' first' : ''}${r.tone ? ` t-${r.tone}` : ''}"><i class="rcn-ico ${esc(icon)}" aria-hidden="true"></i><div class="tx"><b>${esc(r.title)}</b>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}${other ? `<span class="as">As ${esc(other)}</span>` : ''}</div>${r.waitsOn ? `<span class="rcn-waits">${esc(r.waitsOn)}</span>` : ''}
+      ${r.extra.map((x, i) => this.#button(`${key}:x${i}`, x.run, `ros-btn small${x.tone ? ` t-${x.tone}` : ''}`, esc(x.label))).join('')}${this.#button(key, r.open, `ros-btn small${primary ? ' rcn-go' : ''}`, esc(r.action))}${track || bar ? `<div class="rcn-prog">${track}${bar}</div>` : ''}</div>`;
   }
   #list(title, cls, rows, ctx, { primary = false, empty = '' } = {}) {
     if (!rows.length && !empty) return '';
@@ -206,7 +212,7 @@ class RavenConsole extends ApplicationV2 {
     return `${this.#tiles(ctx, list)}
       ${this.#news(ctx, list)}
       ${this.#list('Needs you', 'yellow', needs, ctx, { primary: true, empty: 'Nothing right now. New orders, gigs, Hand Offs and votes show up here.' })}
-      ${this.#list('Waiting on someone else', 'quiet', waiting, ctx)}
+      ${this.#list('In progress', 'cyan', waiting, ctx)}
       ${spend.length ? `<section><h2 class="ros-hd cyan">Spend your hours</h2><div class="rcn-spend">${spend.map((s) => this.#button(s.key, s.run, 'rcn-pick', `<b>${esc(s.label)}</b><span>${esc(s.hint ?? '')}</span>`)).join('')}</div></section>` : ''}
       ${links.length ? `<section><h2 class="ros-hd amber">Your containers</h2><div class="rcn-spend">${links.map((l) => this.#button(l.key, l.run, 'rcn-pick stash', `<b><i class="${esc(l.icon ?? 'fa-solid fa-box-archive')}" aria-hidden="true"></i> ${esc(l.label)}</b><span>${esc(l.hint ?? '')}</span>`)).join('')}</div></section>` : ''}`;
   }
@@ -227,9 +233,9 @@ class RavenConsole extends ApplicationV2 {
       return this.#button(`crew:${s.name}`, () => this.go(CREW_PAGE), 'rcn-glance', `<b>${esc(s.name || 'The players')}</b><dl>${lines}</dl>`);
     }).join('');
     const soon = comingUp(14, 5, (y, m, d) => this.#datesOn(ctx, list, y, m, d));
-    return `${this.#tiles(ctx, list)}
+    return `${this.#stir(ctx, list, 'home', '')}${this.#tiles(ctx, list)}
       ${this.#list('Needs you', 'yellow', needs, ctx, { primary: true, empty: 'Nothing. Everything runs by itself until you want in.' })}
-      ${this.#list('Open, step in if you like', '', deals, ctx)}
+      ${this.#list('Open, step in if you like', 'cyan', deals, ctx)}
       ${crews ? `<section><h2 class="ros-hd cyan">The crews</h2><div class="rcn-glances">${crews}</div></section>` : ''}
       ${soon.length ? `<section><h2 class="ros-hd quiet">Coming up</h2>${soon.map((n, i) => this.#button(`soon:${i}:${n.id}`, n.open, 'rcn-soon', `<span>${esc(n.when)}</span><b>${esc(n.name)}</b>`)).join('')}</section>` : ''}`;
   }
@@ -243,6 +249,18 @@ class RavenConsole extends ApplicationV2 {
   #tools() {
     return { esc, button: (key, run, cls, inner, attrs = '') => this.#button(key, run, cls, inner, attrs), field: (key, fn) => { this.fields.set(String(key), fn); return `data-field="${esc(key)}"`; }, redraw: () => this.render(), say: (t) => { this.status = String(t ?? ''); } };
   }
+  /**
+   * A window that opens from a click here would show for a moment at its own place before the console has it: on a second screen that
+   * is the other monitor. So for as long as such a window may still be on its way, it stays out of sight until it is docked.
+   */
+  expect() {
+    const ctx = context(), ids = [...new Set(active(ctx).map((a) => (typeof a.dock === 'function' ? ask(a, 'dock', ctx, null) : a.dock)).filter((id) => id && !windowOf(id)))];
+    let el = document.getElementById('rcn-expect'); if (!el) { el = document.createElement('style'); el.id = 'rcn-expect'; document.head.append(el); }
+    el.textContent = ids.length ? `${ids.map((id) => `#${CSS.escape(id)}:not(.rcn-docked)`).join(', ')} { visibility: hidden !important; }` : '';
+    clearTimeout(this.#soon); this.#soon = setTimeout(() => { el.textContent = ''; }, 3200);
+  }
+  #soon = null;
+
   /** Something was typed or picked in a field of a drawn page. A field listens for `change`, or for `input` when it says data-on="input". A line of text in answer becomes the status line. */
   async #typed(ev) {
     const el = ev.target?.closest?.('[data-field]'), fn = el ? this.fields.get(el.dataset.field) : null;
@@ -293,7 +311,7 @@ class RavenConsole extends ApplicationV2 {
     const undo = ctx.isGM ? undoTime() : null, clock = clockOf(game.time.worldTime);
     const top = `<div class="rcn-now"><div><small>In Night City it is</small><b>${esc(clock.time)}</b><span>${esc(longDate())}</span></div>${ctx.isGM ? `<div class="steps"><small>Move time on</small>${STEPS.map(([t, s]) => this.#button(`time:${s}`, () => moveTime(s), 'ros-btn small', `+${t}`)).join('')}${this.#button('time:set', setTime, 'ros-btn small set', 'Set…')}${undo ? this.#button('time:undo', undo.run, 'ros-btn small', esc(undo.label)) : ''}</div>` : ''}</div>`;
     const main = `${top}<div class="rcn-month"><h2>${esc(label)}</h2>${this.#button('cal:prev', move(-1), 'ros-btn small', '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>', 'aria-label="Month before"')}${this.#button('cal:now', move(0), 'ros-btn small', 'Today')}${this.#button('cal:next', move(1), 'ros-btn small', '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>', 'aria-label="Month after"')}</div>
-      <div class="rcn-cal">${DAYS.map((d) => `<div class="wd">${d}</div>`).join('')}${weeks.flat().map(cell).join('')}</div>`;
+      <div class="rcn-cal">${dayNames().map((d) => `<div class="wd">${esc(d)}</div>`).join('')}${weeks.flat().map(cell).join('')}</div>`;
     const on = [...notesOn(sel.y, sel.m, sel.d), ...this.#datesOn(ctx, list, sel.y, sel.m, sel.d)], its = month(sel.y, sel.m).weeks.flat().find((c) => c?.d === sel.d);
     const side = `<section><h2 class="ros-hd cyan">${sel.d} ${esc(month(sel.y, sel.m).label)}</h2>${its?.weather ? `<p class="ros-note">${esc(its.weather.name)}</p>` : ''}${on.map((n) => `<div class="rcn-note${n.app ? ' app' : ''}">${this.#button(`note:${n.id}`, n.open, 'rcn-soon', `<b>${esc(n.name)}</b>${n.at ? `<span>${esc(clockOf(n.at).time)}</span>` : ''}`)}${n.text ? `<p>${esc(n.text)}</p>` : ''}${canNote() && !n.app ? this.#button(`drop:${n.id}`, () => removeNote(n), 'ros-mini bad', 'Remove') : ''}</div>`).join('') || '<p class="ros-empty">Nothing on this day.</p>'}${canNote() ? this.#button('cal:add', () => addNote({ ...sel }), 'ros-btn small set', 'Add a note…') : ''}</section>
       <section class="rcn-tools">${(ctx.isGM ? calendarTools() : []).map((t) => this.#button(`cal:${t.id}`, t.run, 'ros-btn small set', esc(t.label))).join('')}</section>`;
@@ -302,13 +320,13 @@ class RavenConsole extends ApplicationV2 {
 
   #side(ctx, list) {
     const mail = messages.length ? messages.map((m) => `<div class="rcn-msg">${this.#button(`msg:${m.key}`, () => m.open?.(), 'go', `<b>${esc(m.from)}</b><span>${esc(m.text)}</span><small>${esc(m.at)}</small>`)}</div>`).join('') : '<p class="ros-empty">No messages since you came in.</p>';
-    return `${this.#stir(ctx, list, 'home', 'Stir things up')}
-      <section class="mail"><h2 class="ros-hd cyan"><span>Messages</span>${messages.length ? '<button type="button" class="ros-mini" data-action="forget">Clear</button>' : ''}</h2>${mail}</section>
+    return `<section class="mail"><h2 class="ros-hd cyan"><span>Messages</span>${messages.length ? '<button type="button" class="ros-mini" data-action="forget">Clear</button>' : ''}</h2>${mail}</section>
       ${ctx.isGM ? '' : this.#cards(ctx, list)}`;
   }
-  /** What a GM can set off. `place` says on which page it sits. */
+  /** What a GM can set off. `place` says on which page it sits. Without a title: a row of buttons, for the top of a page. */
   #stir(ctx, list, place, title) {
     const all = ctx.isGM ? list.flatMap((a) => ask(a, 'actions', ctx, []).filter((x) => (x.place ?? 'home') === place).map((x) => ({ ...x, key: `do:${a.id}:${x.id}` }))).sort((a, b) => (a.order ?? 500) - (b.order ?? 500)) : [];
+    if (all.length && !title) return `<div class="rcn-acts" role="group" aria-label="Start something">${all.map((x) => this.#button(x.key, x.run, `rcn-act${x.on ? ' on' : ''}`, `<i class="${esc(x.icon ?? 'fa-solid fa-bolt')}" aria-hidden="true"></i><span>${esc(x.label)}</span>`)).join('')}</div>`;
     return all.length ? `<section><h2 class="ros-hd">${title}</h2>${all.map((x) => this.#button(x.key, x.run, `rcn-stir${x.on ? ' on' : ''}`, `<i class="${esc(x.icon ?? 'fa-solid fa-bolt')}" aria-hidden="true"></i><span>${esc(x.label)}</span>`)).join('')}</section>` : '';
   }
   #cards(ctx, list) {
@@ -397,14 +415,21 @@ class RavenConsole extends ApplicationV2 {
   arrived() {
     if (!this.out || this.element.ownerDocument === document) return;
     this.there = true; this.element.classList.add('rcn-out');
-    this.out.addEventListener('pointerdown', () => { this.outClick = Date.now(); }, true);
+    this.out.addEventListener('pointerdown', () => { this.outClick = Date.now(); this.#dialogs(); }, true);
     this.out.addEventListener('resize', () => this.#glue());
     for (const id of this.held.keys()) this.#carry(windowOf(id));
     windowOf(this.page?.win)?.element.classList.remove('rcn-away'); this.render(); this.#glue();
   }
+  /** The same for a dialog that a click out there opens: those already on the main screen stay in sight, a new one shows once it is out here. */
+  #dialogs() {
+    for (const d of document.querySelectorAll('.application.dialog')) d.classList.add('rcn-stays');
+    document.body.classList.add('rcn-guest'); clearTimeout(this.#guest); this.#guest = setTimeout(() => document.body.classList.remove('rcn-guest'), 2500);
+  }
+  #guest = null;
   /** The console comes back, or closes: bring everything home first, that page is about to be gone. */
   back() {
     if (!this.out) return;
+    document.body.classList.remove('rcn-guest');
     this.out = null; this.there = false; this.#laid = null; this.element?.classList.remove('rcn-out');
     for (const id of this.held.keys()) this.#carry(windowOf(id), document);
     for (const d of this.over) if (d.rendered && d.element) { this.#carry(d, document); d.element.classList.remove('rcn-over'); }
@@ -432,7 +457,7 @@ class RavenConsole extends ApplicationV2 {
   static async #run(_ev, el) {
     const key = el.dataset.run, run = this.runs.get(key);
     if (!run || this.busy.has(key)) return;
-    this.busy.add(key); this.clicked = Date.now();
+    this.busy.add(key); this.clicked = Date.now(); this.expect();
     try { const said = await run(); if (typeof said === 'string') this.status = said; else this.status = ''; } catch (e) { console.error(`${ID} | console`, e); this.status = e?.message ?? 'That did not work.'; } finally { this.busy.delete(key); refresh(); }
     // Simple Calendar comes to the front whenever its data changes. Whoever clicked here is working here.
     if (/^(time:|cal:add|drop:)/.test(key)) for (const ms of [50, 500]) setTimeout(() => { if (this.rendered && !this.minimized && !this.out) this.bringToFront(); }, ms);
@@ -502,7 +527,7 @@ export function registerConsole(core) {
   for (const a of [...builtIns(core), ...(core.apps ?? [])]) apps.set(a.id, a);
 }
 export function startConsole() {
-  addButton();
+  addButton(); startMessages(take);
   if (game.settings.get(ID, 'console-at-login')) openConsole();
   setTimeout(refresh, 6000); // some modules read their own data a moment after the world is ready (Go-Bag's weights)
 }
