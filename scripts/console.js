@@ -235,7 +235,7 @@ class RavenConsole extends ApplicationV2 {
     const soon = comingUp(14, 5, (y, m, d) => this.#datesOn(ctx, list, y, m, d));
     return `${this.#stir(ctx, list, 'home', '')}${this.#tiles(ctx, list)}
       ${this.#list('Needs you', 'yellow', needs, ctx, { primary: true, empty: 'Nothing. Everything runs by itself until you want in.' })}
-      ${this.#list('Open, step in if you like', 'cyan', deals, ctx)}
+      ${this.#list('Step in', 'cyan', deals, ctx)}
       ${crews ? `<section><h2 class="ros-hd cyan">The crews</h2><div class="rcn-glances">${crews}</div></section>` : ''}
       ${soon.length ? `<section><h2 class="ros-hd quiet">Coming up</h2>${soon.map((n, i) => this.#button(`soon:${i}:${n.id}`, n.open, 'rcn-soon', `<span>${esc(n.when)}</span><b>${esc(n.name)}</b>`)).join('')}</section>` : ''}`;
   }
