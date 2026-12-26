@@ -174,6 +174,7 @@ Rajdhani by Indian Type Foundry, bundled under the SIL Open Font License 1.1 (`f
 
 ## Changelog
 
+- **0.18.1** (not released) The GM's buttons on top of Home are never narrower than their words.
 - **0.18.0** (not released) **Home, in the direction of an Agent.** The first thing that needs you is a card of its own with its main button first; the figures above it are one quiet strip; what just happened comes after what is in progress. Beside it, **Night City today**: the weather by itself and lines a GM posts ("Post…"), and **Messages** as bubbles, cyan for what others said and amber for your own. Both fold away with a click on their heading. The clock shows the time large with the weekday. A GM's buttons on top stand out.
 - **0.17.1** (not released) Contacts: says it right when a message goes to an offline player; "Take it back" sits beside the row again.
 - **0.17.0** (not released) **Contacts talk like a phone:** an unknown number, add contact, share contact with a crewmate; no more introductions and meetings. **Sharing a contact** has a new window that looks like the others, with everybody to tick and a box for a whole crew or everyone. **A linked person keeps their own name** and picture, and several people can share a stat block. "Kept quiet" is now "hidden", and the preview stands apart from sharing, with a button to go on and share. **Message a player** can come from someone in the cast and stays in the player's contacts. Quote marks typed around a line are no longer doubled. For modules: `api.picker`.
