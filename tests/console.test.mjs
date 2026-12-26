@@ -57,3 +57,22 @@ test('a row carries what it waits on, its steps and a bar that follows campaign 
 test('a month can start on the campaign\'s own weekday', () => {
   assert.deepEqual(monthGrid(2045, 7, 0).weeks[0], [1, 2, 3, 4, 5, 6, 7]); assert.deepEqual(monthGrid(2045, 7, undefined).weeks[0], [null, null, 1, 2, 3, 4, 5]);
 });
+
+test('Night City today keeps whole lines, newest first, a dozen at most', async () => {
+  const { cleanFeed, addFeed, dropFeed, feedWhen, feedTone, FEED_KEEP } = await import('../scripts/console-core.js');
+  const day = Date.UTC(2045, 7, 18) / 1000;
+  assert.deepEqual(cleanFeed(null), []);
+  assert.deepEqual(cleanFeed([{ id: 'a', text: '  ' }, { text: 'no id' }, null, { id: 'b', tag: '', text: ' Shots fired. ', at: day }]), [{ id: 'b', tag: 'Screamsheet', text: 'Shots fired.', at: day }]);
+  let list = [];
+  for (let i = 0; i < FEED_KEEP + 3; i++) list = addFeed(list, { id: `l${i}`, tag: 'Rumour', text: `Line ${i}`, at: day + i * 60 });
+  assert.equal(list.length, FEED_KEEP); assert.equal(list[0].id, `l${FEED_KEEP + 2}`); assert.equal(list.at(-1).id, 'l3');
+  const same = addFeed(addFeed([], { id: 'x', text: 'First', at: day }), { id: 'y', text: 'Second', at: day });
+  assert.deepEqual(same.map((l) => l.id), ['y', 'x'], 'posted in the same minute: the later one on top');
+  assert.deepEqual(dropFeed(same, 'y').map((l) => l.id), ['x']);
+  assert.equal(addFeed(same, { id: 'x', text: 'Again', at: day }).length, 2, 'the same line twice is one line');
+  assert.equal(cleanFeed([{ id: 'long', text: 'x'.repeat(500) }])[0].text.length, 200);
+  assert.equal(feedWhen(day + 6 * 3600 + 600, day + 7 * 3600), '06:10');
+  assert.equal(feedWhen(day - 3600, day + 7 * 3600), '17 Aug');
+  assert.equal(feedWhen(null, day), '');
+  assert.deepEqual(['Rumour', 'Street talk', 'Weather', 'NCPD', 'Screamsheet', 'Biotechnica'].map(feedTone), ['purple', 'purple', 'amber', 'cyan', 'red', 'red']);
+});

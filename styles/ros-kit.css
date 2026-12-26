@@ -337,3 +337,9 @@ html[data-pvt-base] .ros-shield:not(#ros-shield-never) {
 .ros.ros .ros-pick-list label.off { color: var(--muted); cursor: default; }
 .ros.ros .ros-pick-list input { flex: none; margin: 0; } .ros.ros .ros-pick-list span { min-width: 0; overflow-wrap: anywhere; }
 .ros.ros .ros-pick-list i { font-style: normal; color: var(--muted); } .ros.ros .ros-pick-list small { font-size: 11px; color: var(--cyan); }
+
+/* A line someone said (0.18.0). Theirs is cyan and stands left; add `mine` for the reader's own: amber, right. On a button or a div.
+   The cut corner is a clip, so the frame is drawn inside it. */
+.ros.ros .ros-bubble { box-sizing: border-box; display: block; width: auto; max-width: 88%; height: auto; min-height: 0; margin: 0; padding: 7px 11px; border: 0; border-radius: 0; background: #071316; color: var(--cyan); font: 500 13px/1.4 var(--ros-body); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; overflow-wrap: anywhere; box-shadow: inset 0 0 0 1px #1c7f8a; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); }
+.ros.ros .ros-bubble.mine { align-self: flex-end; background: #1f1405; color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber-dim); clip-path: polygon(0 0, 100% 0, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
+.ros.ros button.ros-bubble { cursor: pointer; } .ros.ros.ros.ros.ros .ros-root button.ros-bubble { --btn-hover: #0c2429; } .ros.ros.ros.ros.ros .ros-root button.ros-bubble.mine { --btn-hover: #2c1d08; }

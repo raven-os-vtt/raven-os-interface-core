@@ -122,3 +122,20 @@ export function names(list, max = 3) {
   return `${list.slice(0, max - 1).join(', ')} and ${list.length - max + 1} more`;
 }
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/* ---------------- Night City today: a few lines for everyone ---------------- */
+export const FEED_TAGS = Object.freeze(['Screamsheet', 'NCPD', 'Corp wire', 'Street talk', 'Rumour']);
+export const FEED_KEEP = 12;
+/** A saved feed as it may be shown: whole lines only, newest first, a dozen at most. `at` is campaign time. */
+export function cleanFeed(list) {
+  return (Array.isArray(list) ? list : []).filter((l) => l && typeof l.id === 'string' && l.id && typeof l.text === 'string' && l.text.trim())
+    .map((l) => ({ id: l.id, tag: String(l.tag ?? '').trim().slice(0, 24) || FEED_TAGS[0], text: l.text.trim().slice(0, 200), at: Number.isFinite(l.at) ? l.at : null }))
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, FEED_KEEP);
+}
+/** With one more line. A line posted at the same moment as another stands above it. */
+export const addFeed = (list, line) => cleanFeed([line, ...cleanFeed(list).filter((l) => l.id !== line?.id)]);
+export const dropFeed = (list, id) => cleanFeed(list).filter((l) => l.id !== id);
+/** When a line was posted, as the feed says it: the time on the same campaign day, the day and month before that. */
+export function feedWhen(at, now) { const a = clockOf(at), n = clockOf(now); return !a ? '' : n && a.iso === n.iso ? a.time : a.date.replace(/ \d{4}$/, ''); }
+/** The colour a kind of line wears. */
+export const feedTone = (tag) => (/rumou?r|street|whisper/i.test(tag) ? 'purple' : /weather/i.test(tag) ? 'amber' : /ncpd|police|badge/i.test(tag) ? 'cyan' : 'red');

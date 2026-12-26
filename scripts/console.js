@@ -12,11 +12,12 @@
  * On a second screen (the PopOut! module) the console takes its docked windows along: their elements move into that page
  * with it, and so do the small dialogs that a click there opens. Closing or popping in brings everything back.
  */
-import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, filled } from './console-core.js';
+import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, filled, feedWhen, feedTone } from './console-core.js';
 import { builtIns, people, first, characterOf } from './console-apps.js';
-import { dayNames, month, notesOn, today, comingUp, calendarTools, longDate, moveTime, setTime, undoTime, STEPS, canNote, addNote, removeNote } from './console-calendar.js';
+import { dayNames, month, notesOn, today, comingUp, calendarTools, weatherSources, longDate, moveTime, setTime, undoTime, STEPS, canNote, addNote, removeNote } from './console-calendar.js';
 import { ofUser, ofActor } from './crews.js';
 import { startMessages } from './console-message.js';
+import { registerFeed, feed, post, unpost, postDialog } from './console-feed.js';
 
 const ID = 'raven-os-interface-core', KEEP = 20, SMALL = 10;
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
@@ -156,8 +157,8 @@ class RavenConsole extends ApplicationV2 {
   #head(ctx, { needs, deals }) {
     const clock = clockOf(game.time?.worldTime), phase = phaseOf(clock?.hour), get = (m, k) => { try { return game.settings.get(m, k); } catch { return null; } };
     const weather = weatherNow({ nc: game.modules.get('simple-weather-night-city')?.active ? get('simple-weather-night-city', 'nightCityRecords') : null, crew: game.modules.get('pneuma-crewtools')?.active ? get('pneuma-crewtools', 'calendarForecast') : null }, clock);
-    const box = clock ? this.#button('clock', () => this.go(CALENDAR), 'rcn-clock', `<b>${esc(clock.date)}, ${clock.time}</b><span>${PHASE_LABEL[phase]}${weather ? `, ${esc(weather.name.toLowerCase())}` : ''}</span>`, 'title="Open the calendar"') : '';
-    const need = needs.length ? `${plural(needs.length, 'thing')} ${needs.length === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now';
+    const box = clock ? this.#button('clock', () => this.go(CALENDAR), 'rcn-clock', `<b>${clock.time}</b><span>${esc(longDate())}</span><span class="wx">${PHASE_LABEL[phase]}${weather ? `, ${esc(weather.name.toLowerCase())}` : ''}</span>`, `title="Open the calendar" aria-label="${esc(clock.date)}, ${clock.time}. Open the calendar"`) : '';
+    const need = needs.length === 1 ? needs[0].title : needs.length ? `${plural(needs.length, 'thing')} need you` : 'Nothing needs you right now';
     let who, sub, mark, face = '', sheet = '';
     if (ctx.isGM) {
       const players = people().flatMap((s) => s.members), on = players.filter((m) => m.user.active).length;
@@ -168,7 +169,7 @@ class RavenConsole extends ApplicationV2 {
       if (a) { sheet = ` data-sheet tabindex="0" title="Double-click for ${esc(a.name)}'s sheet"`; face = `<img class="rcn-face" src="${esc(a.img)}" alt="" data-sheet title="Double-click for ${esc(a.name)}'s sheet">`; }
     }
     return `<div class="rcn-sky">${skySVG({ phase, kind: weather?.kind })}</div><div class="rcn-shade"></div><div class="rcn-id">${face}<div class="rcn-who"><div class="rcn-mark">${esc(mark)}</div><h1${sheet}>${esc(who)}</h1><p>${esc(sub)}</p>
-      <p class="rcn-need${needs.length ? ' on' : ''}">${need}${ctx.isGM && !needs.length ? '. The rest runs by itself.' : ''}</p></div>${box}</div>`;
+      <p class="rcn-need${needs.length ? ' on' : ''}">${esc(need)}${ctx.isGM && !needs.length ? '. The rest runs by itself.' : ''}</p></div>${box}</div>`;
   }
 
   /** The app on screen now, as the rail names it. null is Home. */
@@ -190,8 +191,8 @@ class RavenConsole extends ApplicationV2 {
     const full = filled(r.bar, Number(game.time?.worldTime) || 0);
     const track = r.steps.length ? `<div class="rcn-steps">${r.steps.map((s) => `<span class="${s.state}"${s.state === 'now' ? ' aria-current="step"' : ''}>${esc(s.label)}</span>`).join('')}</div>` : '';
     const bar = full === null ? '' : `<div class="rcn-bar2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(full * 100)}"><i style="width:${Math.max(1, Math.round(full * 100))}%"></i></div>`;
-    return `<div class="rcn-row ${r.state}${primary ? ' first' : ''}${r.tone ? ` t-${r.tone}` : ''}"><i class="rcn-ico ${esc(icon)}" aria-hidden="true"></i><div class="tx"><b>${esc(r.title)}</b>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}${other ? `<span class="as">As ${esc(other)}</span>` : ''}</div>${r.waitsOn ? `<span class="rcn-waits">${esc(r.waitsOn)}</span>` : ''}
-      ${r.extra.map((x, i) => this.#button(`${key}:x${i}`, x.run, `ros-btn small${x.tone ? ` t-${x.tone}` : ''}`, esc(x.label))).join('')}${this.#button(key, r.open, `ros-btn small${primary ? ' rcn-go' : ''}`, esc(r.action))}${track || bar ? `<div class="rcn-prog">${track}${bar}</div>` : ''}</div>`;
+    return `<div class="rcn-row ${r.state}${primary ? ' first hero' : ''}${r.tone ? ` t-${r.tone}` : ''}"><i class="rcn-ico ${esc(icon)}" aria-hidden="true"></i><div class="tx">${primary ? `<small class="kick">${esc(apps.get(r.appId)?.label ?? '')}</small>` : ''}<b>${esc(r.title)}</b>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}${other ? `<span class="as">As ${esc(other)}</span>` : ''}</div>${r.waitsOn ? `<span class="rcn-waits">${esc(r.waitsOn)}</span>` : ''}
+      <div class="rcn-does">${primary ? this.#button(key, r.open, 'ros-btn small rcn-go', esc(r.action)) : ''}${r.extra.map((x, i) => this.#button(`${key}:x${i}`, x.run, `ros-btn small${x.tone ? ` t-${x.tone}` : ''}`, esc(x.label))).join('')}${primary ? '' : this.#button(key, r.open, 'ros-btn small', esc(r.action))}</div>${track || bar ? `<div class="rcn-prog">${track}${bar}</div>` : ''}</div>`;
   }
   #list(title, cls, rows, ctx, { primary = false, empty = '' } = {}) {
     if (!rows.length && !empty) return '';
@@ -210,9 +211,9 @@ class RavenConsole extends ApplicationV2 {
     const spend = sort(list.flatMap((a) => ask(a, 'spend', ctx, []).map((t) => ({ ...t, key: `spend:${a.id}:${t.id}` }))));
     const links = list.flatMap((a) => ask(a, 'links', ctx, []).map((l) => ({ ...l, key: `link:${a.id}:${l.id}` })));
     return `${this.#tiles(ctx, list)}
-      ${this.#news(ctx, list)}
       ${this.#list('Needs you', 'yellow', needs, ctx, { primary: true, empty: 'Nothing right now. New orders, gigs, Hand Offs and votes show up here.' })}
       ${this.#list('In progress', 'cyan', waiting, ctx)}
+      ${this.#news(ctx, list)}
       ${spend.length ? `<section><h2 class="ros-hd cyan">Spend your hours</h2><div class="rcn-spend">${spend.map((s) => this.#button(s.key, s.run, 'rcn-pick', `<b>${esc(s.label)}</b><span>${esc(s.hint ?? '')}</span>`)).join('')}</div></section>` : ''}
       ${links.length ? `<section><h2 class="ros-hd amber">Your containers</h2><div class="rcn-spend">${links.map((l) => this.#button(l.key, l.run, 'rcn-pick stash', `<b><i class="${esc(l.icon ?? 'fa-solid fa-box-archive')}" aria-hidden="true"></i> ${esc(l.label)}</b><span>${esc(l.hint ?? '')}</span>`)).join('')}</div></section>` : ''}`;
   }
@@ -318,9 +319,24 @@ class RavenConsole extends ApplicationV2 {
     return [main, side];
   }
 
+  /** A heading that folds its part of the side column away. Folded, it says how much is in there. */
+  #foldHead(id, title, cls, n, more = '') {
+    const shut = shutParts().includes(id);
+    return `<h2 class="ros-hd ${cls} rcn-foldhd">${this.#button(`fold:${id}`, () => foldPart(id), 'rcn-foldbtn', `<i class="fa-solid ${shut ? 'fa-caret-right' : 'fa-caret-down'}" aria-hidden="true"></i><span>${title}</span>${shut && n ? `<em>${n}</em>` : ''}`, `aria-expanded="${!shut}"`)}${shut ? '' : more}</h2>`;
+  }
+  /** Night City today: the weather by itself, and what a GM posted. */
+  #city(ctx) {
+    const now = Number(game.time?.worldTime) || 0, clock = clockOf(now), weather = weatherNow(weatherSources(), clock), lines = feed();
+    const all = [...(weather ? [{ id: 'weather', tag: 'Weather', text: `${weather.name} over Night City.`, at: null }] : []), ...lines];
+    const shut = shutParts().includes('city'), post_ = ctx.isGM ? this.#button('feed:post', () => postDialog(), 'ros-mini', 'Post…', 'title="Add a line everyone sees"') : '';
+    const line = (l) => `<div class="rcn-feed t-${feedTone(l.tag)}"><small>${esc(l.tag)}${l.at ? ` · ${esc(feedWhen(l.at, now))}` : ''}</small><p>${esc(l.text)}</p>${ctx.isGM && l.id !== 'weather' ? this.#button(`feed:x:${l.id}`, async () => { await unpost(l.id); return 'Taken off Night City today.'; }, 'rcn-x', '<i class="fa-solid fa-xmark" aria-hidden="true"></i>', `aria-label="Take this line off" title="Take this line off"`) : ''}</div>`;
+    if (!all.length && !ctx.isGM) return '';
+    return `<section class="city">${this.#foldHead('city', 'Night City today', '', all.length, post_)}${shut ? '' : all.map(line).join('') || '<p class="ros-empty">Nothing yet. Post a headline or a rumour for the players.</p>'}</section>`;
+  }
   #side(ctx, list) {
-    const mail = messages.length ? messages.map((m) => `<div class="rcn-msg">${this.#button(`msg:${m.key}`, () => m.open?.(), 'go', `<b>${esc(m.from)}</b><span>${esc(m.text)}</span><small>${esc(m.at)}</small>`)}</div>`).join('') : '<p class="ros-empty">No messages since you came in.</p>';
-    return `<section class="mail"><h2 class="ros-hd cyan"><span>Messages</span>${messages.length ? '<button type="button" class="ros-mini" data-action="forget">Clear</button>' : ''}</h2>${mail}</section>
+    const shut = shutParts().includes('mail');
+    const mail = messages.length ? messages.map((m) => `<div class="rcn-msg${m.mine ? ' mine' : ''}"><div class="who">${m.img ? `<img src="${esc(m.img)}" alt="">` : ''}<b>${esc(m.mine ? 'You' : m.from)}</b><small>${esc(m.at)}</small></div>${this.#button(`msg:${m.key}`, () => m.open?.(), `ros-bubble${m.mine ? ' mine' : ''}`, esc(m.text))}</div>`).join('') : '<p class="ros-empty">No messages since you came in.</p>';
+    return `${this.#city(ctx)}<section class="mail">${this.#foldHead('mail', 'Messages', 'cyan', messages.length, messages.length ? '<button type="button" class="ros-mini" data-action="forget">Clear</button>' : '')}${shut ? '' : mail}</section>
       ${ctx.isGM ? '' : this.#cards(ctx, list)}`;
   }
   /** What a GM can set off. `place` says on which page it sits. Without a title: a row of buttons, for the top of a page. */
@@ -469,6 +485,9 @@ class RavenConsole extends ApplicationV2 {
 const dockApp = (id, ctx) => active(ctx).find((a) => (typeof a.dock === 'function' ? ask(a, 'dock', ctx, null) : a.dock) === id && ask(a, 'showing', ctx, true)) ?? null;
 const SKY = Object.freeze({ rain: 'fa-cloud-showers-heavy', haze: 'fa-smog', clear: 'fa-sun' });
 const folded = () => { try { return game.settings.get(ID, 'console-folded') === true; } catch { return false; } };
+/** The parts of the side column this browser has folded away ('city', 'mail'). */
+const shutParts = () => { try { return String(game.settings.get(ID, 'console-shut') ?? '').split(',').filter(Boolean); } catch { return []; } };
+async function foldPart(id) { const now = shutParts(); await game.settings.set(ID, 'console-shut', (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]).join(',')); }
 
 /* ---------------- Ways in ---------------- */
 const strip = () => (game.modules.get('pneuma-crewtools')?.active ? game.modules.get('pneuma-crewtools').api?.hudShortcuts : null);
@@ -522,6 +541,8 @@ function toggleConsole() { if (app?.rendered && !app.out) app.close(); else open
 export function registerConsole(core) {
   game.settings.register(ID, 'console-quick', { scope: 'user', config: false, type: String, default: '' });
   game.settings.register(ID, 'console-folded', { scope: 'client', config: false, type: Boolean, default: false });
+  game.settings.register(ID, 'console-shut', { scope: 'client', config: false, type: String, default: '' });
+  registerFeed(() => refreshOpen());
   game.settings.register(ID, 'console-at-login', { name: 'RAVEN_OS_CORE.console.login.name', hint: 'RAVEN_OS_CORE.console.login.hint', scope: 'client', config: true, type: Boolean, default: false });
   game.keybindings.register(ID, 'console', { name: 'RAVEN_OS_CORE.console.key', editable: [{ key: 'KeyO', modifiers: ['Shift'] }], onDown: () => { toggleConsole(); return true; } });
   for (const a of [...builtIns(core), ...(core.apps ?? [])]) apps.set(a.id, a);
@@ -533,7 +554,7 @@ export function startConsole() {
 }
 /** Open the console at one app, as its line in the rail does. */
 async function goTo(id) { openConsole(); if (app.minimized && !app.out) await app.maximize(); await app.opening; app.visit(id); }
-export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), go: goTo, register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()] });
+export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), go: goTo, register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()], post: (line) => post(line) });
 
 /* Without Crew Tools' strip (module off, or its HUD hidden) the way in is a button with the token controls. */
 Hooks.on('getSceneControlButtons', (controls) => {
@@ -543,10 +564,10 @@ Hooks.on('getSceneControlButtons', (controls) => {
 });
 
 /** A module may send a line for the drawer: { from, text, open }. The Fixer's own messages arrive through its hook. */
-function take({ from, text, open }) {
+function take({ from, text, open, mine = false, img = null }) {
   if (!text) return;
   const now = new Date();
-  messages.unshift({ key: foundry.utils.randomID(), from: from ?? 'RAVEN//OS', text, open, at: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+  messages.unshift({ key: foundry.utils.randomID(), from: from ?? 'RAVEN//OS', text, open, mine: mine === true, img: typeof img === 'string' && img ? img : null, at: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
   messages.length = Math.min(messages.length, KEEP); refresh();
 }
 Hooks.on('raven-os.message', take);
