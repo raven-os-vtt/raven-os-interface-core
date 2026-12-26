@@ -46,10 +46,10 @@ function cardHtml(c, { ui = null, actor = null } = {}) {
     ${acts.length ? `<section><h2 class="ros-hd cyan">Ask them</h2>${acts.map((x) => ui.button(`ask:${x.id}`, x.run, 'ros-btn small set rct-wide', esc(x.label), x.hint ? `title="${esc(x.hint)}"` : '')).join('')}</section>` : ''}
     ${c.retired ? '<p class="ros-note">They are not around any more.</p>' : ui && actor && mates.length ? ui.button('pass', () => passDialog(c, actor, mates), 'ros-btn set rct-wide rct-end', 'Introduce to a crewmate…') : ''}`;
 }
-/** The other characters in this character's crews. */
+/** The other characters in this character's crews. A character in no crew has no crewmates: the crewless are not a crew of their own. */
 function crewmates(actor) {
-  const all = characters(), mine = new Set(all.filter((c) => c.actor.id === actor.id).map((c) => c.crewId));
-  return all.filter((c) => c.actor.id !== actor.id && mine.has(c.crewId));
+  const all = characters(), mine = new Set(all.filter((c) => c.actor.id === actor.id && c.crewId).map((c) => c.crewId));
+  return all.filter((c) => c.actor.id !== actor.id && c.crewId && mine.has(c.crewId));
 }
 const role = (a) => { const r = String(a.system?.roleInfo?.activeRole ?? '').trim(); return r ? r[0].toUpperCase() + r.slice(1) : ''; };
 
