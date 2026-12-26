@@ -99,7 +99,7 @@
 /* ---- Messages and cards ---- */
 .ros.ros .rcn-msg .go { display: block; width: 100%; height: auto; min-height: 0; margin: 0; padding: 8px 0; border: 0; border-bottom: 1px solid #2a0f15; border-radius: 0; background: transparent; color: var(--text); text-align: left; line-height: 1.35; cursor: pointer; box-shadow: none; }
 .ros.ros .rcn-msg .go:hover { background: #1d0c10; }
-.ros.ros .rcn-msg b { font-size: 12px; } .ros.ros .rcn-msg span { display: block; color: var(--soft); white-space: normal; } .ros.ros .rcn-msg small { font-size: 11px; color: var(--muted); }
+.ros.ros .rcn-msg b { font-size: 12px; } .ros.ros .rcn-msg .go span { display: block; color: var(--soft); white-space: normal; } .ros.ros .rcn-msg small { font-size: 11px; color: var(--muted); }
 .ros.ros .rcn-card { display: flex; flex-direction: column; gap: 7px; }
 .ros.ros .rcn-card > b { font: 700 17px/1.1 var(--head); } .ros.ros .rcn-card p { font-size: 12.5px; color: var(--soft); } .ros.ros .rcn-card p.bad { color: var(--ros-red-text); font-weight: 600; }
 .ros.ros .rcn-foot { flex: none; padding: 6px 16px; border-top: 1px solid var(--red-dim); background: #080405; font-size: 12px; color: var(--soft); }
@@ -340,3 +340,62 @@ body.rcn-guest > .application.dialog:not(.rcn-stays) { visibility: hidden; }
 .ros.ros .rcn-msg .who img { flex: none; width: 22px; height: 22px; border: 1px solid var(--cyan-dim); border-radius: 50%; object-fit: cover; object-position: top; } .ros.ros .rcn-msg .who small { flex: none; font-size: 11px; color: var(--muted); }
 /* 0.18.1: a button on top is never narrower than its words ("Message a player" was cut off at some widths). */
 .ros.ros .rcn-acts { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+/* ---------------- 0.19.0: conversations, tabs of your own, weather over the city ---------------- */
+/* Night City today, and what a GM can do with it */
+.ros.ros .rcn-feedacts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 6px; }
+.ros.ros .rcn-act.small { height: 32px; padding: 0 8px; font-size: 13px; gap: 7px; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); } .ros.ros .rcn-act.small i { font-size: 12px; }
+.ros.ros .rcn-feed.t-soft small { color: var(--soft); }
+/* A round face, or initials */
+.ros.ros .rcn-av { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 30px; height: 30px; overflow: hidden; border: 1px solid var(--cyan); border-radius: 50%; background: #071316; color: var(--cyan); font: 700 12px/1 var(--head); letter-spacing: .02em; }
+.ros.ros .rcn-msg .who .rcn-av img, .ros.ros .rcn-av img { width: 100%; height: 100%; border: 0; border-radius: 0; object-fit: cover; object-position: top; }
+/* Messages on Home: one block for each conversation */
+.ros.ros .rcn-side .mail .rcn-msg { gap: 6px; padding: 9px 0 11px; border-bottom: 1px solid #2a0f15; } .ros.ros .rcn-side .mail .rcn-msg:last-child { border-bottom: 0; }
+.ros.ros .rcn-msg button.who { box-sizing: border-box; height: auto; min-height: 30px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: 400 12px/1.3 var(--ros-body); text-align: left; cursor: pointer; box-shadow: none; }
+.ros.ros.ros.ros.ros .ros-root .rcn-msg button.who { --btn-hover: transparent; }
+.ros.ros .rcn-msg .who b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; } .ros.ros .rcn-msg button.who:is(:hover, :focus-visible) b { text-decoration: underline; text-underline-offset: 3px; }
+.ros.ros .rcn-msg .who em { flex: none; padding: 1px 6px; background: var(--yellow); color: #120608; font: 700 11px/1.4 var(--ros-body); font-style: normal; } .ros.ros .rcn-msg.fresh .who b { color: var(--yellow); } .ros.ros .rcn-msg.fresh .rcn-av { border-color: var(--yellow); color: var(--yellow); }
+.ros.ros .rcn-msg .reply { align-self: flex-end; border-color: var(--amber-dim); color: var(--amber); }
+/* One conversation */
+.ros.ros .rcn-root[data-page="raven-os-thread"] .rcn-main { overflow: hidden; padding: 0; gap: 0; }
+.ros.ros .rct-thread { flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; }
+.ros.ros .rct-thread header { flex: none; display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--red-dim); background: var(--panel2); }
+.ros.ros .rct-thread header .rcn-av { width: 52px; height: 52px; font-size: 20px; } .ros.ros .rct-thread .rcn-av.unknown { border-color: var(--yellow); color: var(--yellow); }
+.ros.ros .rct-thread header .tx { flex: 1; min-width: 0; } .ros.ros .rct-thread header h2 { border: 0; padding: 0; font: 700 25px/1.1 var(--head); letter-spacing: .02em; color: var(--text); overflow-wrap: anywhere; } .ros.ros .rct-thread header p { margin-top: 2px; font-size: 12.5px; color: var(--purple); }
+.ros.ros .rct-thread header .ros-btn { flex: none; margin: 0; }
+/* column-reverse: it opens at the last line and stays there when a new one comes in. */
+.ros.ros .rct-thread .lines { flex: 1; min-height: 0; display: flex; flex-direction: column-reverse; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--red-dim) transparent; }
+.ros.ros .rct-thread .in { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 18px; } .ros.ros .rct-thread .ros-bubble { max-width: 76%; padding: 9px 14px; font-size: 15px; }
+.ros.ros .rct-day { align-self: center; margin: 6px 0 2px; font: 600 11.5px/1 var(--head); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.ros.ros .rct-thread .foot { flex: none; display: flex; gap: 10px; margin: 0; padding: 12px 18px; border-top: 1px solid var(--red-dim); background: var(--panel2); } .ros.ros .rct-thread .foot .ros-btn { flex: none; width: auto; height: 40px; min-width: 96px; margin: 0; }
+.ros.ros .rct-thread .foot input { flex: 1; min-width: 0; box-sizing: border-box; height: 40px; margin: 0; padding: 0 12px; border: 1px solid var(--amber-dim); border-radius: 0; background: #1f1405; color: var(--amber); font: 500 15px/1 var(--ros-body); box-shadow: none; } .ros.ros .rct-thread .foot input::placeholder { color: #b98a4e; opacity: 1; } .ros.ros .rct-thread .foot input:focus { border-color: var(--amber); outline: 0; }
+@container rcn (max-width: 820px) { .ros.ros .rct-thread { height: 460px; } }
+.ros.ros .rct-talk { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: auto; min-height: 46px; margin: 0; padding: 7px 8px; border: 1px solid transparent; border-bottom-color: #2a0f15; border-radius: 0; background: transparent; color: var(--text); font: 400 12.5px/1.3 var(--ros-body); text-align: left; cursor: pointer; box-shadow: none; }
+.ros.ros .rct-talk .tx { flex: 1; min-width: 0; } .ros.ros .rct-talk .tx > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ros.ros .rct-talk .tx span { color: var(--soft); } .ros.ros .rct-talk.on { border-color: var(--cyan); background: #0d1a1e; } .ros.ros .rct-talk.fresh b { color: var(--yellow); }
+.ros.ros .rct-talk em { flex: none; min-width: 18px; padding: 0 4px; background: var(--yellow); color: #120608; font: 700 12px/18px var(--ros-body); font-style: normal; text-align: center; }
+#rcn-comms .does { display: flex; gap: 8px; } #rcn-comms .faced .does { grid-column: 3; } #rcn-comms button.reply { border-color: #6b4413 !important; background: #1f1405 !important; color: #ffa940 !important; } #rcn-comms button.reply:is(:hover, :focus-visible) { border-color: #ffa940 !important; background: #2c1d08 !important; }
+/* The crews: what each line is about */
+.ros.ros .rcn-glance .good dd { color: var(--green); } .ros.ros .rcn-glance .time :is(dt, dd) { color: var(--cyan); } .ros.ros .rcn-glance .base :is(dt, dd) { color: var(--amber); } .ros.ros .rcn-glance .good dt { color: var(--green); }
+/* Tabs: a colour of one's own, and moving them. !important as with the tab you are on: Visual Tools recolours buttons. */
+.ros.ros .rcn-nav.tinted { color: var(--tab) !important; } .ros.ros .rcn-nav.tinted.here { border-left-color: var(--tab) !important; }
+#pneuma-crewtools-calendar .rcn-quick button.tinted:not(.calls) { color: var(--tab) !important; border-color: color-mix(in srgb, var(--tab) 50%, #14060a) !important; background: linear-gradient(180deg, color-mix(in srgb, var(--tab) 20%, transparent), transparent 65%), #14060a !important; } #pneuma-crewtools-calendar .rcn-quick button.tinted.calls { color: var(--tab) !important; } #pneuma-crewtools-calendar .rcn-quick button.tinted:is(:hover, :focus-visible) { border-color: var(--tab) !important; }
+.ros.ros .rcn-navrow.held { opacity: .45; } .ros.ros .rcn-navrow:is(.above, .below)::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--yellow); pointer-events: none; } .ros.ros .rcn-navrow.above::after { top: -1px; } .ros.ros .rcn-navrow.below::after { bottom: -1px; }
+.ros.ros .rcn-tabrow { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border: 1px solid var(--red-deep); border-bottom-width: 0; background: var(--panel); } .ros.ros .rcn-tabrow:last-child { border-bottom-width: 1px; }
+.ros.ros .rcn-tabrow .ic { width: 20px; text-align: center; font-size: 14px; color: var(--tab, var(--soft)); } .ros.ros .rcn-tabrow b { flex: 1; min-width: 0; font: 600 16px/1.2 var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--tab, var(--soft)); }
+.ros.ros .rcn-tabrow .move { display: flex; gap: 3px; } .ros.ros .rcn-mv { display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 1px solid var(--red-dim); border-radius: 0; background: #1a0a0e; color: var(--text); font-size: 11px; line-height: 1; cursor: pointer; box-shadow: none; } .ros.ros .rcn-mv:disabled { opacity: .3; cursor: default; }
+.ros.ros .rcn-tabrow .sw { display: flex; gap: 5px; } .ros.ros.ros.ros.ros .ros-root .rcn-sw { --btn-hover: var(--sw, #e8c9cd); }
+.ros.ros .rcn-sw { position: relative; box-sizing: border-box; display: block; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; border: 2px solid var(--bg); border-radius: 0; outline: 1px solid var(--red-dim); background: var(--sw); cursor: pointer; box-shadow: none; } .ros.ros .rcn-sw.plain { --sw: linear-gradient(135deg, #e8c9cd 0 50%, #5ef6ff 50%); } .ros.ros .rcn-sw.on { outline: 2px solid var(--text); } .ros.ros .rcn-sw:is(:focus-visible, :focus-within) { outline: 2px solid var(--cyan); }
+.ros.ros .rcn-sw.own { background: var(--sw, conic-gradient(#ff4655, #fcee0a, #3fffa8, #5ef6ff, #c79bff, #ff4655)); } .ros.ros .rcn-sw.own input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; } .ros.ros .rcn-reset { align-self: flex-start; }
+.ros.ros .rcn-tabrow > .ros-mini { min-width: 76px; }
+/* Weather over the skyline. Without motion it stands still, and there is no lightning. */
+.rcn-bolt { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .rcn-fog.slow { animation: rcn-drift 150s linear infinite; } .rcn-fog.quick { animation: rcn-drift 85s linear infinite reverse; }
+  .rcn-gust { animation: rcn-gust 2.4s linear infinite; } .rcn-snow { animation: rcn-fall 9s linear infinite; } .rcn-bolt { animation: rcn-bolt 11s linear infinite; }
+}
+@keyframes rcn-drift { to { transform: translateX(980px); } } @keyframes rcn-gust { from { transform: translateX(-40px); opacity: 0; } 30% { opacity: .5; } to { transform: translateX(120px); opacity: 0; } }
+@keyframes rcn-bolt { 0%, 93% { opacity: 0; } 94% { opacity: .85; } 97% { opacity: .25; } 100% { opacity: 0; } }
+/* Visual Tools paints every pressed button (aria-pressed) its own way. These say "chosen" themselves. */
+.ros.ros.ros.ros.ros .ros-root .rcn-sw[aria-pressed="true"] { background: var(--sw) !important; border-color: var(--bg) !important; box-shadow: none !important; }
+.ros.ros.ros.ros.ros .ros-root .rcn-tabrow .ros-mini[aria-pressed="true"] { border: 1px solid var(--cyan-dim) !important; background: #0d1a1e !important; color: var(--cyan) !important; box-shadow: none !important; }
+.ros.ros.ros.ros.ros .ros-root .rct-talk[aria-pressed="true"] { border: 1px solid var(--cyan) !important; background: #0d1a1e !important; box-shadow: none !important; }

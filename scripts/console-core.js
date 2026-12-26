@@ -33,6 +33,12 @@ export const phaseOf = (hour) => (!Number.isFinite(hour) ? 'dusk' : hour < 5 || 
 export const PHASE_LABEL = Object.freeze({ night: 'Night', dawn: 'Dawn', day: 'Day', dusk: 'Dusk' });
 
 /** What a weather name looks like in the sky: rain, haze or clear. */
+/** What the weather looks like over the skyline, by name: the conditions of Night City Weather and Crew Tools, and anything like them. */
+const LOOKS = Object.freeze([['blood', /blood/], ['acid', /acid/], ['radiation', /radia|radioactive|nuclear|fallout/], ['ash', /\bash|cinder|soot/], ['dust', /dust|sand/], ['storm', /thunder|lightning|hurricane|typhoon|tornado/],
+  ['snow', /snow|blizzard|sleet|hail/], ['smog', /smog|smoke|pollut/], ['fog', /fog|mist|haz/], ['flood', /flood/], ['downpour', /heavy rain|downpour|torrent/], ['rain', /rain|drizzle|shower/], ['blackout', /blackout|power out/],
+  ['heat', /heat|scorch|\bhot\b/], ['cold', /cold|freez|frost|\bice\b/], ['wind', /wind|gale|breez/], ['cloud', /cloud|overcast/]]);
+export function skyEffect(name) { const t = String(name ?? '').toLowerCase(); return LOOKS.find(([, re]) => re.test(t))?.[0] ?? ''; }
+
 export function weatherKind(name) {
   const t = String(name ?? '').toLowerCase();
   if (/rain|drizzle|storm|shower|downpour|thunder|sleet|snow/.test(t)) return 'rain';
@@ -62,7 +68,7 @@ const PALETTE = {
 const DISC = { dusk: [710, 72, 50], dawn: [650, 82, 42], day: [710, 38, 22], night: [640, 34, 15] };
 
 /** The skyline as an SVG string, 980 × 150. The same phase, weather and seed always give the same city. */
-export function skySVG({ phase = 'dusk', kind = 'clear', seed = 4171 } = {}) {
+export function skySVG({ phase = 'dusk', kind = 'clear', effect = '', seed = 4171 } = {}) {
   const P = PALETTE[phase] ?? PALETTE.dusk, D = DISC[phase] ?? DISC.dusk;
   let s = seed % 2147483647 || 1; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const lights = new Map(), masts = [];
@@ -83,14 +89,38 @@ export function skySVG({ phase = 'dusk', kind = 'clear', seed = 4171 } = {}) {
   const far = layer(45, 95, 16, 44, P[5] * .6, '#ff8a95', true), mid = layer(24, 74, 22, 60, P[5], '#ffb38a'), near = layer(4, 30, 30, 80, P[5] * .5, '#fcee0a');
   const glow = [0, 1, 2, 3, 4, 5, 6].map((i) => `<rect y="${52 + i * 14}" width="980" height="14" fill="${P[1]}" opacity="${(.05 + i * .07).toFixed(2)}"/>`).join('');
   const cuts = phase === 'dusk' ? [[62, 2], [72, 3], [83, 4], [95, 5]].map(([y, h]) => `<rect x="640" y="${y}" width="140" height="${h}" fill="${P[0]}" opacity=".55"/>`).join('') : '';
-  let drops = '';
-  if (kind === 'rain') { for (let i = 0; i < 110; i++) { const x = Math.round(r() * 980), y = Math.round(r() * 150); drops += `M${x} ${y}l-4 13M${x} ${y - 150}l-4 13`; } }
-  const haze = kind === 'haze' ? [[40, .16], [70, .2], [98, .24]].map(([y, o]) => `<rect y="${y}" width="980" height="22" fill="#c98d96" opacity="${o}"/>`).join('') : '';
-  return `<svg viewBox="0 0 980 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><rect width="980" height="150" fill="${P[0]}"/>${glow}`
-    + `<circle cx="${D[0]}" cy="${D[1]}" r="${D[2]}" fill="${P[2]}"/>${cuts}<path d="${far}" fill="${P[3]}"/><path class="rcn-masts" d="${masts.join('')}" stroke="#ff4655" stroke-width="1.5" fill="none"/>${haze}`
+  // Everything above is drawn the same whatever the weather is, so it stays the same city. From here on: the weather.
+  const E = effect || { rain: 'rain', haze: 'fog' }[kind] || '', far_ = [], over = [];
+  const wide = (y, h, c, o) => `<rect y="${y}" width="980" height="${h}" fill="${c}" opacity="${o}"/>`;
+  const falling = (n, dx, dy, c, o, cls = 'rcn-rain', w = 1) => { let d = ''; for (let i = 0; i < n; i++) { const x = Math.round(r() * 1000), y = Math.round(r() * 150); d += `M${x} ${y}l${dx} ${dy}M${x} ${y - 150}l${dx} ${dy}`; } return `<path class="${cls}" d="${d}" stroke="${c}" stroke-width="${w}" opacity="${o}" fill="none"/>`; };
+  const specks = (n, c, o, cls) => { let d = ''; for (let i = 0; i < n; i++) { const x = Math.round(r() * 980), y = Math.round(r() * 150), k = r() > .6 ? 3 : 2; d += `M${x} ${y}h${k}v${k}h-${k}zM${x} ${y - 150}h${k}v${k}h-${k}z`; } return `<path class="${cls}" d="${d}" fill="${c}" opacity="${o}"/>`; };
+  // A bank of fog: soft clouds side by side, drawn twice as wide as the sky, so it can drift round without a seam.
+  let grads = ''; const bank = (id, c, y, ry, o, cls) => { grads += `<radialGradient id="rcn-g${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".55" stop-color="${c}" stop-opacity="${(o * .62).toFixed(2)}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
+    const puffs = Array.from({ length: 7 }, (_, i) => [i * 140 + Math.round(r() * 60), y + Math.round((r() - .5) * 16), 130 + Math.round(r() * 70), ry + Math.round(r() * 12)]);
+    return `<g class="rcn-fog ${cls}">${[-980, 0, 980].flatMap((dx) => puffs.map(([cx, cy, rx, h]) => `<ellipse cx="${cx + dx}" cy="${cy}" rx="${rx}" ry="${h}" fill="url(#rcn-g${id})"/>`)).join('')}</g>`; };
+  const rising = (id, c, o) => { grads += `<linearGradient id="rcn-g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${(o * .35).toFixed(2)}"/><stop offset="1" stop-color="${c}" stop-opacity="${o}"/></linearGradient>`; return `<rect width="980" height="150" fill="url(#rcn-g${id})"/>`; };
+  if (E === 'smog') { far_.push(rising('a', '#b98a62', .72), bank('b', '#d9b48a', 82, 26, .75, 'slow')); over.push(rising('c', '#8f6a50', .5), bank('d', '#cfa67e', 112, 30, .8, 'quick'), bank('e', '#e3c39c', 146, 26, .85, 'slow')); }
+  else if (E === 'fog') { far_.push(rising('a', '#a893a0', .5), bank('b', '#c9b7c2', 88, 22, .6, 'slow')); over.push(bank('d', '#bfaab6', 122, 26, .62, 'quick'), bank('e', '#d8c8d2', 148, 22, .7, 'slow')); }
+  else if (E === 'dust') { far_.push(rising('a', '#b5662e', .7)); over.push(bank('d', '#d98a45', 104, 34, .6, 'quick'), falling(70, 26, 2, '#ffc58a', .4, 'rcn-gust')); }
+  else if (E === 'ash') { far_.push(rising('a', '#4c4148', .75)); over.push(bank('d', '#6b5d64', 110, 30, .6, 'slow'), specks(90, '#cfc3c8', .6, 'rcn-snow')); }
+  else if (E === 'radiation') { far_.push(rising('a', '#7f9a1e', .55)); over.push(bank('d', '#c8ff3e', 128, 24, .34, 'quick'), falling(50, 30, 3, '#d6ff6b', .45, 'rcn-gust')); }
+  else if (E === 'acid') { far_.push(rising('a', '#5f7a1c', .42)); over.push(falling(130, -4, 13, '#b8ff5e', .5)); }
+  else if (E === 'blood') { far_.push(rising('a', '#8a0f1c', .5)); over.push(falling(130, -4, 13, '#ff3b4e', .6)); }
+  else if (E === 'rain') over.push(falling(110, -4, 13, '#5ef6ff', .32));
+  else if (E === 'downpour') { far_.push(wide(0, 150, '#0a0d18', .35)); over.push(falling(230, -6, 17, '#8ff8ff', .42)); }
+  else if (E === 'flood') { over.push(falling(170, -5, 15, '#8ff8ff', .36), wide(132, 18, '#0d3a44', .85), '<path class="rcn-gust" d="M20 138h60M160 143h90M330 137h50M470 144h110M660 139h70M800 143h80" stroke="#5ef6ff" stroke-width="1" opacity=".55" fill="none"/>'); }
+  else if (E === 'storm') { far_.push(wide(0, 150, '#06040c', .5), '<path class="rcn-bolt" d="M560 0l-14 34h11l-18 40M842 0l12 28h-10l16 36" stroke="#e9f6ff" stroke-width="2" fill="none"/><rect class="rcn-bolt" width="980" height="150" fill="#cfe8ff" fill-opacity=".16"/>'); over.push(falling(210, -7, 17, '#8ff8ff', .4)); }
+  else if (E === 'snow') { far_.push(rising('a', '#8fa3b8', .3)); over.push(specks(120, '#ffffff', .75, 'rcn-snow')); }
+  else if (E === 'cold') { far_.push(rising('a', '#6f9fc0', .34)); over.push(specks(26, '#dff6ff', .7, 'rcn-snow')); }
+  else if (E === 'heat') { far_.push(`<circle cx="${D[0]}" cy="${D[1]}" r="${D[2] * 1.7}" fill="#ffb347" opacity=".28"/>`, rising('a', '#ff7a2e', .4)); over.push(bank('d', '#ffb066', 140, 16, .3, 'quick')); }
+  else if (E === 'wind') over.push(falling(46, 30, 1, '#e8c9cd', .3, 'rcn-gust'));
+  else if (E === 'cloud') far_.push(bank('b', '#1b1018', 22, 26, .85, 'slow'));
+  else if (E === 'blackout') { lights.clear(); far_.push(wide(0, 150, '#000', .3)); }
+  return `<svg viewBox="0 0 980 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${grads ? `<defs>${grads}</defs>` : ''}<rect width="980" height="150" fill="${P[0]}"/>${glow}`
+    + `<circle cx="${D[0]}" cy="${D[1]}" r="${D[2]}" fill="${P[2]}"/>${cuts}<path d="${far}" fill="${P[3]}"/><path class="rcn-masts" d="${masts.join('')}" stroke="#ff4655" stroke-width="1.5" fill="none"/>${far_.join('')}`
     + `<path d="${mid}" fill="${P[4]}"/><path d="${near}" fill="#0b0608"/>`
     + [...lights].map(([key, d]) => { const [c, o] = key.split('|'); return `<path d="${d}" fill="${c}" opacity="${o}"/>`; }).join('')
-    + (drops ? `<path class="rcn-rain" d="${drops}" stroke="#5ef6ff" stroke-width="1" opacity=".32" fill="none"/>` : '') + '</svg>';
+    + `${over.join('')}</svg>`;
 }
 
 const STATES = ['needs', 'waiting', 'deal'], TONES = ['yellow', 'green', 'amber', 'cyan', 'purple', 'red'];
@@ -124,7 +154,7 @@ export function names(list, max = 3) {
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /* ---------------- Night City today: a few lines for everyone ---------------- */
-export const FEED_TAGS = Object.freeze(['Screamsheet', 'NCPD', 'Corp wire', 'Street talk', 'Rumour']);
+export const FEED_TAGS = Object.freeze(['Screamsheet', 'NCPD', 'Warning', 'Corp wire', 'Street talk', 'Rumour']);
 export const FEED_KEEP = 12;
 /** A saved feed as it may be shown: whole lines only, newest first, a dozen at most. `at` is campaign time. */
 export function cleanFeed(list) {
@@ -138,4 +168,20 @@ export const dropFeed = (list, id) => cleanFeed(list).filter((l) => l.id !== id)
 /** When a line was posted, as the feed says it: the time on the same campaign day, the day and month before that. */
 export function feedWhen(at, now) { const a = clockOf(at), n = clockOf(now); return !a ? '' : n && a.iso === n.iso ? a.time : a.date.replace(/ \d{4}$/, ''); }
 /** The colour a kind of line wears. */
-export const feedTone = (tag) => (/rumou?r|street|whisper/i.test(tag) ? 'purple' : /weather/i.test(tag) ? 'amber' : /ncpd|police|badge/i.test(tag) ? 'cyan' : 'red');
+export const feedTone = (tag) => (/rumou?r|street|whisper/i.test(tag) ? 'purple' : /weather/i.test(tag) ? 'soft' : /ncpd|police|badge/i.test(tag) ? 'cyan' : 'red');
+
+/* ---------------- The tabs, in one's own order and colours ---------------- */
+const HEX = /^#[0-9a-f]{6}$/i;
+/** What a user saved about their tabs: { order: [id], colours: { id: '#rrggbb' } }. */
+export function cleanTabs(raw) {
+  const order = [...new Set((Array.isArray(raw?.order) ? raw.order : []).filter((x) => typeof x === 'string' && x))].slice(0, 60);
+  return { order, colours: Object.fromEntries(Object.entries(raw?.colours && typeof raw.colours === 'object' ? raw.colours : {}).filter(([, c]) => HEX.test(c)).map(([id, c]) => [id, c.toLowerCase()])) };
+}
+/** Ids in the saved order. One that was never moved (a module that is new) stands behind the one it stands behind by default. */
+export function sortTabs(ids, order = []) {
+  const out = order.filter((id) => ids.includes(id));
+  ids.forEach((id, i) => { if (out.includes(id)) return; const before = ids.slice(0, i).reverse().find((x) => out.includes(x)); out.splice(before === undefined ? 0 : out.indexOf(before) + 1, 0, id); });
+  return out;
+}
+/** The order with one tab put in front of another (`null`: at the end). */
+export function moveTab(ids, id, before = null) { if (!ids.includes(id) || id === before) return [...ids]; const out = ids.filter((x) => x !== id), i = before === null ? -1 : out.indexOf(before); out.splice(i < 0 ? out.length : i, 0, id); return out; }

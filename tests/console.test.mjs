@@ -74,5 +74,25 @@ test('Night City today keeps whole lines, newest first, a dozen at most', async 
   assert.equal(feedWhen(day + 6 * 3600 + 600, day + 7 * 3600), '06:10');
   assert.equal(feedWhen(day - 3600, day + 7 * 3600), '17 Aug');
   assert.equal(feedWhen(null, day), '');
-  assert.deepEqual(['Rumour', 'Street talk', 'Weather', 'NCPD', 'Screamsheet', 'Biotechnica'].map(feedTone), ['purple', 'purple', 'amber', 'cyan', 'red', 'red']);
+  assert.deepEqual(['Rumour', 'Street talk', 'Weather', 'NCPD', 'Screamsheet', 'Biotechnica'].map(feedTone), ['purple', 'purple', 'soft', 'cyan', 'red', 'red']);
+});
+
+test('tabs: own order and colours, and a new module\'s tab finds a place', async () => {
+  const { cleanTabs, sortTabs, moveTab } = await import('../scripts/console-core.js');
+  assert.deepEqual(cleanTabs(null), { order: [], colours: {} });
+  assert.deepEqual(cleanTabs({ order: ['a', 'a', '', 3, 'b'], colours: { a: '#FF00aa', b: 'red', c: '#12345', d: 'url(x)' } }), { order: ['a', 'b'], colours: { a: '#ff00aa' } });
+  assert.deepEqual(sortTabs(['a', 'b', 'c']), ['a', 'b', 'c']);
+  assert.deepEqual(sortTabs(['a', 'b', 'c'], ['c', 'a', 'gone', 'b']), ['c', 'a', 'b']);
+  assert.deepEqual(sortTabs(['a', 'new', 'b', 'c'], ['c', 'a', 'b']), ['c', 'a', 'new', 'b']);
+  assert.deepEqual(sortTabs(['new', 'a', 'b'], ['b', 'a']), ['new', 'b', 'a']);
+  assert.deepEqual(moveTab(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']); assert.deepEqual(moveTab(['a', 'b', 'c'], 'a'), ['b', 'c', 'a']);
+  assert.deepEqual(moveTab(['a', 'b'], 'x', 'a'), ['a', 'b']); assert.deepEqual(moveTab(['a', 'b'], 'a', 'a'), ['a', 'b']);
+});
+test('the weather over the skyline: every condition has a look, over the same city', async () => {
+  const { skyEffect } = await import('../scripts/console-core.js');
+  const looks = { 'Inversion Smog': 'smog', 'Acid Rain': 'acid', 'Blood Rain': 'blood', 'Ash Storm': 'ash', 'Dust Storm': 'dust', 'Radioactive Windstorm': 'radiation', Radiation: 'radiation', Thunderstorm: 'storm', 'Heavy Rain': 'downpour', 'Light Rain': 'rain', 'Heat Wave': 'heat', 'Cold Snap': 'cold', Flooding: 'flood', Blackout: 'blackout', 'Coastal fog': 'fog', 'Clear skies': '', Overcast: 'cloud' };
+  for (const [name, e] of Object.entries(looks)) assert.equal(skyEffect(name), e, name);
+  assert.equal(skyEffect(null), ''); assert.equal(skyEffect('Washed out'), '', 'not ash');
+  const city = (s) => s.match(/<path d="M0 150[^"]+"/g).join('|'), clear = skySVG({ phase: 'dawn' });
+  for (const e of new Set(Object.values(looks))) { const s = skySVG({ phase: 'dawn', effect: e }); assert.equal(s, skySVG({ phase: 'dawn', effect: e })); assert.equal(city(s), city(clear), e); assert.ok(!/NaN|undefined/.test(s), e); if (e) assert.notEqual(s, clear, e); }
 });

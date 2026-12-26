@@ -181,3 +181,19 @@ test('once met, they are yours: retiring them, "ask me first" or the crewmate be
   const shown = reveal(r.links, P, SE, 'Fixer', true); assert.deepEqual(state(people, shown, o).knows[P][SE].sees, ['Fixer']);
   assert.equal(state(people, block(r.links, P, SE, ['introIvSe0000001'], 30), o).knows[P][SE], undefined);
 });
+
+test('conversations: both sides in order, what is new, what nobody answered', async () => {
+  const { talkOf, nextStamp, unanswered, unread, cleanSays, addText, cleanStamps } = await import('../scripts/contacts-core.js');
+  const P = 'person1', A = 'actor1';
+  let texts = addText({}, P, [A], 'You around?', 5, 100), says = [];
+  let t = talkOf(texts[P][A], says); assert.equal(unread(t, 0), 1); assert.equal(unread(t, 100), 0); assert.deepEqual(unanswered(t), []);
+  says = [{ t: 'Always.', at: 5, w: nextStamp(t, 40) }]; // this computer's clock is behind
+  t = talkOf(texts[P][A], says); assert.deepEqual(t.map((m) => [m.t, m.me]), [['You around?', false], ['Always.', true]]); assert.equal(t[1].w, 101);
+  says.push({ t: 'Why?', at: 5, w: nextStamp(t, 40) }); t = talkOf(texts[P][A], says);
+  assert.deepEqual(unanswered(t).map((m) => m.t), ['Always.', 'Why?']); assert.deepEqual(unanswered(t, 102), []); assert.deepEqual(unanswered(t, 101).map((m) => m.t), ['Why?']);
+  texts = addText(texts, P, [A], 'Job.', 5, nextStamp(t, 60)); t = talkOf(texts[P][A], says); assert.equal(t.at(-1).t, 'Job.'); assert.deepEqual(unanswered(t), []);
+  // Lines from before 0.19 have no stamp: they come first and are never "new".
+  assert.deepEqual(talkOf([{ t: 'old', at: 1 }, { t: 'older style', at: 1 }], [{ t: 'hi', at: 1, w: nextStamp(talkOf([{ t: 'old', at: 1 }]), 9) }]).map((m) => m.t), ['old', 'older style', 'hi']); assert.equal(unread([{ t: 'old', me: false }], 0), 0);
+  assert.deepEqual(cleanSays({ [P]: [{ t: ' ' }, { t: '"Yes."', at: 3, w: 7 }], 'bad id': [{ t: 'x' }], empty: [] }), { [P]: [{ t: 'Yes.', at: 3, w: 7 }] });
+  assert.equal(cleanSays({ [P]: Array.from({ length: 30 }, (_, i) => ({ t: `m${i}`, w: i })) })[P].length, 20); assert.deepEqual(cleanStamps({ a: 1, b: 'x' }), { a: 1 });
+});

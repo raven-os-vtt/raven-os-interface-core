@@ -6,7 +6,7 @@
  * A player's page is drawn from `of(actor)` and `pending(actor)` only, so it can show nothing their character doesn't know.
  * The GM's "See it as" draws that very same card for a character, to check what they will see.
  */
-import { of, get, pending, cast, preview, labels, characters, myActors, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass, actionsFor, keepSoon, textsFrom, keepText } from './contacts.js';
+import { of, get, pending, cast, preview, labels, characters, myActors, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass, actionsFor, keepSoon, talk, keepText } from './contacts.js';
 import { WORDS, WORD_NOTE, summary, LIMIT } from './contacts-core.js';
 import { clockOf, names, plural } from './console-core.js';
 import { first, characterOf } from './console-apps.js';
@@ -14,6 +14,7 @@ import { sendMessage, speaksAs } from './console-message.js';
 import { consoleApi } from './console.js';
 import { list as crewList } from './crews.js';
 import * as picker from './picker.js';
+import { bubbles, openThread, isReading, talkTasks, freshTalks, threadApp, wireThreads, wirePeople } from './threads.js';
 
 const ID = 'raven-os-interface-core';
 export const CONTACTS = 'raven-os-contacts', CAST = 'raven-os-cast';
@@ -48,7 +49,7 @@ function cardHtml(c, { ui = null, actor = null, texts = [] } = {}) {
     ${facts.length ? `<dl class="rct-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
     <section><h2 class="ros-hd">You know them as</h2>${c.labels.length ? `<div class="rct-chips">${c.labels.map((t) => chip(t)).join('')}</div>` : '<p class="ros-empty">Nothing in particular.</p>'}</section>
     ${acts.length ? `<section><h2 class="ros-hd cyan">Ask them</h2>${acts.map((x) => ui.button(`ask:${x.id}`, x.run, 'ros-btn small set rct-wide', esc(x.label), x.hint ? `title="${esc(x.hint)}"` : '')).join('')}</section>` : ''}
-    ${texts.length ? `<section><h2 class="ros-hd cyan">Messages</h2><div class="rct-texts">${texts.map((m) => `<p><span>${esc(m.t)}</span>${date(m.at) ? `<small>${esc(date(m.at))}</small>` : ''}</p>`).join('')}</div></section>` : ''}
+    ${texts.length || (ui && actor && !c.retired) ? `<section><h2 class="ros-hd cyan">Messages</h2>${texts.length ? `<div class="rct-texts">${bubbles(texts.slice(-4), (m) => m.me)}</div>` : ''}${ui && actor && !c.retired ? ui.button('write', () => openThread(c.id), 'ros-btn small set rct-wide', texts.length ? 'Reply…' : `Write to ${esc(first(c.name))}…`) : ''}</section>` : ''}
     ${c.retired ? '<p class="ros-note">They are not around any more.</p>' : ui && actor && mates.length ? ui.button('pass', () => passDialog(c, actor, mates), 'ros-btn set rct-wide rct-end', 'Share contact with a crewmate…') : ''}`;
 }
 /** The other characters in this character's crews. A character in no crew has no crewmates: the crewless are not a crew of their own. */
@@ -86,7 +87,7 @@ function drawContacts(ctx, ui) {
     <section><h2 class="ros-hd">Your contacts · <span data-count>${list.filter(hit).length}</span></h2>
     ${cards.length ? `<div class="rct-grid">${list.map(card).join('')}</div><p class="ros-empty" data-none${list.some(hit) ? ' hidden' : ''}>Nobody matches that.</p>` : '<p class="ros-empty">Nobody yet. When somebody gets in touch, their number shows up here.</p>'}</section>`;
   const sel = cards.find((c) => c.id === st.sel);
-  return [main, sel ? cardHtml(sel, { ui, actor, texts: textsFrom(sel.id, actor) }) : ''];
+  return [main, sel ? cardHtml(sel, { ui, actor, texts: talk(sel.id, actor) }) : ''];
 }
 /** A character as a line in the picker, the player's name behind it. */
 const asPick = (c) => ({ value: c.actor.id, name: first(c.actor.name), player: c.user?.name ?? '' });
@@ -169,7 +170,7 @@ function seeAs(x, chars, ui) {
   const c = preview(x.id, gm.as), who = nameOf(gm.as), known = !!x.known[gm.as], sent = x.waits.some((w) => w.to === gm.as);
   return `<div class="rct-as"><b>Preview: what ${esc(who)} sees</b>${ui.button('as:back', () => { gm.as = ''; ui.redraw(); }, 'ros-mini cyan', 'Back to editing')}</div>
     ${known ? '' : `<p class="ros-note">${sent ? `${esc(who)} has not answered yet. This is what they will see when they add the contact.` : `Only a preview: ${esc(who)} doesn't have this number. This is what they would see.`}</p>`}
-    ${known || sent || x.person.retired ? '' : ui.button('as:share', () => shareDialog(x, chars, gm.as), 'ros-btn small set rct-wide', `Share contact with ${esc(who)}…`)}${c ? cardHtml(c, { texts: textsFrom(x.id, gm.as) }) : ''}`;
+    ${known || sent || x.person.retired ? '' : ui.button('as:share', () => shareDialog(x, chars, gm.as), 'ros-btn small set rct-wide', `Share contact with ${esc(who)}…`)}${c ? cardHtml(c, { texts: talk(x.id, gm.as) }) : ''}`;
 }
 function editor(x, chars, ui) {
   const p = x.person, id = x.id, quiet = p.labels.filter((l) => l.quiet), set = (field, said) => async (v) => { await save({ id, [field]: v }); return said ?? 'Saved.'; };
@@ -340,13 +341,17 @@ function watch() {
 /* ================= joining the console ================= */
 
 export const contactApps = () => [
-  { id: CONTACTS, label: 'Contacts', icon: 'fa-solid fa-address-book', order: 25, page: 'drawn', when: ({ isGM, actor }) => !isGM && !!actor, draw: drawContacts, tasks: playerTasks, news: () => sessionNews, putAway: () => { sessionNews.length = 0; } },
-  { id: CAST, label: 'Cast', icon: 'fa-solid fa-masks-theater', order: 55, page: 'drawn', when: ({ isGM }) => isGM, draw: drawCast, drop: dropped, tasks: gmTasks },
+  { id: CONTACTS, label: 'Contacts', icon: 'fa-solid fa-address-book', order: 25, page: 'drawn', when: ({ isGM, actor }) => !isGM && !!actor, draw: drawContacts, badge: ({ actor }) => freshTalks(actor), tasks: playerTasks, news: () => sessionNews, putAway: () => { sessionNews.length = 0; } },
+  { id: CAST, label: 'Cast', icon: 'fa-solid fa-masks-theater', order: 55, page: 'drawn', when: ({ isGM }) => isGM, draw: drawCast, drop: dropped, tasks: () => [...gmTasks(), ...talkTasks()] },
+  threadApp(),
   { id: 'raven-os-message', label: 'Messages', rail: false, when: ({ isGM }) => isGM, actions: () => [{ id: 'hud', order: 20, icon: 'fa-solid fa-comment-dots', label: 'Message a player', run: () => messageDialog() }] },
 ];
 export function startContacts() {
   Hooks.on('raven-os.contactsChanged', () => { consoleApi.refresh(); watch(); keepSoon(); });
-  speaksAs((personId) => { for (const a of myActors()) { const c = get(personId, a); if (c) return { name: c.name, img: hasPic(c.img) ? c.img : '', open: () => showContact(personId) }; } return null; });
+  // Who a line is from, to this player: a contact with name and face, or an unknown number. Either way they can answer.
+  speaksAs((personId) => { const a = characterOf(game.user); if (!a) return null; const c = get(personId, a); return { name: c?.name ?? 'Unknown number', img: c && hasPic(c.img) ? c.img : '', reply: () => openThread(personId), reading: isReading(personId) }; });
+  wirePeople({ get, cast });
+  wireThreads({ card: (x) => (game.user.isGM ? () => { gm.sel = x.personId; gm.as = ''; return consoleApi.go(CAST); } : x.known ? () => showContact(x.personId) : null) });
   watch(); keepSoon();
 }
 /** Open the console at Contacts (a player) or Cast (a GM), at one person if given. */

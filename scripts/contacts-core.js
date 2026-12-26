@@ -57,10 +57,12 @@ const cleanLink = (l) => ({ state: STATES.includes(l?.state) ? l.state : '', k: 
 /** The GM's links: { personId: { actorId: link } }. */
 export const cleanLinks = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, by]) => [p, Object.fromEntries(Object.entries(obj(by)).filter(([a]) => idOk(a)).map(([a, l]) => [a, cleanLink(l)]))]));
 
+/** One line: what was said, the campaign time, and `w`, a stamp that keeps two people's lines in order (campaign time often stands still). */
+const cleanLine = (m) => ({ t: spoken(m?.t, LIMIT.hello), at: Number.isFinite(m?.at) ? m.at : null, ...(Number.isFinite(m?.w) ? { w: m.w } : {}) });
 /** What people wrote to characters: { personId: { actorId: [{ t, at }] } }, oldest first, the last 20 of each. `at` is campaign time. */
-export const cleanTexts = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, by]) => [p, Object.fromEntries(Object.entries(obj(by)).filter(([a]) => idOk(a)).map(([a, l]) => [a, (Array.isArray(l) ? l : []).map((m) => ({ t: spoken(m?.t, LIMIT.hello), at: Number.isFinite(m?.at) ? m.at : null })).filter((m) => m.t).slice(-20)]))]));
-export function addText(texts, personId, to, t, at = null) {
-  const by = { ...(texts[personId] ?? {}) }; for (const a of to) by[a] = [...(by[a] ?? []), { t, at }];
+export const cleanTexts = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, by]) => [p, Object.fromEntries(Object.entries(obj(by)).filter(([a]) => idOk(a)).map(([a, l]) => [a, (Array.isArray(l) ? l : []).map(cleanLine).filter((m) => m.t).slice(-20)]))]));
+export function addText(texts, personId, to, t, at = null, w = null) {
+  const by = { ...(texts[personId] ?? {}) }; for (const a of to) by[a] = [...(by[a] ?? []), { t, at, ...(w === null ? {} : { w }) }];
   return cleanTexts({ ...texts, [personId]: by });
 }
 
@@ -193,3 +195,17 @@ export function relabel(links, personId, from, to = '') {
   return { ...links, [personId]: Object.fromEntries(Object.entries(by).map(([a, l]) => [a, { ...l, sees: cleanLabels(l.sees.map((t) => (low(t) === low(from) ? to : t))).map((x) => x.t) }])) };
 }
 export const withoutPerson = (links, personId) => { const next = { ...links }; delete next[personId]; return next; };
+
+/* ---------------- two-way: a character writes back ---------------- */
+/** What one character wrote, kept on that character: { personId: [{ t, at, w }] }, oldest first, the last 20 to each. */
+export const cleanSays = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, l]) => [p, (Array.isArray(l) ? l : []).map(cleanLine).filter((m) => m.t).slice(-20)]).filter(([, l]) => l.length));
+/** One conversation, oldest first: [{ t, at, w, me }]. `me`: the character wrote it. */
+export const talkOf = (theirs = [], mine = []) => [...theirs.map((m) => ({ ...m, me: false })), ...mine.map((m) => ({ ...m, me: true }))].map((m, i) => ({ m, i })).sort((a, b) => (a.m.w ?? 0) - (b.m.w ?? 0) || a.i - b.i).map((x) => x.m);
+/** A stamp for the next line. Never earlier than the last one, so a computer whose clock is off can't put an answer above its question. */
+export const nextStamp = (talk, now) => Math.max(now, (talk.at(-1)?.w ?? 0) + 1);
+/** The lines of a character that nobody has answered yet. `done`: up to where a GM said no answer is needed. */
+export function unanswered(talk, done = 0) { const out = []; for (let i = talk.length - 1; i >= 0 && talk[i].me; i--) if ((talk[i].w ?? 0) > done) out.unshift(talk[i]); return out; }
+/** How many lines of theirs came in after `seen`. */
+export const unread = (talk, seen = 0) => talk.filter((m) => !m.me && (m.w ?? 0) > seen).length;
+/** Stamps by key: { key: number }. */
+export const cleanStamps = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([, v]) => Number.isFinite(v)));

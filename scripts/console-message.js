@@ -8,18 +8,21 @@
 const ID = 'raven-os-interface-core', CHANNEL = `module.${ID}`, MOST = 3;
 const waiting = new Map();
 let keep = () => {}, speaker = () => null;
-/** Contacts tells who a person is to this player: { name, img, open }, or null for someone they don't have. */
+/** Contacts tells who a person is to this player: { name, img, reply, reading }, or null when the player has no character to be written to. */
 export function speaksAs(fn) { speaker = fn; }
 
-function card({ text, from, img }) {
+function card({ text, from, img, reply }) {
   let box = document.getElementById('rcn-comms');
   if (!box) { box = document.createElement('div'); box.id = 'rcn-comms'; box.setAttribute('role', 'log'); box.setAttribute('aria-live', 'assertive'); document.body.append(box); }
   const el = document.createElement('div'); el.className = 'rcn-comm';
   const head = document.createElement('b'), line = document.createElement('p'), shut = document.createElement('button');
   head.textContent = from || 'Incoming message'; line.textContent = text;
-  shut.type = 'button'; shut.textContent = 'Got it'; shut.addEventListener('click', () => { el.remove(); if (!box.children.length) box.remove(); });
+  const away = () => { el.remove(); if (!box.children.length) box.remove(); }, does = document.createElement('div'); does.className = 'does';
+  shut.type = 'button'; shut.textContent = 'Got it'; shut.addEventListener('click', away);
+  if (reply) { const back = document.createElement('button'); back.type = 'button'; back.className = 'reply'; back.textContent = 'Reply'; back.addEventListener('click', () => { away(); reply(); }); does.append(back); }
+  does.append(shut);
   if (img) { const face = document.createElement('img'); face.src = img; face.alt = ''; el.classList.add('faced'); el.append(face); }
-  el.append(head, line, shut); box.append(el);
+  el.append(head, line, does); box.append(el);
   while (box.children.length > MOST) box.firstElementChild.remove();
 }
 function receive(data, senderId) {
@@ -29,7 +32,9 @@ function receive(data, senderId) {
   if (senderId && !game.users.get(senderId)?.isGM) return;
   const text = data.text.slice(0, 200);
   const who = typeof data.person === 'string' && data.person ? speaker(data.person) ?? { name: 'Unknown number' } : null;
-  card({ text, from: who?.name, img: who?.img }); keep({ from: who?.name ?? 'GM', text, open: who?.open });
+  // A person's line is kept in the conversation with them, which Home shows by itself. Only what has no conversation is kept here.
+  if (!who?.reading) card({ text, from: who?.name, img: who?.img, reply: who?.reply });
+  if (!who?.reply) keep({ from: who?.name ?? 'GM', text });
   if (data.sender) game.socket.emit(CHANNEL, { kind: 'got', id: data.id, to: [data.sender], by: game.user.id });
 }
 /** Send a line. Resolves to the ids of the users whose browser showed it. */

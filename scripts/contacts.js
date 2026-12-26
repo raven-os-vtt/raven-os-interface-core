@@ -5,6 +5,7 @@
  *
  * The rules are in contacts-core.js. This file is where things are kept in a Foundry world, and who may write what.
  *   - The cast, who knows whom, and the GM's notes: three world settings (`people`, `links`, `castNotes`), and what people wrote to a character in a fourth (`texts`). Only a GM can write them.
+ *   - What a character writes back: a flag on that character (`says`), so it needs no GM online. How far a GM is done with it: a fifth setting (`textsDone`).
  *   - What a player does: a flag on their own character (`flags.raven-os-interface-core.contacts`). A player can write
  *     that with no GM online, so going to meet someone and giving a name to a crewmate never wait for a GM.
  *     What a character came to know that way is written into `links` by a GM's browser as soon as one sees it
@@ -16,10 +17,10 @@
  * Foundry sends world settings and every actor to every browser, so this is not secrecy against someone who reads
  * the data from the browser's console.
  */
-import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, keep as keepLinks, cleanTexts, addText, WORDS, TYPES, LIMIT } from './contacts-core.js';
+import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, keep as keepLinks, cleanTexts, addText, cleanSays, talkOf, nextStamp, unanswered, unread, cleanStamps, WORDS, TYPES, LIMIT } from './contacts-core.js';
 import { list as crewList } from './crews.js';
 
-const ID = 'raven-os-interface-core', FLAG = 'contacts';
+const ID = 'raven-os-interface-core', FLAG = 'contacts', SAYS = 'says';
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const setting = (key) => { try { return obj(game.settings.get(ID, key)); } catch { return {}; } };
 const low = (t) => String(t).toLowerCase();
@@ -29,7 +30,8 @@ let cache = null, soon = null;
 function changed() { cache = null; clearTimeout(soon); soon = setTimeout(() => Hooks.callAll('raven-os.contactsChanged'), 120); }
 
 export function registerContacts() {
-  for (const key of ['people', 'links', 'castNotes', 'texts']) game.settings.register(ID, key, { scope: 'world', config: false, type: Object, default: {}, onChange: changed });
+  game.settings.register(ID, 'mail', { scope: 'user', config: false, type: Object, default: {}, onChange: changed });
+  for (const key of ['people', 'links', 'castNotes', 'texts', 'textsDone']) game.settings.register(ID, key, { scope: 'world', config: false, type: Object, default: {}, onChange: changed });
   Hooks.on('updateActor', (a, c) => { if (c?.flags?.[ID] !== undefined || c?.name !== undefined || c?.img !== undefined || c?.ownership !== undefined) changed(); });
   Hooks.on('createActor', changed); Hooks.on('deleteActor', changed);
   Hooks.on('raven-os.crewsChanged', changed);
@@ -69,8 +71,44 @@ export function of(actor) {
 export const get = (personId, actor) => of(actor).find((c) => c.id === personId) ?? null;
 /** Does this character know this person? Only answered for a character the user may see. */
 export function knows(actor, personId) { const a = actorOf(actor); return mayRead(a) && !!picture().knows[personId]?.[a.id]; }
-/** What this person wrote to this character, newest first: [{ t, at }]. Only for a contact they have. */
-export function textsFrom(personId, actor) { const a = actorOf(actor); return a && knows(a, personId) ? [...(cleanTexts(setting('texts'))[personId]?.[a.id] ?? [])].reverse() : []; }
+/* ---------------- conversations ---------------- */
+const saysOf = (a) => cleanSays(a?.flags?.[ID]?.[SAYS]);
+/** What a person and a character wrote to each other, oldest first: [{ t, at, w, me }], `me` for the character's lines. Only for a character this user may see. */
+export function talk(personId, actor) { const a = actorOf(actor); return mayRead(a) ? talkOf(cleanTexts(setting('texts'))[personId]?.[a.id], saysOf(a)[personId]) : []; }
+const lastOf = (t) => t.at(-1)?.w ?? 0, marks = () => { try { const m = obj(game.settings.get(ID, 'mail')); return { seen: cleanStamps(m.seen), away: cleanStamps(m.away) }; } catch { return { seen: {}, away: {} }; } };
+/**
+ * A character's conversations, the latest first: [{ personId, name, img, known, gone, talk, fresh, away }]. Somebody who is not a contact
+ * is an unknown number, and stays one. `fresh`: lines this user has not looked at. `away`: taken off Home, and quiet since.
+ */
+export function talksOf(actor) {
+  const a = actorOf(actor); if (!mayRead(a)) return [];
+  const p = picture(), texts = cleanTexts(setting('texts')), says = saysOf(a), m = marks();
+  return [...new Set([...Object.keys(texts).filter((id) => texts[id][a.id]?.length), ...Object.keys(says)])].filter((id) => p.people[id]).map((id) => {
+    const c = get(id, a), t = talkOf(texts[id]?.[a.id], says[id]), key = `${a.id}:${id}`;
+    return { personId: id, actorId: a.id, name: c?.name ?? 'Unknown number', img: c?.img ?? '', labels: c?.labels ?? [], word: c?.word ?? '', known: !!c, gone: !!p.people[id].retired, talk: t, fresh: unread(t, m.seen[key]), away: lastOf(t) <= (m.away[key] ?? -1) };
+  }).filter((x) => x.talk.length).sort((x, y) => lastOf(y.talk) - lastOf(x.talk));
+}
+/** GM: every conversation in the world, the latest first: [{ personId, actorId, name, img, talk, open }]. `open`: the character's lines nobody has answered. */
+export function allTalks() {
+  if (!game.user.isGM) return [];
+  const p = picture(), texts = cleanTexts(setting('texts')), done = obj(setting('textsDone')), away = marks().away, out = [];
+  for (const { actor } of characters()) { const says = saysOf(actor);
+    for (const id of new Set([...Object.keys(texts).filter((x) => texts[x][actor.id]?.length), ...Object.keys(says)])) { const person = p.people[id]; if (!person) continue;
+      const t = talkOf(texts[id]?.[actor.id], says[id]); if (t.length) out.push({ personId: id, actorId: actor.id, name: person.name, img: shown(person).img, labels: person.labels.map((l) => l.t), word: '', known: true, gone: person.retired, talk: t, open: unanswered(t, Number(obj(done[id])[actor.id]) || 0), away: lastOf(t) <= (away[`${actor.id}:${id}`] ?? -1) }); } }
+  return out.sort((x, y) => lastOf(y.talk) - lastOf(x.talk));
+}
+/** This user looked at a conversation (`seen`), or took it off Home until something new is said (`away`). */
+export async function markTalks(kind, list) { const m = marks(); for (const x of list) m[kind][`${x.actorId}:${x.personId}`] = lastOf(x.talk); await game.settings.set(ID, 'mail', m); }
+/** A character writes to somebody whose number they have, or who wrote to them first. It needs no GM online. */
+export async function say(personId, actor, t) {
+  const a = actorOf(actor); if (!a || game.user.isGM || !a.testUserPermission(game.user, 'OWNER')) throw new Error('You can only write as your own character.');
+  const person = picture().people[personId], before = talk(personId, a); if (!person || person.retired) throw new Error('That number is out of service.');
+  if (!knows(a, personId) && !before.some((m) => !m.me)) throw new Error('You do not have that number.');
+  const next = cleanSays({ [personId]: [...(saysOf(a)[personId] ?? []), { t, at: today(), w: nextStamp(before, now()) }] })[personId] ?? []; if (!String(t ?? '').trim()) return false;
+  await a.update({ [`flags.${ID}.${SAYS}.${personId}`]: next }, { render: false }); cache = null; return true;
+}
+/** GM: what a character wrote to this person wants no answer. */
+export async function noAnswer(personId, actorId) { gm(); return inTurn(() => { const d = obj(setting('textsDone')); return write('textsDone', { ...d, [personId]: { ...obj(d[personId]), [actorId]: lastOf(talk(personId, actorId)) } }); }); }
 /** People who want to meet this character: [{ personId, k, line, via, viaName, mode, asked, at }]. Who it is stays unsaid until they go. */
 export function pending(actor) {
   const a = actorOf(actor); if (!mayRead(a)) return [];
@@ -146,7 +184,7 @@ export async function remove(id) {
   });
 }
 /** Keep a line this person wrote to these characters. Showing it on a screen is console-message.js. */
-export async function keepText(personId, to, t) { gm(); return inTurn(() => write('texts', addText(cleanTexts(setting('texts')), personId, to, t, today()))); }
+export async function keepText(personId, to, t) { gm(); return inTurn(() => { const w = Math.max(now(), ...to.map((a) => nextStamp(talk(personId, a), 0))); return write('texts', addText(cleanTexts(setting('texts')), personId, to, t, today(), w)); }); }
 export async function note(id, text) { gm(); return inTurn(() => write('castNotes', { ...setting('castNotes'), [id]: String(text ?? '').slice(0, LIMIT.note) })); }
 
 const links = () => cleanLinks(setting('links'));
@@ -224,6 +262,6 @@ export async function pass({ personId, to = [], actor }) {
   cache = null; return list.length;
 }
 
-export const contactsApi = Object.freeze({ version: 1, words: WORDS, types: TYPES, of, get, knows, pending, characters, cast, preview, labels, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass,
+export const contactsApi = Object.freeze({ version: 1, words: WORDS, types: TYPES, of, get, knows, pending, characters, cast, preview, labels, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass, talk, say,
   actions: Object.freeze({ register: registerActions }) });
 export { cleanLabels };

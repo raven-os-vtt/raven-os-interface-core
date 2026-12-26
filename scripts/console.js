@@ -12,17 +12,17 @@
  * On a second screen (the PopOut! module) the console takes its docked windows along: their elements move into that page
  * with it, and so do the small dialogs that a click there opens. Closing or popping in brings everything back.
  */
-import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, filled, feedWhen, feedTone } from './console-core.js';
+import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, filled, feedWhen, feedTone, skyEffect, cleanTabs, sortTabs, moveTab } from './console-core.js';
 import { builtIns, people, first, characterOf } from './console-apps.js';
 import { dayNames, month, notesOn, today, comingUp, calendarTools, weatherSources, longDate, moveTime, setTime, undoTime, STEPS, canNote, addNote, removeNote } from './console-calendar.js';
 import { ofUser, ofActor } from './crews.js';
 import { startMessages } from './console-message.js';
-import { registerFeed, feed, post, unpost, postDialog } from './console-feed.js';
+import { registerFeed, feed, post, unpost, postDialog, generate } from './console-feed.js';
 
 const ID = 'raven-os-interface-core', KEEP = 20, SMALL = 10;
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
 const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
-const HQ_APP = 'raven-crew-hq', CREW_PAGE = 'raven-os-crew', CALENDAR = 'raven-os-calendar';
+const HQ_APP = 'raven-crew-hq', CREW_PAGE = 'raven-os-crew', CALENDAR = 'raven-os-calendar', TABS = 'raven-os-tabs';
 const apps = new Map();
 const messages = [];
 let app = null, hudBtn = null, hudBox = null, warned = new Set();
@@ -40,6 +40,8 @@ function ask(a, part, ctx, or) {
   }
 }
 const active = (ctx) => [...apps.values()].filter((a) => ask(a, 'when', ctx, typeof a.when !== 'function')).sort((a, b) => (a.order ?? 500) - (b.order ?? 500));
+/** What waits, by app: rows that need the user, and what an app counts by itself (`badge`: unread messages). */
+function countAll(list, ctx, rows) { const n = countNeeds(rows); for (const a of list) { const b = Number(ask(a, 'badge', ctx, 0)); if (b > 0) n.set(a.id, (n.get(a.id) ?? 0) + b); } return n; }
 const rowsOf = (list, ctx) => list.flatMap((a) => ask(a, 'tasks', ctx, []).map((r) => cleanRow(a.id, r)).filter(Boolean));
 
 function register(def) {
@@ -118,7 +120,7 @@ class RavenConsole extends ApplicationV2 {
 
   async _renderHTML() {
     this.runs.clear(); this.fields.clear();
-    const ctx = context(), list = active(ctx), rows = rowsOf(list, ctx), counts = countNeeds(rows), sorted = arrange(rows, ctx.actor?.id);
+    const ctx = context(), list = active(ctx), rows = rowsOf(list, ctx), counts = countAll(list, ctx, rows), sorted = arrange(rows, ctx.actor?.id);
     if (this.page && !this.page.win && !list.some((a) => a.id === this.page.app)) this.page = null;
     const mine = this.page && !this.page.win ? apps.get(this.page.app) : null, own = mine?.page ?? null;
     const [main, side] = this.#beside(ctx) ? ['', this.#crewSide(ctx, list)] : this.page?.win ? ['', ''] : typeof mine?.draw === 'function' ? this.#drawn(mine, ctx) : own === 'crew' ? this.#crewPage(ctx, list) : own === 'calendar' ? this.#calendarPage(ctx, list) : [ctx.isGM ? this.#gmMain(ctx, list, sorted) : this.#playerMain(ctx, list, sorted), this.#side(ctx, list)];
@@ -135,6 +137,8 @@ class RavenConsole extends ApplicationV2 {
       for (const type of ['input', 'change']) root.addEventListener(type, (ev) => this.#typed(ev));
       root.addEventListener('dragover', (ev) => { if (this.#dropsOn()) ev.preventDefault(); }); root.addEventListener('drop', (ev) => this.#dropped(ev));
       this.#watch?.disconnect(); this.#watch = new ResizeObserver(() => this.#glue()); this.#watch.observe(root.querySelector('.rcn-slot')); // it also sees changes in a popped-out page
+      root.addEventListener('keydown', (ev) => { const f = ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing ? ev.target?.closest?.('[data-enter]') : null; if (!f) return; ev.preventDefault(); root.querySelector(`[data-run="${CSS.escape(f.dataset.enter)}"]`)?.click(); });
+      this.#dragTabs(root);
       const sheet = (ev) => { if (!ev.target?.closest?.('[data-sheet]')) return; ev.preventDefault(); context().actor?.sheet.render(true); };
       root.addEventListener('dblclick', sheet); root.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') sheet(ev); });
     }
@@ -146,6 +150,7 @@ class RavenConsole extends ApplicationV2 {
       root.querySelector(`[data-part="${part}"]`).innerHTML = html; this.shown[part] = html;
     }
     if (focus && !root.contains(at())) root.querySelector(`[data-run="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+    const first_ = root.querySelector('[data-focus]'); if (first_) { first_.removeAttribute('data-focus'); first_.focus({ preventScroll: true }); }
     if (typing && !root.contains(at())) { const el = root.querySelector(`[data-field="${CSS.escape(typing.key)}"]`); if (el) { if (typing.text !== null) el.value = typing.text; el.focus({ preventScroll: true }); try { if (typing.from !== null) el.setSelectionRange(typing.from, typing.to); } catch { /* not a text field */ } } }
     root.dataset.page = this.page && !this.page.win ? this.page.app : '';
     root.classList.toggle('folded', folded()); root.classList.toggle('paged', !!this.page); root.classList.toggle('docked', !!this.page?.win); root.classList.toggle('beside', this.#beside(context()));
@@ -168,8 +173,19 @@ class RavenConsole extends ApplicationV2 {
       mark = crew?.name ?? 'No crew'; who = a?.name ?? game.user.name; sub = a ? role || 'No role set' : 'You have no character yet. Ask your GM to assign one.';
       if (a) { sheet = ` data-sheet tabindex="0" title="Double-click for ${esc(a.name)}'s sheet"`; face = `<img class="rcn-face" src="${esc(a.img)}" alt="" data-sheet title="Double-click for ${esc(a.name)}'s sheet">`; }
     }
-    return `<div class="rcn-sky">${skySVG({ phase, kind: weather?.kind })}</div><div class="rcn-shade"></div><div class="rcn-id">${face}<div class="rcn-who"><div class="rcn-mark">${esc(mark)}</div><h1${sheet}>${esc(who)}</h1><p>${esc(sub)}</p>
+    return `<div class="rcn-sky">${skySVG({ phase, kind: weather?.kind, effect: skyEffect(weather?.name) })}</div><div class="rcn-shade"></div><div class="rcn-id">${face}<div class="rcn-who"><div class="rcn-mark">${esc(mark)}</div><h1${sheet}>${esc(who)}</h1><p>${esc(sub)}</p>
       <p class="rcn-need${needs.length ? ' on' : ''}">${esc(need)}${ctx.isGM && !needs.length ? '. The rest runs by itself.' : ''}</p></div>${box}</div>`;
+  }
+
+  /** A tab can be dragged to another place in the rail. The same with buttons, for a keyboard: the page "Edit tabs". */
+  #dragTabs(root) {
+    let held = null; const row = (ev) => ev.target?.closest?.('[data-tab]'), clean = () => { for (const el of root.querySelectorAll('.rcn-navrow.above, .rcn-navrow.below, .rcn-navrow.held')) el.classList.remove('above', 'below', 'held'); };
+    const under = (ev, el) => { const b = el.getBoundingClientRect(); return ev.clientY > b.top + b.height / 2; };
+    root.addEventListener('dragstart', (ev) => { const el = row(ev); if (!el) return; held = el.dataset.tab; el.classList.add('held'); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', ''); });
+    root.addEventListener('dragover', (ev) => { const el = held && row(ev); if (!el) return; ev.preventDefault(); clean(); if (el.dataset.tab !== held) el.classList.add(under(ev, el) ? 'below' : 'above'); });
+    root.addEventListener('drop', (ev) => { const el = held && row(ev), id = held; if (!el) return; ev.preventDefault(); ev.stopImmediatePropagation(); clean(); held = null; if (el.dataset.tab === id) return;
+      const ids = movable().map((a) => a.id).filter((x) => x !== id), i = ids.indexOf(el.dataset.tab) + (under(ev, el) ? 1 : 0); putTab(id, ids[i] ?? null).catch((e) => console.error(`${ID} | tabs`, e)); });
+    root.addEventListener('dragend', () => { held = null; clean(); });
   }
 
   /** The app on screen now, as the rail names it. null is Home. */
@@ -177,11 +193,11 @@ class RavenConsole extends ApplicationV2 {
   /** Go to an app, as its line in the rail does. */
   visit(id) { const ctx = context(), a = active(ctx).find((x) => x.id === id); if (!a) return null; this.clicked = Date.now(); this.expect(); return a.page ? this.go(a.id) : this.#opener(a, () => this.#open(a, ctx))(); }
   #rail(ctx, list, counts) {
-    const here = this.here(ctx);
+    const here = this.here(ctx), tabs = myTabs();
     const pins = strip()?.register ? quickIds(ctx, list) : null;
     const pin = (a) => { if (!pins) return ''; const on = pins.includes(a.id); return this.#button(`pin:${a.id}`, () => pinQuick(a), `rcn-pin${on ? ' on' : ''}`, '<i class="fa-solid fa-thumbtack" aria-hidden="true"></i>', `aria-pressed="${on}" aria-label="${esc(a.label)} under the RAVEN//OS button" title="${on ? 'Take it off the row under the RAVEN//OS button' : 'Put it under the RAVEN//OS button'}"`); };
-    const item = (a) => { const n = counts.get(a.id); return `<div class="rcn-navrow">${this.#button(`app:${a.id}`, a.page ? () => this.go(a.id) : this.#opener(a, () => this.#open(a, ctx)), `rcn-nav${here === a.id ? ' here' : ''}`, `<i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i><span>${esc(a.label)}</span>${n ? `<em>${n}</em>` : ''}`, `aria-label="${esc(a.label)}${n ? `, ${n} waiting for you` : ''}" title="${esc(a.label)}"${here === a.id ? ' aria-current="page"' : ''}`)}${pin(a)}</div>`; };
-    const rail = list.filter((a) => inRail(a, ctx));
+    const item = (a) => { const n = counts.get(a.id); const tint = tabs.colours[a.id]; return `<div class="rcn-navrow"${a.bottom ? '' : ` draggable="true" data-tab="${esc(a.id)}"`}>${this.#button(`app:${a.id}`, a.page ? () => this.go(a.id) : this.#opener(a, () => this.#open(a, ctx)), `rcn-nav${here === a.id ? ' here' : ''}${tint ? ' tinted' : ''}`, `<i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i><span>${esc(a.label)}</span>${n ? `<em>${n}</em>` : ''}`, `aria-label="${esc(a.label)}${n ? `, ${n} waiting for you` : ''}" title="${esc(a.label)}"${tint ? ` style="--tab:${tint}"` : ''}${here === a.id ? ' aria-current="page"' : ''}`)}${pin(a)}</div>`; };
+    const rail = inOrder(list.filter((a) => inRail(a, ctx)));
     return `${this.#button('home', () => this.home(), `rcn-nav${here ? '' : ' here'}`, '<i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span>', `aria-label="Home" title="Home"${here ? '' : ' aria-current="page"'}`)}${rail.filter((a) => !a.bottom).map(item).join('')}<div class="rcn-gap"></div>${rail.filter((a) => a.bottom).map(item).join('')}
       <button type="button" class="rcn-nav quiet" data-action="fold" aria-label="${folded() ? 'Show names' : 'Icons only'}" title="${folded() ? 'Show names' : 'Icons only'}"><i class="fa-solid ${folded() ? 'fa-angles-right' : 'fa-angles-left'}" aria-hidden="true"></i><span>Icons only</span></button>`;
   }
@@ -230,7 +246,7 @@ class RavenConsole extends ApplicationV2 {
     const has = (m, tag) => m.facts.some((f) => f.tag === tag);
     const crews = this.#crews(ctx, list).map((s) => {
       const who = (l) => names(l.map((m) => first(m.actor.name)), 4), on = s.members.filter((m) => m.user.active), base = s.members.filter((m) => has(m, 'base')), stuck = s.members.filter((m) => m.facts.some((f) => f.pressing)), idle = s.members.filter((m) => has(m, 'downtime'));
-      const lines = [['Online', on, 'nobody'], ['Has something to do', stuck], ['In the base', base], ['Downtime to spend', idle]].filter(([, l, none]) => l.length || none).map(([t, l, none]) => `<div class="${t === 'Has something to do' ? 'hot' : ''}"><dt>${t}</dt><dd>${esc(l.length ? who(l) : none)}</dd></div>`).join('');
+      const lines = [['Online', on, 'good', 'nobody'], ['Has something to do', stuck, 'hot'], ['Downtime to spend', idle, 'time'], ['In the base', base, 'base']].filter(([, l, , none]) => l.length || none).map(([t, l, tone, none]) => `<div class="${l.length ? tone : ''}"><dt>${t}</dt><dd>${esc(l.length ? who(l) : none)}</dd></div>`).join('');
       return this.#button(`crew:${s.name}`, () => this.go(CREW_PAGE), 'rcn-glance', `<b>${esc(s.name || 'The players')}</b><dl>${lines}</dl>`);
     }).join('');
     const soon = comingUp(14, 5, (y, m, d) => this.#datesOn(ctx, list, y, m, d));
@@ -248,7 +264,7 @@ class RavenConsole extends ApplicationV2 {
   }
   /** What a drawn page gets: buttons and fields that the console wires up, and a way to ask for a redraw. */
   #tools() {
-    return { esc, button: (key, run, cls, inner, attrs = '') => this.#button(key, run, cls, inner, attrs), field: (key, fn) => { this.fields.set(String(key), fn); return `data-field="${esc(key)}"`; }, redraw: () => this.render(), say: (t) => { this.status = String(t ?? ''); } };
+    return { esc, button: (key, run, cls, inner, attrs = '') => this.#button(key, run, cls, inner, attrs), field: (key, fn) => { this.fields.set(String(key), fn); return `data-field="${esc(key)}"`; }, redraw: () => this.render(), clear: (key) => { const el = this.element?.querySelector(`[data-field="${CSS.escape(String(key))}"]`); if (el) { el.value = ''; el.defaultValue = ''; } }, say: (t) => { this.status = String(t ?? ''); } };
   }
   /**
    * A window that opens from a click here would show for a moment at its own place before the console has it: on a second screen that
@@ -328,15 +344,18 @@ class RavenConsole extends ApplicationV2 {
   #city(ctx) {
     const now = Number(game.time?.worldTime) || 0, clock = clockOf(now), weather = weatherNow(weatherSources(), clock), lines = feed();
     const all = [...(weather ? [{ id: 'weather', tag: 'Weather', text: `${weather.name} over Night City.`, at: null }] : []), ...lines];
-    const shut = shutParts().includes('city'), post_ = ctx.isGM ? this.#button('feed:post', () => postDialog(), 'ros-mini', 'Post…', 'title="Add a line everyone sees"') : '';
+    const shut = shutParts().includes('city'), acts = ctx.isGM ? `<div class="rcn-feedacts">${this.#button('feed:post', () => postDialog(), 'rcn-act small', '<i class="fa-solid fa-pen" aria-hidden="true"></i><span>Post…</span>', 'title="Write a line everyone sees"')}${this.#button('feed:make', () => generate(), 'rcn-act small', '<i class="fa-solid fa-dice" aria-hidden="true"></i><span>Generate</span>', 'title="Make a line up and post it. Take it off with the × if you do not like it."')}</div>` : '';
     const line = (l) => `<div class="rcn-feed t-${feedTone(l.tag)}"><small>${esc(l.tag)}${l.at ? ` · ${esc(feedWhen(l.at, now))}` : ''}</small><p>${esc(l.text)}</p>${ctx.isGM && l.id !== 'weather' ? this.#button(`feed:x:${l.id}`, async () => { await unpost(l.id); return 'Taken off Night City today.'; }, 'rcn-x', '<i class="fa-solid fa-xmark" aria-hidden="true"></i>', `aria-label="Take this line off" title="Take this line off"`) : ''}</div>`;
     if (!all.length && !ctx.isGM) return '';
-    return `<section class="city">${this.#foldHead('city', 'Night City today', '', all.length, post_)}${shut ? '' : all.map(line).join('') || '<p class="ros-empty">Nothing yet. Post a headline or a rumour for the players.</p>'}</section>`;
+    return `<section class="city">${this.#foldHead('city', 'Night City today', 'amber', all.length)}${shut ? '' : acts}${shut ? '' : all.map(line).join('') || '<p class="ros-empty">Nothing yet. Post a headline or a rumour for the players.</p>'}</section>`;
   }
+  /** Messages: conversations with people first (an app's `mail`), then lines that only this session knows. */
   #side(ctx, list) {
-    const shut = shutParts().includes('mail');
-    const mail = messages.length ? messages.map((m) => `<div class="rcn-msg${m.mine ? ' mine' : ''}"><div class="who">${m.img ? `<img src="${esc(m.img)}" alt="">` : ''}<b>${esc(m.mine ? 'You' : m.from)}</b><small>${esc(m.at)}</small></div>${this.#button(`msg:${m.key}`, () => m.open?.(), `ros-bubble${m.mine ? ' mine' : ''}`, esc(m.text))}</div>`).join('') : '<p class="ros-empty">No messages since you came in.</p>';
-    return `${this.#city(ctx)}<section class="mail">${this.#foldHead('mail', 'Messages', 'cyan', messages.length, messages.length ? '<button type="button" class="ros-mini" data-action="forget">Clear</button>' : '')}${shut ? '' : mail}</section>
+    const shut = shutParts().includes('mail'), talks = list.flatMap((a) => ask(a, 'mail', ctx, []).map((t) => ({ ...t, key: `mail:${a.id}:${t.id}` })));
+    const talk = (t) => `<div class="rcn-msg${t.fresh ? ' fresh' : ''}">${this.#button(`${t.key}:who`, t.open, 'who', `${t.face}<b>${esc(t.name)}</b>${t.fresh ? `<em>${t.fresh} new</em>` : ''}<small>${esc(t.when)}</small>`, `title="Open the conversation"`)}${t.lines.map((l, i) => this.#button(`${t.key}:${i}`, t.open, `ros-bubble${l.mine ? ' mine' : ''}`, esc(l.text))).join('')}${t.can ? this.#button(`${t.key}:reply`, t.open, 'ros-mini reply', '<i class="fa-solid fa-reply" aria-hidden="true"></i> Reply') : ''}</div>`;
+    const line = (m) => `<div class="rcn-msg${m.mine ? ' mine' : ''}"><div class="who">${m.img ? `<span class="rcn-av"><img src="${esc(m.img)}" alt=""></span>` : ''}<b>${esc(m.mine ? 'You' : m.from)}</b><small>${esc(m.at)}</small></div>${this.#button(`msg:${m.key}`, () => m.open?.(), `ros-bubble${m.mine ? ' mine' : ''}`, esc(m.text))}</div>`;
+    const n = talks.length + messages.length, all = n ? talks.map(talk).join('') + messages.map(line).join('') : '<p class="ros-empty">No messages.</p>';
+    return `${this.#city(ctx)}<section class="mail">${this.#foldHead('mail', 'Messages', 'cyan', n, n ? '<button type="button" class="ros-mini" data-action="forget" title="Take these off Home. What contacts wrote stays in Contacts.">Clear</button>' : '')}${shut ? '' : all}</section>
       ${ctx.isGM ? '' : this.#cards(ctx, list)}`;
   }
   /** What a GM can set off. `place` says on which page it sits. Without a title: a row of buttons, for the top of a page. */
@@ -479,7 +498,21 @@ class RavenConsole extends ApplicationV2 {
     if (/^(time:|cal:add|drop:)/.test(key)) for (const ms of [50, 500]) setTimeout(() => { if (this.rendered && !this.minimized && !this.out) this.bringToFront(); }, ms);
   }
   static async #fold() { await game.settings.set(ID, 'console-folded', !folded()); this.render(); }
-  static #forget() { messages.length = 0; this.render(); }
+  static async #forget() { messages.length = 0; const ctx = context(); for (const a of active(ctx)) await ask(a, 'clearMail', ctx, null); this.render(); }
+}
+/** The page "Edit tabs": every tab with its place, its colour and its pin. */
+const SWATCH = Object.freeze([['Cyan', '#5ef6ff'], ['Yellow', '#fcee0a'], ['Green', '#3fffa8'], ['Amber', '#ffa940'], ['Purple', '#c79bff'], ['Red', '#ff4655']]);
+function drawTabs(ctx, ui) {
+  const list = movable(ctx), { colours, order } = myTabs(), pins = strip()?.register ? quickIds(ctx) : null;
+  const paint = (id, c) => saveTabs((t) => { const next = { ...t.colours }; if (c) next[id] = c; else delete next[id]; return { colours: next }; });
+  const row = (a, i) => { const c = colours[a.id], own = c && !SWATCH.some(([, h]) => h === c);
+    return `<div class="rcn-tabrow"${c ? ` style="--tab:${c}"` : ''}><div class="move">${ui.button(`up:${a.id}`, () => putTab(a.id, list[i - 1].id), 'rcn-mv', '<i class="fa-solid fa-chevron-up" aria-hidden="true"></i>', `aria-label="Move ${esc(a.label)} up" title="Up"${i ? '' : ' disabled'}`)}${ui.button(`down:${a.id}`, () => putTab(a.id, list[i + 2]?.id ?? null), 'rcn-mv', '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>', `aria-label="Move ${esc(a.label)} down" title="Down"${i < list.length - 1 ? '' : ' disabled'}`)}</div>
+      <i class="ic ${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i><b>${esc(a.label)}</b>
+      <div class="sw" role="group" aria-label="Colour of ${esc(a.label)}">${ui.button(`c:${a.id}:`, () => paint(a.id, null), `rcn-sw plain${c ? '' : ' on'}`, '', `title="The console's own colour" aria-label="The console's own colour" aria-pressed="${!c}"`)}${SWATCH.map(([n, h]) => ui.button(`c:${a.id}:${h}`, () => paint(a.id, h), `rcn-sw${c === h ? ' on' : ''}`, '', `style="--sw:${h}" title="${n}" aria-label="${n}" aria-pressed="${c === h}"`)).join('')}<label class="rcn-sw own${own ? ' on' : ''}" title="Any other colour"${own ? ` style="--sw:${c}"` : ''}><input type="color" value="${c ?? '#5ef6ff'}" aria-label="Any other colour for ${esc(a.label)}" ${ui.field(`c:${a.id}`, (v) => paint(a.id, v).then(() => undefined))}></label></div>
+      ${pins ? ui.button(`p:${a.id}`, () => pinQuick(a), `ros-mini${pins.includes(a.id) ? ' cyan' : ''}`, `<i class="fa-solid fa-thumbtack" aria-hidden="true"></i> ${pins.includes(a.id) ? 'Pinned' : 'Pin'}`, `aria-pressed="${pins.includes(a.id)}" title="Under the RAVEN//OS button"`) : ''}</div>`; };
+  const changed = order.length || Object.keys(colours).length;
+  return [`<section><h2 class="ros-hd cyan">Your tabs</h2><p class="ros-note">Only for you, on every computer you sign in from. You can also drag a tab up or down on the left. Pinned tabs under the RAVEN//OS button follow this order and these colours.</p>${list.map(row).join('')}</section>
+    ${changed ? ui.button('reset', async () => { await saveTabs(() => ({ order: [], colours: {} })); return 'Your tabs are back to how they came.'; }, 'ros-btn small rcn-reset', 'Back to how they came') : ''}`, ''];
 }
 /** The app whose window this is. Two apps can share one (Deals and Merchants): `showing` says which it is right now. */
 const dockApp = (id, ctx) => active(ctx).find((a) => (typeof a.dock === 'function' ? ask(a, 'dock', ctx, null) : a.dock) === id && ask(a, 'showing', ctx, true)) ?? null;
@@ -492,13 +525,22 @@ async function foldPart(id) { const now = shutParts(); await game.settings.set(I
 /* ---------------- Ways in ---------------- */
 const strip = () => (game.modules.get('pneuma-crewtools')?.active ? game.modules.get('pneuma-crewtools').api?.hudShortcuts : null);
 /* The row under the RAVEN//OS button: up to five apps of your own choice, one click away. Picked with the pins in the rail. */
+/** The user's own order and colours for the tabs. */
+const myTabs = () => { try { return cleanTabs(game.settings.get(ID, 'console-tabs')); } catch { return cleanTabs(null); } };
+const inOrder = (list) => { const by = new Map(list.map((a) => [a.id, a])); return sortTabs([...by.keys()], myTabs().order).map((id) => by.get(id)); };
+const saveTabs = (change) => { const t = myTabs(); return game.settings.set(ID, 'console-tabs', cleanTabs({ ...t, ...change(t) })); };
+/** The tabs that can be moved, as they stand now. */
+const movable = (ctx = context()) => inOrder(active(ctx).filter((a) => inRail(a, ctx) && !a.bottom));
+/** Put a tab before another one, or at the end. Tabs that are not there now (a module that is off) are remembered after them. */
+const putTab = (id, before) => { const all = sortTabs(movable().map((a) => a.id), myTabs().order), kept = myTabs().order.filter((x) => !all.includes(x)); return saveTabs(() => ({ order: [...moveTab(all, id, before), ...kept] })); };
 const QUICK = 5, FIRST = Object.freeze({ gm: ['raven-os-fixer', 'raven-os-fixer-gigs', CREW_PAGE, 'pneuma-crewtools-payouts', CALENDAR], player: [HQ_APP, 'raven-os-fixer', 'cpr-loadout-manager', 'raven-os-fixer-gigs', CALENDAR] });
 const inRail = (a, ctx) => (typeof a.rail === 'function' ? ask(a, 'rail', ctx, true) : a.rail) !== false && (a.page || typeof a.open === 'function');
 /** Their ids, only those that are there now. Nothing chosen yet: a first set. */
 function quickIds(ctx, list = active(ctx)) {
   let own; try { own = game.settings.get(ID, 'console-quick'); } catch { own = ''; }
   const ids = own ? own.split(',') : FIRST[ctx.isGM ? 'gm' : 'player'];
-  return ids.filter((id) => list.some((a) => a.id === id && inRail(a, ctx))).slice(0, QUICK);
+  const there = ids.filter((id) => list.some((a) => a.id === id && inRail(a, ctx))).slice(0, QUICK);
+  return inOrder(list.filter((a) => there.includes(a.id))).map((a) => a.id); // in the order of the tabs
 }
 async function pinQuick(a) {
   const ids = quickIds(context()), on = ids.includes(a.id);
@@ -516,11 +558,11 @@ async function openQuick(id) {
 }
 function paintButton() {
   if (!hudBtn) return;
-  const ctx = context(), list = active(ctx), counts = countNeeds(rowsOf(list, ctx)), n = [...counts.values()].reduce((a, b) => a + b, 0);
+  const ctx = context(), list = active(ctx), counts = countAll(list, ctx, rowsOf(list, ctx)), n = [...counts.values()].reduce((a, b) => a + b, 0);
   hudBtn.innerHTML = `<i class="fa-solid fa-crow" aria-hidden="true"></i><span>RAVEN<b>//</b>OS</span>${n ? `<em>${n}</em>` : ''}`;
   hudBtn.title = n ? `RAVEN//OS console: ${plural(n, 'thing')} ${n === 1 ? 'needs' : 'need'} you` : 'RAVEN//OS console';
   hudBtn.classList.toggle('calls', n > 0);
-  const row = hudBox.querySelector('.rcn-quick'), html = quickIds(ctx, list).map((id) => { const a = apps.get(id), c = counts.get(id) ?? 0, t = `${a.label}${c ? `, ${c} waiting for you` : ''}`; return `<button type="button" data-quick="${esc(id)}" class="${c ? 'calls' : ''}" title="${esc(t)}" aria-label="${esc(t)}"><i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i></button>`; }).join('');
+  const { colours } = myTabs(), row = hudBox.querySelector('.rcn-quick'), html = quickIds(ctx, list).map((id) => { const a = apps.get(id), c = counts.get(id) ?? 0, t = `${a.label}${c ? `, ${c} waiting for you` : ''}`; return `<button type="button" data-quick="${esc(id)}" class="${c ? 'calls' : ''}${colours[id] ? ' tinted' : ''}"${colours[id] ? ` style="--tab:${colours[id]}"` : ''} title="${esc(t)}" aria-label="${esc(t)}"><i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i></button>`; }).join('');
   if (row.dataset.html !== html) { row.innerHTML = html; row.dataset.html = html; } row.hidden = !html;
 }
 function addButton() {
@@ -542,10 +584,12 @@ export function registerConsole(core) {
   game.settings.register(ID, 'console-quick', { scope: 'user', config: false, type: String, default: '' });
   game.settings.register(ID, 'console-folded', { scope: 'client', config: false, type: Boolean, default: false });
   game.settings.register(ID, 'console-shut', { scope: 'client', config: false, type: String, default: '' });
+  game.settings.register(ID, 'console-tabs', { scope: 'user', config: false, type: Object, default: {}, onChange: () => refresh() });
   registerFeed(() => refreshOpen());
   game.settings.register(ID, 'console-at-login', { name: 'RAVEN_OS_CORE.console.login.name', hint: 'RAVEN_OS_CORE.console.login.hint', scope: 'client', config: true, type: Boolean, default: false });
   game.keybindings.register(ID, 'console', { name: 'RAVEN_OS_CORE.console.key', editable: [{ key: 'KeyO', modifiers: ['Shift'] }], onDown: () => { toggleConsole(); return true; } });
   for (const a of [...builtIns(core), ...(core.apps ?? [])]) apps.set(a.id, a);
+  apps.set(TABS, { id: TABS, label: 'Edit tabs', icon: 'fa-solid fa-arrow-down-up-across-line', order: 890, page: 'drawn', bottom: true, draw: drawTabs });
 }
 export function startConsole() {
   addButton(); startMessages(take);
@@ -554,7 +598,7 @@ export function startConsole() {
 }
 /** Open the console at one app, as its line in the rail does. */
 async function goTo(id) { openConsole(); if (app.minimized && !app.out) await app.maximize(); await app.opening; app.visit(id); }
-export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), go: goTo, register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()], post: (line) => post(line) });
+export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), go: goTo, register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()], here: () => (app?.rendered && !app.minimized ? app.here() : null), post: (line) => post(line) });
 
 /* Without Crew Tools' strip (module off, or its HUD hidden) the way in is a button with the token controls. */
 Hooks.on('getSceneControlButtons', (controls) => {
