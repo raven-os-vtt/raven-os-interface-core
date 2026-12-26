@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORDS, TYPES, cleanPerson, cleanPeople, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, seenLabels, labelsUsed, summary, introduce, settle, setWord, reveal, block, relabel, withoutPerson, byStanding, keep } from '../scripts/contacts-core.js';
+import { WORDS, TYPES, cleanPerson, cleanPeople, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, seenLabels, labelsUsed, summary, introduce, settle, setWord, reveal, block, relabel, withoutPerson, byStanding, keep, cleanTexts, addText } from '../scripts/contacts-core.js';
+import { setOf } from '../scripts/picker.js';
 
 // Ids as Foundry makes them: letters and digits only.
 const P = 'personBar00000001', IV = 'actorIvars0000001', SE = 'actorSess00000001', TQ = 'actorTorque000001', JR = 'actorJackrabbit01';
@@ -127,10 +128,10 @@ test('renaming or removing a label follows through to what characters were shown
 });
 test('the cast list says who knows them in words', () => {
   const name = (id) => ({ [IV]: 'Ivars', [SE]: 'Sess', [TQ]: 'Torque', [JR]: 'Jackrabbit' })[id];
-  assert.equal(summary({}, [], name), 'Nobody yet');
-  assert.equal(summary({ [IV]: {} }, [{ to: SE }], name), 'Known to Ivars · on their way to Sess');
-  assert.equal(summary({}, [{ to: SE }], name), 'on their way to Sess');
-  assert.equal(summary({ [IV]: {}, [SE]: {}, [TQ]: {}, [JR]: {} }, [], name), 'Known to Ivars, Jackrabbit and 2 more');
+  assert.equal(summary({}, [], name), "Nobody's contact yet");
+  assert.equal(summary({ [IV]: {} }, [{ to: SE }], name), 'Contact of Ivars · sent to Sess');
+  assert.equal(summary({}, [{ to: SE }], name), 'Sent to Sess');
+  assert.equal(summary({ [IV]: {}, [SE]: {}, [TQ]: {}, [JR]: {} }, [], name), 'Contact of Ivars, Jackrabbit and 2 more');
 });
 test('order: friends first, trouble last', () => {
   const list = WORDS.map((word, i) => ({ word, name: `N${i}` })).concat([{ word: 'Good', name: 'Aaa' }]).sort(byStanding);
@@ -142,6 +143,23 @@ test('what is stored is cleaned: odd words, odd ids and broken records fall away
   assert.deepEqual(cleanOwn({ met: { [P]: { k: 'ok1', since: 'x' }, bad: {} }, asked: { [P]: 'ok2', other: 5 }, intro: { [P]: { [SE]: { k: 'ok3', at: 4 }, [TQ]: {} } } }),
     { met: { [P]: { k: 'ok1', since: null } }, asked: { [P]: 'ok2' }, intro: { [P]: { [SE]: { k: 'ok3', at: 4 } } } });
   assert.deepEqual(cleanOwn(null), { met: {}, asked: {}, intro: {} });
+});
+
+test('a pair of quote marks typed around a line is dropped, quotes inside it stay', () => {
+  assert.equal(cleanPerson({ name: 'Joe', hello: '"Lets get SHREDDED"' }).hello, 'Lets get SHREDDED'); assert.equal(cleanPerson({ name: 'Joe', hello: '“Hey.”' }).hello, 'Hey.');
+  assert.equal(cleanPerson({ name: 'Joe', hello: '"Yes" and "no"' }).hello, '"Yes" and "no"'); assert.equal(cleanPerson({ name: 'Joe', hello: 'They call me "Joe"' }).hello, 'They call me "Joe"');
+  assert.equal(introduce({}, {}, { personId: P, to: [SE], line: '"Hi there"', token }).links[P][SE].line, 'Hi there');
+});
+test('messages are kept per person and character, the last 20, cleaned', () => {
+  let t = addText({}, P, [SE, TQ], '"Call me."', 5); t = addText(t, P, [SE], 'Now.', 6);
+  assert.deepEqual(t[P][SE], [{ t: 'Call me.', at: 5 }, { t: 'Now.', at: 6 }]); assert.equal(t[P][TQ].length, 1);
+  for (let i = 0; i < 30; i++) t = addText(t, P, [SE], `m${i}`); assert.equal(t[P][SE].length, 20); assert.equal(t[P][SE].at(-1).t, 'm29');
+  assert.deepEqual(cleanTexts({ 'bad id': { a: [{ t: 'x' }] }, ok: { b: [{ t: '' }, null, { t: 'y' }] } }), { ok: { b: [{ t: 'y', at: null }] } });
+});
+test('the picker says what is ticked: a crew, everyone, some, nobody', () => {
+  const crews = [{ id: 'c1', values: ['a', 'b', 'gone'] }, { id: 'c2', values: ['c'] }], can = ['a', 'b', 'c', 'd'];
+  assert.equal(setOf([], can, crews), ''); assert.equal(setOf(['b', 'a'], can, crews), 'crew:c1'); assert.equal(setOf(can, can, crews), 'all'); assert.equal(setOf(['a', 'c'], can, crews), 'some');
+  assert.equal(setOf(['b'], ['b', 'c'], crews), 'crew:c1', 'whoever has it already does not count'); assert.equal(setOf(['a'], ['a'], []), 'all');
 });
 
 test('once met, they are yours: retiring them, "ask me first" or the crewmate becoming a stranger takes nothing away', () => {

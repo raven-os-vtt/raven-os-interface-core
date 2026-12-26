@@ -19,6 +19,7 @@ import { fillPayout } from './payout-crews.js';
 import { pickDate } from './console-calendar.js';
 import { registerConsole, startConsole, consoleApi, openConsole } from './console.js';
 import { registerContacts, contactsApi } from './contacts.js';
+import { pickerApi } from './picker.js';
 import { contactApps, startContacts, openContacts } from './contacts-ui.js';
 const ID = 'raven-os-interface-core';
 
@@ -139,6 +140,8 @@ Hooks.once('init', () => {
     console: consoleApi,
     /** The people a character knows: of(actor), knows(actor, personId), introduce(...), actions.register(...). See scripts/contacts.js and the README. */
     contacts: Object.freeze({ ...contactsApi, open: openContacts }),
+    /** One way to pick characters or players, whole crews included: html(...), wire(root), picked(root). See scripts/picker.js. */
+    picker: pickerApi,
     /** The campaign calendar as a date picker: pickDate({ title, at, min, time }) gives campaign time in seconds, or null. */
     pickDate,
     /** GM: Crew Tools' payout window with a job filled in: fill({ label, money, note, userIds }). Nothing is paid by it. */

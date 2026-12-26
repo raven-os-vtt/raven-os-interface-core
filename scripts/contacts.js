@@ -1,10 +1,10 @@
 /**
- * RAVEN//OS — Interface Core · contacts: the people a character knows (0.15.2)
+ * RAVEN//OS — Interface Core · contacts: the people a character knows (0.17.0)
  *
  *   game.modules.get('raven-os-interface-core').api.contacts
  *
  * The rules are in contacts-core.js. This file is where things are kept in a Foundry world, and who may write what.
- *   - The cast, who knows whom, and the GM's notes: three world settings (`people`, `links`, `castNotes`). Only a GM can write them.
+ *   - The cast, who knows whom, and the GM's notes: three world settings (`people`, `links`, `castNotes`), and what people wrote to a character in a fourth (`texts`). Only a GM can write them.
  *   - What a player does: a flag on their own character (`flags.raven-os-interface-core.contacts`). A player can write
  *     that with no GM online, so going to meet someone and giving a name to a crewmate never wait for a GM.
  *     What a character came to know that way is written into `links` by a GM's browser as soon as one sees it
@@ -16,7 +16,7 @@
  * Foundry sends world settings and every actor to every browser, so this is not secrecy against someone who reads
  * the data from the browser's console.
  */
-import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, keep as keepLinks, WORDS, TYPES, LIMIT } from './contacts-core.js';
+import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, keep as keepLinks, cleanTexts, addText, WORDS, TYPES, LIMIT } from './contacts-core.js';
 import { list as crewList } from './crews.js';
 
 const ID = 'raven-os-interface-core', FLAG = 'contacts';
@@ -29,7 +29,7 @@ let cache = null, soon = null;
 function changed() { cache = null; clearTimeout(soon); soon = setTimeout(() => Hooks.callAll('raven-os.contactsChanged'), 120); }
 
 export function registerContacts() {
-  for (const key of ['people', 'links', 'castNotes']) game.settings.register(ID, key, { scope: 'world', config: false, type: Object, default: {}, onChange: changed });
+  for (const key of ['people', 'links', 'castNotes', 'texts']) game.settings.register(ID, key, { scope: 'world', config: false, type: Object, default: {}, onChange: changed });
   Hooks.on('updateActor', (a, c) => { if (c?.flags?.[ID] !== undefined || c?.name !== undefined || c?.img !== undefined || c?.ownership !== undefined) changed(); });
   Hooks.on('createActor', changed); Hooks.on('deleteActor', changed);
   Hooks.on('raven-os.crewsChanged', changed);
@@ -45,8 +45,8 @@ function picture() {
   for (const a of game.actors) { const f = a.type === 'character' ? a.flags?.[ID]?.[FLAG] : null; if (f) own[a.id] = cleanOwn(f); }
   return (cache = { people, links, own, ...resolve({ people, links, own }) });
 }
-/** A person as shown: a linked sheet gives the name and the picture. */
-function shown(p) { const a = p.actorId ? game.actors.get(p.actorId) : null; return a ? { ...p, name: a.name, img: a.img ?? '' } : p; }
+/** A person as shown. A linked sheet is their stat block: the name is their own, and so is the picture once they have one. */
+function shown(p) { return p.img ? p : { ...p, img: (p.actorId ? game.actors.get(p.actorId)?.img : '') ?? '' }; }
 
 /** The characters who can know someone: every crew member's character, and every player's assigned one. [{ actor, user, crewId, crew }] */
 export function characters() {
@@ -69,6 +69,8 @@ export function of(actor) {
 export const get = (personId, actor) => of(actor).find((c) => c.id === personId) ?? null;
 /** Does this character know this person? Only answered for a character the user may see. */
 export function knows(actor, personId) { const a = actorOf(actor); return mayRead(a) && !!picture().knows[personId]?.[a.id]; }
+/** What this person wrote to this character, newest first: [{ t, at }]. Only for a contact they have. */
+export function textsFrom(personId, actor) { const a = actorOf(actor); return a && knows(a, personId) ? [...(cleanTexts(setting('texts'))[personId]?.[a.id] ?? [])].reverse() : []; }
 /** People who want to meet this character: [{ personId, k, line, via, viaName, mode, asked, at }]. Who it is stays unsaid until they go. */
 export function pending(actor) {
   const a = actorOf(actor); if (!mayRead(a)) return [];
@@ -118,7 +120,6 @@ export async function save({ id = null, ...fields }) {
     if (before && (fields.retired === true || fields.askFirst === true)) await keepNow();
     const next = cleanPerson({ ...(before ?? {}), ...fields });
     if (!next) throw new Error('Give them a name.');
-    if (next.actorId && Object.entries(all).some(([k, p]) => k !== key && p.actorId === next.actorId)) throw new Error(`${game.actors.get(next.actorId)?.name ?? 'That sheet'} is already someone on the list.`);
     // A label that is gone, or no longer kept quiet, needs no "shown to" any more.
     const gone = (before?.labels ?? []).filter((l) => l.quiet && !next.labels.some((n) => n.quiet && low(n.t) === low(l.t)));
     if (gone.length) { let links = cleanLinks(setting('links')); for (const l of gone) links = relabel(links, key, l.t); await write('links', links); }
@@ -126,21 +127,26 @@ export async function save({ id = null, ...fields }) {
     return key;
   });
 }
-/** Someone from a sheet: the name and the picture follow the sheet. An actor already on the list is that person. */
+/**
+ * Someone from a sheet: it gives them a name and a picture to start with. Several people can share one stat block, so a
+ * sheet that is already someone's makes a new person, unless that someone still goes by the sheet's own name.
+ */
 export async function fromActor(actor) {
   gm();
   const a = actorOf(actor); if (!a) throw new Error('That sheet no longer exists.');
-  const had = Object.entries(cleanPeople(setting('people'))).find(([, p]) => p.actorId === a.id);
+  const had = Object.entries(cleanPeople(setting('people'))).find(([, p]) => p.actorId === a.id && low(p.name) === low(a.name.trim()));
   return had ? Promise.resolve(had[0]) : save({ name: a.name, img: a.img ?? '', actorId: a.id });
 }
 export async function remove(id) {
   gm();
   return inTurn(async () => {
     const all = cleanPeople(setting('people')); if (!all[id]) return;
-    delete all[id]; const notes = { ...setting('castNotes') }; delete notes[id];
+    delete all[id]; const notes = { ...setting('castNotes') }; delete notes[id]; const texts = cleanTexts(setting('texts')); if (texts[id]) { delete texts[id]; await write('texts', texts); }
     await write('links', withoutPerson(cleanLinks(setting('links')), id)); await write('castNotes', notes); await write('people', all);
   });
 }
+/** Keep a line this person wrote to these characters. Showing it on a screen is console-message.js. */
+export async function keepText(personId, to, t) { gm(); return inTurn(() => write('texts', addText(cleanTexts(setting('texts')), personId, to, t, today()))); }
 export async function note(id, text) { gm(); return inTurn(() => write('castNotes', { ...setting('castNotes'), [id]: String(text ?? '').slice(0, LIMIT.note) })); }
 
 const links = () => cleanLinks(setting('links'));
@@ -210,7 +216,7 @@ export async function meet(personId, actor) {
 export async function pass({ personId, to = [], actor }) {
   const a = mine(actor); cache = null;
   const p = picture(), person = p.people[personId];
-  if (!person || !p.knows[personId]?.[a.id]) throw new Error('You can only introduce someone you know.');
+  if (!person || !p.knows[personId]?.[a.id]) throw new Error('You can only share a contact you have.');
   if (person.retired) throw new Error('They are not around any more.');
   const ok = new Set(characters().map((c) => c.actor.id)), list = [...new Set(to)].filter((t) => t !== a.id && ok.has(t));
   if (!list.length) return 0;

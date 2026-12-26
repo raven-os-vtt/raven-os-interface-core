@@ -327,3 +327,13 @@ html[data-pvt-base] .ros-shield:not(#ros-shield-never) {
 .ros.ros .rcw-player select:disabled { opacity: .35; }
 .ros.ros .rcw-player .over { white-space: normal; margin-left: 24px; }
 .ros.ros .rcw-player .over.note.ok { color: var(--green); }
+
+/* ---- picking characters (scripts/picker.js): a box for a whole crew or everyone, and everybody below it to tick ---- */
+.ros.ros .ros-pick { display: flex; flex-direction: column; gap: 6px; }
+.ros.ros .ros-pick > label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--cyan); }
+.ros.ros .ros-pick select { width: 100%; height: 30px; margin: 0; }
+.ros.ros .ros-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 2px 10px; max-height: 210px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--red-dim) transparent; }
+.ros.ros .ros-pick-list label { display: flex; align-items: center; gap: 7px; min-width: 0; margin: 0; padding: 2px 0; font-size: 13px; color: var(--text); cursor: pointer; }
+.ros.ros .ros-pick-list label.off { color: var(--muted); cursor: default; }
+.ros.ros .ros-pick-list input { flex: none; margin: 0; } .ros.ros .ros-pick-list span { min-width: 0; overflow-wrap: anywhere; }
+.ros.ros .ros-pick-list i { font-style: normal; color: var(--muted); } .ros.ros .ros-pick-list small { font-size: 11px; color: var(--cyan); }

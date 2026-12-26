@@ -26,6 +26,8 @@ export const LIMIT = Object.freeze({ name: 60, about: 140, hello: 200, where: 80
 const STATES = ['knows', 'invited', 'play', 'no'];
 
 const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+/** A line somebody says. We put the quote marks around it, so a pair that was typed around the whole line is dropped. */
+const spoken = (v, max) => { const t = text(v, max + 2), m = /^["“”]([^"“”]*)["“”]$/.exec(t); return text(m ? m[1] : t, max); };
 const idOk = (v) => typeof v === 'string' && /^[A-Za-z0-9]{1,32}$/.test(v);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const low = (t) => String(t).toLowerCase();
@@ -45,15 +47,22 @@ export function cleanLabels(list) {
 export function cleanPerson(raw) {
   const name = text(raw?.name, LIMIT.name);
   if (!name) return null;
-  return { name, img: String(raw.img ?? '').trim().slice(0, 300), actorId: idOk(raw.actorId) ? raw.actorId : '', about: text(raw.about, LIMIT.about), hello: text(raw.hello, LIMIT.hello), where: text(raw.where, LIMIT.where),
+  return { name, img: String(raw.img ?? '').trim().slice(0, 300), actorId: idOk(raw.actorId) ? raw.actorId : '', about: text(raw.about, LIMIT.about), hello: spoken(raw.hello, LIMIT.hello), where: text(raw.where, LIMIT.where),
     labels: cleanLabels(raw.labels), askFirst: raw.askFirst === true, retired: raw.retired === true };
 }
 export const cleanPeople = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([id]) => idOk(id)).map(([id, p]) => [id, cleanPerson(p)]).filter(([, p]) => p));
 
 const cleanLink = (l) => ({ state: STATES.includes(l?.state) ? l.state : '', k: idOk(l?.k) ? l.k : '', word: WORDS.includes(l?.word) ? l.word : '', since: Number.isFinite(l?.since) ? l.since : null, via: idOk(l?.via) ? l.via : '',
-  line: text(l?.line, LIMIT.hello), sees: cleanLabels(l?.sees).map((x) => x.t), no: (Array.isArray(l?.no) ? l.no : []).filter(idOk).slice(-40), at: num(l?.at) });
+  line: spoken(l?.line, LIMIT.hello), sees: cleanLabels(l?.sees).map((x) => x.t), no: (Array.isArray(l?.no) ? l.no : []).filter(idOk).slice(-40), at: num(l?.at) });
 /** The GM's links: { personId: { actorId: link } }. */
 export const cleanLinks = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, by]) => [p, Object.fromEntries(Object.entries(obj(by)).filter(([a]) => idOk(a)).map(([a, l]) => [a, cleanLink(l)]))]));
+
+/** What people wrote to characters: { personId: { actorId: [{ t, at }] } }, oldest first, the last 20 of each. `at` is campaign time. */
+export const cleanTexts = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, by]) => [p, Object.fromEntries(Object.entries(obj(by)).filter(([a]) => idOk(a)).map(([a, l]) => [a, (Array.isArray(l) ? l : []).map((m) => ({ t: spoken(m?.t, LIMIT.hello), at: Number.isFinite(m?.at) ? m.at : null })).filter((m) => m.t).slice(-20)]))]));
+export function addText(texts, personId, to, t, at = null) {
+  const by = { ...(texts[personId] ?? {}) }; for (const a of to) by[a] = [...(by[a] ?? []), { t, at }];
+  return cleanTexts({ ...texts, [personId]: by });
+}
 
 const EMPTY = Object.freeze({ met: Object.freeze({}), asked: Object.freeze({}), intro: Object.freeze({}) });
 /** What one character has written about themselves: { met: { personId: { k, since } }, asked: { personId: k }, intro: { personId: { toActorId: { k, at } } } }. */
@@ -121,10 +130,11 @@ export function labelsUsed(people) {
   return [...TYPES, ...own.sort((a, b) => a.localeCompare(b))];
 }
 
-/** One line for the cast list: who knows them and who is on their way. */
+/** One line for the cast list: whose contact they are, and who was sent the number and has not answered. */
 export function summary(known = {}, waits = [], nameOf = (id) => id) {
   const k = Object.keys(known).map(nameOf).sort((a, b) => a.localeCompare(b)), w = waits.map((p) => nameOf(p.to)).sort((a, b) => a.localeCompare(b));
-  return [k.length ? `Known to ${names(k, 3)}` : w.length ? '' : 'Nobody yet', w.length ? `on their way to ${names(w, 3)}` : ''].filter(Boolean).join(' · ');
+  const t = [k.length ? `Contact of ${names(k, 3)}` : w.length ? '' : "Nobody's contact yet", w.length ? `sent to ${names(w, 3)}` : ''].filter(Boolean).join(' · ');
+  return t[0].toUpperCase() + t.slice(1);
 }
 
 /* ---------------- what a GM changes ---------------- */
@@ -143,7 +153,7 @@ export function introduce(links, known = {}, { personId, to = [], how = 'invite'
   for (const a of [...new Set(to)]) {
     if (!idOk(a) || known[a]) continue;
     const prev = links[personId]?.[a] ?? blank();
-    next = put(next, personId, a, { ...prev, state: how === 'quiet' ? 'knows' : how === 'play' ? 'play' : 'invited', k: token(), via: via === a ? '' : via, line: text(line, LIMIT.hello), since: how === 'quiet' ? since : null,
+    next = put(next, personId, a, { ...prev, state: how === 'quiet' ? 'knows' : how === 'play' ? 'play' : 'invited', k: token(), via: via === a ? '' : via, line: spoken(line, LIMIT.hello), since: how === 'quiet' ? since : null,
       word: prev.word || (WORDS.includes(word) ? word : 'New'), sees: cleanLabels([...prev.sees, ...sees]).map((x) => x.t), at: now });
     added.push(a);
   }
