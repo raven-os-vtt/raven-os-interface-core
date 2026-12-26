@@ -1,5 +1,5 @@
 /**
- * RAVEN//OS — Interface Core · contacts: the people a character knows (0.17.1)
+ * RAVEN//OS — Interface Core · contacts: the people a character knows (0.20.0)
  *
  *   game.modules.get('raven-os-interface-core').api.contacts
  *
@@ -17,7 +17,7 @@
  * Foundry sends world settings and every actor to every browser, so this is not secrecy against someone who reads
  * the data from the browser's console.
  */
-import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, keep as keepLinks, cleanTexts, addText, cleanSays, talkOf, nextStamp, unanswered, unread, cleanStamps, WORDS, TYPES, LIMIT } from './contacts-core.js';
+import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, keep as keepLinks, cleanTexts, addText, cleanSays, talkOf, nextStamp, unanswered, unread, autoNow, tells, cleanStamps, WORDS, TYPES, LIMIT } from './contacts-core.js';
 import { list as crewList } from './crews.js';
 
 const ID = 'raven-os-interface-core', FLAG = 'contacts', SAYS = 'says';
@@ -31,6 +31,7 @@ function changed() { cache = null; clearTimeout(soon); soon = setTimeout(() => H
 
 export function registerContacts() {
   game.settings.register(ID, 'mail', { scope: 'user', config: false, type: Object, default: {}, onChange: changed });
+  game.settings.register(ID, 'cast-tell', { scope: 'user', config: false, type: Boolean, default: true, onChange: changed });
   for (const key of ['people', 'links', 'castNotes', 'texts', 'textsDone']) game.settings.register(ID, key, { scope: 'world', config: false, type: Object, default: {}, onChange: changed });
   Hooks.on('updateActor', (a, c) => { if (c?.flags?.[ID] !== undefined || c?.name !== undefined || c?.img !== undefined || c?.ownership !== undefined) changed(); });
   Hooks.on('createActor', changed); Hooks.on('deleteActor', changed);
@@ -88,13 +89,16 @@ export function talksOf(actor) {
     return { personId: id, actorId: a.id, name: c?.name ?? 'Unknown number', img: c?.img ?? '', labels: c?.labels ?? [], word: c?.word ?? '', known: !!c, gone: !!p.people[id].retired, talk: t, fresh: unread(t, m.seen[key]), away: lastOf(t) <= (m.away[key] ?? -1) };
   }).filter((x) => x.talk.length).sort((x, y) => lastOf(y.talk) - lastOf(x.talk));
 }
-/** GM: every conversation in the world, the latest first: [{ personId, actorId, name, img, talk, open }]. `open`: the character's lines nobody has answered. */
+/** What this GM set for everybody who has no choice of their own: hear about it when a character writes. */
+export const usualTell = () => { try { return game.settings.get(ID, 'cast-tell') !== false; } catch { return true; } };
+export const setUsualTell = (on) => game.settings.set(ID, 'cast-tell', !!on);
+/** GM: every conversation in the world, the latest first: [{ personId, actorId, name, img, talk, open, told }]. `open`: the character's lines nobody has answered. `told`: this GM wants to hear about it. */
 export function allTalks() {
   if (!game.user.isGM) return [];
   const p = picture(), texts = cleanTexts(setting('texts')), done = obj(setting('textsDone')), away = marks().away, out = [];
   for (const { actor } of characters()) { const says = saysOf(actor);
     for (const id of new Set([...Object.keys(texts).filter((x) => texts[x][actor.id]?.length), ...Object.keys(says)])) { const person = p.people[id]; if (!person) continue;
-      const t = talkOf(texts[id]?.[actor.id], says[id]); if (t.length) out.push({ personId: id, actorId: actor.id, name: person.name, img: shown(person).img, labels: person.labels.map((l) => l.t), word: '', known: true, gone: person.retired, talk: t, open: unanswered(t, Number(obj(done[id])[actor.id]) || 0), away: lastOf(t) <= (away[`${actor.id}:${id}`] ?? -1) }); } }
+      const t = talkOf(texts[id]?.[actor.id], says[id]); if (t.length) out.push({ personId: id, actorId: actor.id, name: person.name, img: shown(person).img, labels: person.labels.map((l) => l.t), word: '', known: true, gone: person.retired, talk: t, open: unanswered(t, Number(obj(done[id])[actor.id]) || 0), told: tells(person, usualTell()), away: lastOf(t) <= (away[`${actor.id}:${id}`] ?? -1) }); } }
   return out.sort((x, y) => lastOf(y.talk) - lastOf(x.talk));
 }
 /** This user looked at a conversation (`seen`), or took it off Home until something new is said (`away`). */
@@ -104,7 +108,9 @@ export async function say(personId, actor, t) {
   const a = actorOf(actor); if (!a || game.user.isGM || !a.testUserPermission(game.user, 'OWNER')) throw new Error('You can only write as your own character.');
   const person = picture().people[personId], before = talk(personId, a); if (!person || person.retired) throw new Error('That number is out of service.');
   if (!knows(a, personId) && !before.some((m) => !m.me)) throw new Error('You do not have that number.');
-  const next = cleanSays({ [personId]: [...(saysOf(a)[personId] ?? []), { t, at: today(), w: nextStamp(before, now()) }] })[personId] ?? []; if (!String(t ?? '').trim()) return false;
+  if (!String(t ?? '').trim()) return false;
+  const w = nextStamp(before, now()), back = person.auto && autoNow(before) ? [{ t: person.auto, at: today(), w: w + 1, auto: true }] : [];
+  const next = cleanSays({ [personId]: [...(saysOf(a)[personId] ?? []), { t, at: today(), w }, ...back] })[personId] ?? [];
   await a.update({ [`flags.${ID}.${SAYS}.${personId}`]: next }, { render: false }); cache = null; return true;
 }
 /** GM: what a character wrote to this person wants no answer. */
@@ -112,7 +118,13 @@ export async function noAnswer(personId, actorId) { gm(); return inTurn(() => { 
 /** People who want to meet this character: [{ personId, k, line, via, viaName, mode, asked, at }]. Who it is stays unsaid until they go. */
 export function pending(actor) {
   const a = actorOf(actor); if (!mayRead(a)) return [];
-  return picture().pending.filter((x) => x.to === a.id && !x.needsOk).map((x) => ({ personId: x.personId, k: x.k, line: x.line, via: x.via, viaName: x.via ? game.actors.get(x.via)?.name ?? '' : '', mode: x.mode, asked: x.asked, at: x.at }));
+  return picture().pending.filter((x) => x.to === a.id && !x.needsOk).map((x) => ({ personId: x.personId, k: x.k, line: x.line, via: x.via, viaName: x.via ? game.actors.get(x.via)?.name ?? '' : '', mode: x.mode, call: x.call, asked: x.asked, at: x.at }));
+}
+/** Somebody who calls this character, and is not played by the GM: who it is, for the moment the character picks up. Nothing for anybody else. */
+export function caller(personId, actor) {
+  const a = actorOf(actor), p = picture(), person = p.people[personId];
+  if (!mayRead(a) || !person || !p.pending.some((x) => x.personId === personId && x.to === a.id && x.call && x.mode !== 'play' && !x.needsOk)) return null;
+  const l = p.links[personId]?.[a.id]; return cardFor(personId, shown(person), { word: l?.word, sees: l?.sees ?? [] });
 }
 /** GM: the whole cast. [{ id, person, known: { actorId: link }, waits: [pending], note }] by name. */
 export function cast() {
@@ -184,7 +196,7 @@ export async function remove(id) {
   });
 }
 /** Keep a line this person wrote to these characters. Showing it on a screen is console-message.js. */
-export async function keepText(personId, to, t) { gm(); return inTurn(() => { const w = Math.max(now(), ...to.map((a) => nextStamp(talk(personId, a), 0))); return write('texts', addText(cleanTexts(setting('texts')), personId, to, t, today(), w)); }); }
+export async function keepText(personId, to, t, call = false) { gm(); return inTurn(() => { const w = Math.max(now(), ...to.map((a) => nextStamp(talk(personId, a), 0))); return write('texts', addText(cleanTexts(setting('texts')), personId, to, t, today(), w, call)); }); }
 export async function note(id, text) { gm(); return inTurn(() => write('castNotes', { ...setting('castNotes'), [id]: String(text ?? '').slice(0, LIMIT.note) })); }
 
 const links = () => cleanLinks(setting('links'));
@@ -202,7 +214,7 @@ export function keepSoon() {
 /** Tokens of every introduction crewmates have made of this person to this character. */
 const introsTo = (personId, actorId) => Object.values(picture().own).map((o) => o.intro[personId]?.[actorId]?.k).filter(Boolean);
 /**
- * Introduce someone. `to`: character ids. `how`: 'quiet', 'invite' or 'play'. `via`: the character who gave the name
+ * Introduce someone. `to`: character ids. `how`: 'quiet', 'invite', 'call' or 'play'. `via`: the character who gave the name
  * (optional). `sees`: quiet labels these characters are shown. Whoever already knows them is left as they are.
  * Returns the characters something changed for.
  */

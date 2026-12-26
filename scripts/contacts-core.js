@@ -24,6 +24,9 @@ export const TYPES = Object.freeze(['Fixer', 'Tech', 'Medtech', 'Ripperdoc', 'Me
   'Drug Dealer', 'Gang Lieutenant', 'Corrupt Cop', 'Media', 'Bartender', 'Corporate Insider', 'Lawyer', 'Security Contractor', 'Courier']);
 export const LIMIT = Object.freeze({ name: 60, about: 140, hello: 200, where: 80, label: 40, labels: 12, note: 2000 });
 const STATES = ['knows', 'invited', 'play', 'no'];
+/** Whether a GM hears about it when a character writes to this person: always, never, or ('') as that GM set it for everybody. */
+const TELL = ['on', 'off'];
+export const tells = (person, usual = true) => (person?.tell ? person.tell === 'on' : usual !== false);
 
 const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 /** A line somebody says. We put the quote marks around it, so a pair that was typed around the whole line is dropped. */
@@ -48,21 +51,21 @@ export function cleanPerson(raw) {
   const name = text(raw?.name, LIMIT.name);
   if (!name) return null;
   return { name, img: String(raw.img ?? '').trim().slice(0, 300), actorId: idOk(raw.actorId) ? raw.actorId : '', about: text(raw.about, LIMIT.about), hello: spoken(raw.hello, LIMIT.hello), where: text(raw.where, LIMIT.where),
-    labels: cleanLabels(raw.labels), askFirst: raw.askFirst === true, retired: raw.retired === true };
+    labels: cleanLabels(raw.labels), askFirst: raw.askFirst === true, retired: raw.retired === true, auto: spoken(raw.auto, LIMIT.hello), tell: TELL.includes(raw.tell) ? raw.tell : '' };
 }
 export const cleanPeople = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([id]) => idOk(id)).map(([id, p]) => [id, cleanPerson(p)]).filter(([, p]) => p));
 
 const cleanLink = (l) => ({ state: STATES.includes(l?.state) ? l.state : '', k: idOk(l?.k) ? l.k : '', word: WORDS.includes(l?.word) ? l.word : '', since: Number.isFinite(l?.since) ? l.since : null, via: idOk(l?.via) ? l.via : '',
-  line: spoken(l?.line, LIMIT.hello), sees: cleanLabels(l?.sees).map((x) => x.t), no: (Array.isArray(l?.no) ? l.no : []).filter(idOk).slice(-40), at: num(l?.at) });
+  line: spoken(l?.line, LIMIT.hello), sees: cleanLabels(l?.sees).map((x) => x.t), no: (Array.isArray(l?.no) ? l.no : []).filter(idOk).slice(-40), at: num(l?.at), ...(l?.call === true ? { call: true } : {}) });
 /** The GM's links: { personId: { actorId: link } }. */
 export const cleanLinks = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, by]) => [p, Object.fromEntries(Object.entries(obj(by)).filter(([a]) => idOk(a)).map(([a, l]) => [a, cleanLink(l)]))]));
 
 /** One line: what was said, the campaign time, and `w`, a stamp that keeps two people's lines in order (campaign time often stands still). */
-const cleanLine = (m) => ({ t: spoken(m?.t, LIMIT.hello), at: Number.isFinite(m?.at) ? m.at : null, ...(Number.isFinite(m?.w) ? { w: m.w } : {}) });
+const cleanLine = (m) => ({ t: spoken(m?.t, LIMIT.hello), at: Number.isFinite(m?.at) ? m.at : null, ...(Number.isFinite(m?.w) ? { w: m.w } : {}), ...(m?.call === true ? { call: true } : {}), ...(m?.auto === true ? { auto: true } : {}) });
 /** What people wrote to characters: { personId: { actorId: [{ t, at }] } }, oldest first, the last 20 of each. `at` is campaign time. */
 export const cleanTexts = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, by]) => [p, Object.fromEntries(Object.entries(obj(by)).filter(([a]) => idOk(a)).map(([a, l]) => [a, (Array.isArray(l) ? l : []).map(cleanLine).filter((m) => m.t).slice(-20)]))]));
-export function addText(texts, personId, to, t, at = null, w = null) {
-  const by = { ...(texts[personId] ?? {}) }; for (const a of to) by[a] = [...(by[a] ?? []), { t, at, ...(w === null ? {} : { w }) }];
+export function addText(texts, personId, to, t, at = null, w = null, call = false) {
+  const by = { ...(texts[personId] ?? {}) }; for (const a of to) by[a] = [...(by[a] ?? []), { t, at, ...(w === null ? {} : { w }), ...(call ? { call: true } : {}) }];
   return cleanTexts({ ...texts, [personId]: by });
 }
 
@@ -79,7 +82,7 @@ export function cleanOwn(raw) {
 /**
  * Who knows whom, and who is still on their way.
  *   knows:   { personId: { actorId: { word, sees, since, via } } }
- *   pending: [{ personId, to, by, via, line, k, at, mode: 'invite' | 'play', asked, needsOk }]   oldest first
+ *   pending: [{ personId, to, by, via, line, k, at, mode: 'invite' | 'play', call, asked, needsOk }]   oldest first
  * `by` is 'gm' or the character who gave the name. `needsOk`: the GM wants to see this introduction first, so the
  * character it is for is not shown it yet. `asked`: the character has gone to a meeting the GM plays.
  */
@@ -92,7 +95,7 @@ export function resolve({ people = {}, links = {}, own = {} } = {}) {
       const mine = own[a] ?? EMPTY;
       if (l.state === 'knows') known[a] = { ...rest(a), since: l.since, via: l.via };
       else if (l.state === 'invited' && l.k && mine.met[pid]?.k === l.k) known[a] = { ...rest(a), since: mine.met[pid].since, via: l.via };
-      else if (l.state === 'invited' || l.state === 'play') waits.set(a, { personId: pid, to: a, by: 'gm', via: l.via, line: l.line || person.hello, k: l.k, at: l.at, mode: l.state === 'play' ? 'play' : 'invite', asked: l.state === 'play' && !!l.k && mine.asked[pid] === l.k, needsOk: false });
+      else if (l.state === 'invited' || l.state === 'play') waits.set(a, { personId: pid, to: a, by: 'gm', via: l.via, line: l.line || person.hello, k: l.k, at: l.at, mode: l.state === 'play' ? 'play' : 'invite', call: l.state === 'play' || l.call === true, asked: l.state === 'play' && !!l.k && mine.asked[pid] === l.k, needsOk: false });
     }
     // A crewmate gave their name. It only counts from someone who knows them, so two people can't vouch each other into knowing.
     const intros = [];
@@ -106,7 +109,7 @@ export function resolve({ people = {}, links = {}, own = {} } = {}) {
         known[i.to] = { ...rest(i.to), since: own[i.to].met[pid].since, via: i.from }; changed = true;
       }
     }
-    for (const i of intros) if (open(i)) waits.set(i.to, { personId: pid, to: i.to, by: i.from, via: i.from, line: person.hello, k: i.k, at: i.at, mode: 'invite', asked: false, needsOk: person.askFirst });
+    for (const i of intros) if (open(i)) waits.set(i.to, { personId: pid, to: i.to, by: i.from, via: i.from, line: person.hello, k: i.k, at: i.at, mode: 'invite', call: false, asked: false, needsOk: person.askFirst });
     knows[pid] = known; pending.push(...waits.values());
   }
   return { knows, pending: pending.sort((a, b) => a.at - b.at) };
@@ -146,7 +149,7 @@ const blank = () => cleanLink({});
 
 /**
  * Introduce someone to characters. `how`: 'quiet' (they simply know them), 'invite' (a card: someone wants to meet you)
- * or 'play' (the same card, and the meeting waits for the GM). Whoever already knows them is left exactly as they are,
+ * 'call' (it rings, and runs by itself) or 'play' (it rings, and the GM plays the call). Whoever already knows them is left exactly as they are,
  * and what a character already had with them (the word, the quiet labels shown) is kept. `token()` makes a new id.
  * Returns { links, added }: the characters something changed for.
  */
@@ -155,7 +158,8 @@ export function introduce(links, known = {}, { personId, to = [], how = 'invite'
   for (const a of [...new Set(to)]) {
     if (!idOk(a) || known[a]) continue;
     const prev = links[personId]?.[a] ?? blank();
-    next = put(next, personId, a, { ...prev, state: how === 'quiet' ? 'knows' : how === 'play' ? 'play' : 'invited', k: token(), via: via === a ? '' : via, line: spoken(line, LIMIT.hello), since: how === 'quiet' ? since : null,
+    const { call: _was, ...kept } = prev;
+    next = put(next, personId, a, { ...kept, ...(how === 'call' ? { call: true } : {}), state: how === 'quiet' ? 'knows' : how === 'play' ? 'play' : 'invited', k: token(), via: via === a ? '' : via, line: spoken(line, LIMIT.hello), since: how === 'quiet' ? since : null,
       word: prev.word || (WORDS.includes(word) ? word : 'New'), sees: cleanLabels([...prev.sees, ...sees]).map((x) => x.t), at: now });
     added.push(a);
   }
@@ -199,12 +203,17 @@ export const withoutPerson = (links, personId) => { const next = { ...links }; d
 /* ---------------- two-way: a character writes back ---------------- */
 /** What one character wrote, kept on that character: { personId: [{ t, at, w }] }, oldest first, the last 20 to each. */
 export const cleanSays = (raw) => Object.fromEntries(Object.entries(obj(raw)).filter(([p]) => idOk(p)).map(([p, l]) => [p, (Array.isArray(l) ? l : []).map(cleanLine).filter((m) => m.t).slice(-20)]).filter(([, l]) => l.length));
-/** One conversation, oldest first: [{ t, at, w, me }]. `me`: the character wrote it. */
-export const talkOf = (theirs = [], mine = []) => [...theirs.map((m) => ({ ...m, me: false })), ...mine.map((m) => ({ ...m, me: true }))].map((m, i) => ({ m, i })).sort((a, b) => (a.m.w ?? 0) - (b.m.w ?? 0) || a.i - b.i).map((x) => x.m);
+/**
+ * One conversation, oldest first: [{ t, at, w, me, auto?, call? }]. `me`: the character wrote it. An auto-reply (`auto`) is theirs, though it is kept
+ * with the character's own lines: that character's browser writes it, so it needs no GM online. `call`: it came as a call.
+ */
+export const talkOf = (theirs = [], mine = []) => [...theirs.map((m) => ({ ...m, me: false })), ...mine.map((m) => ({ ...m, me: !m.auto }))].map((m, i) => ({ m, i })).sort((a, b) => (a.m.w ?? 0) - (b.m.w ?? 0) || a.i - b.i).map((x) => x.m);
 /** A stamp for the next line. Never earlier than the last one, so a computer whose clock is off can't put an answer above its question. */
 export const nextStamp = (talk, now) => Math.max(now, (talk.at(-1)?.w ?? 0) + 1);
-/** The lines of a character that nobody has answered yet. `done`: up to where a GM said no answer is needed. */
-export function unanswered(talk, done = 0) { const out = []; for (let i = talk.length - 1; i >= 0 && talk[i].me; i--) if ((talk[i].w ?? 0) > done) out.unshift(talk[i]); return out; }
+/** The lines of a character that nobody has answered yet. An auto-reply is not an answer. `done`: up to where a GM said no answer is needed. */
+export function unanswered(talk, done = 0) { const out = []; for (let i = talk.length - 1; i >= 0 && (talk[i].me || talk[i].auto); i--) if (talk[i].me && (talk[i].w ?? 0) > done) out.unshift(talk[i]); return out; }
+/** Does the auto-reply answer the next line? Once, and then not again until the GM has written something as them. */
+export function autoNow(talk) { for (let i = talk.length - 1; i >= 0; i--) { if (talk[i].auto) return false; if (!talk[i].me) return true; } return true; }
 /** How many lines of theirs came in after `seen`. */
 export const unread = (talk, seen = 0) => talk.filter((m) => !m.me && (m.w ?? 0) > seen).length;
 /** Stamps by key: { key: number }. */

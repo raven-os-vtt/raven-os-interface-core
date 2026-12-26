@@ -12,7 +12,7 @@ const state = (people, links, o = {}) => resolve({ people, links: cleanLinks(lin
 
 test('a person needs a name and nothing else', () => {
   assert.equal(cleanPerson({}), null); assert.equal(cleanPerson({ name: '   ' }), null); assert.equal(cleanPerson(null), null);
-  assert.deepEqual(cleanPerson({ name: '  Old   Reyes ' }), { name: 'Old Reyes', img: '', actorId: '', about: '', hello: '', where: '', labels: [], askFirst: false, retired: false });
+  assert.deepEqual(cleanPerson({ name: '  Old   Reyes ' }), { name: 'Old Reyes', img: '', actorId: '', about: '', hello: '', where: '', labels: [], askFirst: false, auto: '', tell: '', retired: false });
   assert.deepEqual(Object.keys(cleanPeople({ ok1: { name: 'A' }, 'bad id': { name: 'B' }, ok2: {} })), ['ok1']);
 });
 test('labels: any word, several or none, the same word once, open unless kept quiet', () => {
@@ -196,4 +196,25 @@ test('conversations: both sides in order, what is new, what nobody answered', as
   assert.deepEqual(talkOf([{ t: 'old', at: 1 }, { t: 'older style', at: 1 }], [{ t: 'hi', at: 1, w: nextStamp(talkOf([{ t: 'old', at: 1 }]), 9) }]).map((m) => m.t), ['old', 'older style', 'hi']); assert.equal(unread([{ t: 'old', me: false }], 0), 0);
   assert.deepEqual(cleanSays({ [P]: [{ t: ' ' }, { t: '"Yes."', at: 3, w: 7 }], 'bad id': [{ t: 'x' }], empty: [] }), { [P]: [{ t: 'Yes.', at: 3, w: 7 }] });
   assert.equal(cleanSays({ [P]: Array.from({ length: 30 }, (_, i) => ({ t: `m${i}`, w: i })) })[P].length, 20); assert.deepEqual(cleanStamps({ a: 1, b: 'x' }), { a: 1 });
+});
+
+test('a call: it rings, says who it is only when it runs by itself, and nothing else about an invitation changes', () => {
+  const people = bar(), call = introduce({}, {}, { personId: P, to: [IV], how: 'call', line: 'Pick up.', token }).links;
+  assert.equal(cleanLinks(call)[P][IV].call, true); assert.equal(cleanLinks(call)[P][IV].state, 'invited');
+  const w = state(people, call, {}).pending[0]; assert.equal(w.mode, 'invite'); assert.equal(w.call, true); assert.equal(w.line, 'Pick up.');
+  assert.ok(state(people, call, { [IV]: { met: { [P]: { k: w.k, since: 5 } } } }).knows[P][IV], 'adding the caller works like adding any number');
+  assert.equal(state(people, introduce({}, {}, { personId: P, to: [IV], how: 'play', token }).links, {}).pending[0].call, true, 'a call the GM plays rings too');
+  const card = introduce(call, {}, { personId: P, to: [IV], how: 'invite', token }).links; assert.equal(state(people, card, {}).pending[0].call, false, 'sent again as a card: it no longer rings');
+});
+
+test('auto-reply: once per silence, theirs, and never an answer; who a GM hears about', async () => {
+  const { talkOf, unanswered, unread, cleanSays, autoNow, tells, cleanPerson, cardFor: card } = await import('../scripts/contacts-core.js');
+  assert.equal(autoNow([]), true);
+  const says = cleanSays({ p1: [{ t: 'You there?', w: 1 }, { t: 'Busy. Leave a message.', w: 2, auto: true }, { t: 'Call me.', w: 3 }] }).p1;
+  let t = talkOf([], says); assert.deepEqual(t.map((m) => m.me), [true, false, true]); assert.equal(autoNow(t), false, 'not a second time');
+  assert.deepEqual(unanswered(t).map((m) => m.t), ['You there?', 'Call me.'], 'the GM still has both lines'); assert.deepEqual(unanswered(t, 1).map((m) => m.t), ['Call me.']); assert.equal(unread(t, 1), 1);
+  t = talkOf([{ t: 'Here now.', w: 4 }], says); assert.equal(autoNow(t), true, 'the GM wrote: next time it answers again'); assert.deepEqual(unanswered(t), []);
+  const p = cleanPerson({ name: 'Mox', auto: '"Not now."', tell: 'off' }); assert.equal(p.auto, 'Not now.'); assert.equal(tells(p, true), false); assert.equal(tells({ ...p, tell: 'on' }, false), true); assert.equal(tells({ tell: '' }, false), false); assert.equal(tells({ tell: '' }), true);
+  assert.equal(cleanPerson({ name: 'Mox', tell: 'loud' }).tell, '');
+  const seen = card('p1', p, {}); assert.ok(!('auto' in seen) && !('tell' in seen), 'neither is on a player\'s card');
 });

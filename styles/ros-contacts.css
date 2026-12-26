@@ -41,9 +41,6 @@
 .ros.ros .rct-chip.quiet, .ros.ros .rct-lab.quiet { border-color: #6b4f9a; background: #1a1326; color: #d9c2ff; } .ros.ros .rct-chip i { margin-right: 4px; font-size: 9px; }
 
 /* ---- a player's list ---- */
-.ros.ros .rct-crew { display: flex; flex-wrap: wrap; gap: 6px; }
-.ros.ros .rct-mate { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border: 1px solid var(--cyan-dim); background: #081215; } .ros.ros .rct-mate b { font-weight: 600; } .ros.ros .rct-mate span:last-child { font-size: 12px; color: var(--soft); }
-.ros.ros :is(.rct-mate, .rct-knows) .dot { align-self: center; box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); } .ros.ros .rct-mate .dot.on { border-color: var(--green); background: var(--green); }
 .ros.ros .rct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 8px; }
 .ros.ros button:is(.rct-card, .rct-line) { --btn-hover: #1d0c10; --btn-on: #0d1a1e; display: flex; align-items: stretch; justify-content: flex-start; gap: 10px; box-sizing: border-box; width: 100%; height: auto; min-height: 84px; margin: 0; padding: 8px 10px; border: 1px solid var(--red-deep); border-radius: 0; background: var(--panel); color: var(--text); font: 13px/1.3 var(--ros-body); text-align: left; white-space: normal; cursor: pointer; box-shadow: none; }
 .ros.ros button:is(.rct-card, .rct-line):hover { border-color: var(--red); }
@@ -108,6 +105,27 @@
 /* A number nobody answered yet: the words get the width, the buttons go below when there is no room. */
 .ros.ros .rcn-row.rct-way .tx { flex: 1 1 210px; }
 
+.ros.ros .rct-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; } .ros.ros .rct-duo[hidden], .ros.ros .rct-duo > [hidden] { display: none; }
+.ros.ros .rct-duo > label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; color: var(--cyan); }
+.ros.ros .rct-newone { padding: 8px 10px 10px; border: 1px solid var(--cyan-dim); background: #081215; }
+.ros.ros .rct-fields > label.rct-tick:not([hidden]) { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+
+/* ---- the Cast: what a GM is told, and lines nobody has answered ---- */
+.ros.ros .rct-told { justify-content: space-between; } .ros.ros .rct-told > * { flex: none; width: auto; margin: 0; } .ros.ros .rct-told .ros-pill:disabled { opacity: .55; cursor: default; }
+.ros.ros .rct-line .rct-new { flex: none; padding: 0 6px; background: var(--yellow); color: #120608; font: 700 12px/20px var(--ros-body); font-style: normal; } .ros.ros .rct-line .rct-new i { font-size: 11px; }
+
+/* ---- parts of the editor that fold away ---- */
+.ros.ros .rct-folds { display: flex; flex-direction: column; border-top: 1px solid var(--red-deep); }
+.ros.ros .rct-fold { gap: 0 !important; border-bottom: 1px solid var(--red-deep); } .ros.ros .rct-fold > .in { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 12px 20px; }
+.ros.ros button.rct-foldbtn { --btn-hover: #1d0c10; display: flex; align-items: center; justify-content: flex-start; gap: 8px; box-sizing: border-box; width: 100%; height: 34px; min-height: 0; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: transparent; color: var(--ros-red-text); font: 700 13px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; text-align: left; box-shadow: none; cursor: pointer; }
+.ros.ros .rct-foldbtn i { flex: none; width: 10px; } .ros.ros .rct-foldbtn b { flex: none; font-weight: 700; } .ros.ros .rct-foldbtn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/1.3 var(--ros-body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.ros.ros .rct-fold.secret button.rct-foldbtn { --btn-ink: var(--purple); color: var(--purple); } .ros.ros .rct-stat { font-size: 12px; color: var(--soft); }
+
+/* ---- conversations with the picked person ---- */
+.ros.ros .rct-pair.on { padding-bottom: 8px; border-bottom: 1px solid #2a0f15; } .ros.ros .rct-pair .rct-talk { min-height: 36px; } .ros.ros .rct-pair .rct-talk > i { flex: none; width: 10px; color: var(--muted); } .ros.ros .rct-pair .rct-texts { padding: 6px 0; }
+.ros.ros .rct-answer { display: flex; gap: 6px; margin-bottom: 6px; } .ros.ros .rct-answer input { flex: 1; min-width: 0; height: 32px; margin: 0; border: 1px solid var(--amber-dim); border-radius: 0; background: #1f1405; color: var(--amber); font: 500 13px/1 var(--ros-body); } .ros.ros .rct-answer input::placeholder { color: #b98a4e; opacity: 1; } .ros.ros .rct-answer button { flex: none; width: auto; height: 32px; margin: 0; }
+.ros.ros .ros-bubble .rct-called { font-size: 11px; opacity: .8; } .ros.ros .ros-bubble .rct-auto { display: block; margin-top: 2px; font-size: 11px; opacity: .8; }
+
 /* ---- narrow consoles ---- */
 @container rcn (max-width: 820px) { .ros.ros .rct-line .rct-chips { display: none; } .ros.ros .rct-wait { max-width: none; text-align: left; } }
 
@@ -129,3 +147,22 @@
 #ros-meet.met button { border-color: #145a63; background: #061a1f; color: #5ef6ff; margin-left: auto; } #ros-meet.met button:is(:hover, :focus-visible) { border-color: #5ef6ff; }
 #ros-meet .lab { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border: 1px solid #7a2531; color: #e8c9cd; font: 600 11px/1 Inter, sans-serif; }
 #ros-meet button.shut { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: #c98d96; font: 400 20px/1 Inter, sans-serif; letter-spacing: 0; margin: 0; }
+
+/* ---- somebody calls: the phone in the middle of the screen. Cyan rings, green is on the line, yellow was missed. ---- */
+#ros-call { --tone: #5ef6ff; --glow: rgba(94, 246, 255, .3); position: fixed; z-index: 9991; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; padding: 26px 28px 24px; border: 1px solid var(--tone); background: #0b0608 repeating-linear-gradient(0deg, rgba(255, 70, 85, .035) 0 1px, transparent 1px 4px); box-shadow: 0 0 46px var(--glow), 0 18px 60px rgba(0, 0, 0, .8); color: #f5e9ea; font: 14px/1.4 Inter, system-ui, sans-serif; text-align: center; }
+#ros-call:is(.line, .met) { --tone: #3fffa8; --glow: rgba(63, 255, 168, .25); } #ros-call.miss { --tone: #fcee0a; --glow: rgba(252, 238, 10, .2); }
+#ros-call .tag { display: block; font: 700 13px/1 Rajdhani, 'Arial Narrow', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--tone); }
+#ros-call .who { position: relative; width: 104px; height: 104px; margin: 22px auto 0; } #ros-call .who > * { position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; }
+#ros-call .who span { display: grid; place-items: center; overflow: hidden; border: 1px solid var(--tone); background: #0d0a0c; color: var(--tone); font: 700 44px/1 Rajdhani, 'Arial Narrow', sans-serif; } #ros-call .who img { width: 100%; height: 100%; object-fit: cover; object-position: top; border: 0; border-radius: 0; }
+#ros-call .wave { display: none; border: 2px solid var(--tone); } #ros-call.ring .wave { display: block; opacity: .35; }
+@keyframes ros-call-ring { from { transform: scale(1); opacity: .7; } to { transform: scale(1.9); opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { #ros-call.ring .wave { animation: ros-call-ring 1.4s ease-out infinite; } }
+#ros-call h2 { margin: 18px 0 0; padding: 0; border: 0; font: 700 34px/1.1 Rajdhani, 'Arial Narrow', sans-serif; letter-spacing: .02em; color: #f5e9ea; text-shadow: none; overflow-wrap: anywhere; }
+#ros-call p { margin: 4px 0 0; color: #e8c9cd; overflow-wrap: anywhere; } #ros-call:is(.line, .met) h2 + .sub { font: 600 13px/1.3 Rajdhani, 'Arial Narrow', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #c79bff; }
+#ros-call p.now { margin-top: 16px; padding: 12px 14px; border-left: 2px solid var(--tone); background: #120709; color: #fff; font-size: 15px; text-align: left; } #ros-call p.now + .sub { margin-top: 12px; }
+#ros-call footer { margin-top: 24px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+#ros-call button { width: auto; height: 48px; min-height: 0; margin: 0; padding: 0 20px; border: 1px solid #7a2531; border-radius: 0; background: transparent; color: #ff8a95; font: 700 14px/1 Rajdhani, 'Arial Narrow', sans-serif; letter-spacing: .12em; text-transform: uppercase; box-shadow: none; cursor: pointer; }
+#ros-call button:is(:hover, :focus-visible) { border-color: #ff4655; background: #1a0a0e; } #ros-call button:disabled { opacity: .5; cursor: default; }
+#ros-call button:is(.yes, .go) { padding: 0 30px; border: 0; background: #3fffa8; color: #0b0608; font-size: 17px; letter-spacing: .14em; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); } #ros-call button.go { background: #fcee0a; } #ros-call button.yes:is(:hover, :focus-visible) { background: #8dffcb; } #ros-call button.go:is(:hover, :focus-visible) { background: #fff35a; }
+#ros-call button.set { border-color: #5ef6ff; color: #5ef6ff; } #ros-call button.set:is(:hover, :focus-visible) { background: #061a1f; }
+#ros-call button.shut { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: #c98d96; font: 400 20px/1 Inter, sans-serif; letter-spacing: 0; }
