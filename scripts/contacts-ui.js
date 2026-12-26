@@ -5,7 +5,7 @@
  * A player's page is drawn from `of(actor)` and `pending(actor)` only, so it can show nothing their character doesn't know.
  * The GM's "See it as" draws that very same card for a character, to check what they will see.
  */
-import { of, pending, cast, preview, labels, characters, myActors, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass, actionsFor } from './contacts.js';
+import { of, get, pending, cast, preview, labels, characters, myActors, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass, actionsFor, keepSoon } from './contacts.js';
 import { WORDS, WORD_NOTE, summary, LIMIT } from './contacts-core.js';
 import { clockOf, plural } from './console-core.js';
 import { first } from './console-apps.js';
@@ -250,7 +250,8 @@ async function introduceDialog(x, chars) {
   const who = added.length === 1 ? nameOf(added[0]) : plural(added.length, 'character');
   return data.how === 'quiet' ? `${who} ${added.length === 1 ? 'knows' : 'know'} ${p.name} now.` : data.how === 'play' ? `${who} ${added.length === 1 ? 'gets' : 'get'} the card. The meeting waits for you.` : `${who} ${added.length === 1 ? 'gets' : 'get'} the card.`;
 }
-const gmTasks = () => cast().flatMap((x) => x.waits.filter((w) => w.needsOk || (w.mode === 'play' && w.asked)).map((w) => { const [title, detail] = waitText(w, x.person), go = (how) => async () => { if (how === 'met') await settle(w.personId, w.to); else await answer(w.personId, w.to, how); };
+const gmTasks = () => cast().flatMap((x) => x.waits.filter((w) => w.needsOk || (w.mode === 'play' && w.asked)).map((w) => { const [title, detail] = waitText(w, x.person), go = (how) => async () => { if (how === 'met') await settle(w.personId, w.to); else await answer(w.personId, w.to, how);
+    return how === 'met' ? `${nameOf(w.to)} knows ${x.person.name} now.` : how === 'through' ? `${nameOf(w.to)} gets the card.` : how === 'play' ? 'You play it when they go.' : 'It goes no further.'; };
   return { id: `meet-${w.k}`, state: 'needs', icon: 'fa-solid fa-masks-theater', title, detail, action: w.needsOk ? 'Let it through' : 'They have met', open: go(w.needsOk ? 'through' : 'met'),
     extra: w.needsOk ? [{ label: 'Play it', run: go('play') }, { label: 'No', run: go('no') }] : [{ label: 'Cast', run: () => { gm.sel = x.id; gm.as = ''; return consoleApi.go(CAST); } }] }; }));
 
@@ -258,23 +259,26 @@ const gmTasks = () => cast().flatMap((x) => x.waits.filter((w) => w.needsOk || (
 
 /** Invitations this user has been shown a card for, so each one comes up once. Kept on their own user. */
 const shownCards = () => { const v = game.user.flags?.[ID]?.meetShown; return Array.isArray(v) ? v : []; };
-function closeCard() { document.getElementById('ros-meet')?.remove(); }
+/** The card on screen: { w, actor, mode: 'ask' | 'wait' | 'met', told }. */
+let up = null;
+const cardUp = () => (document.getElementById('ros-meet') ? up : (up = null));
+function closeCard() { document.getElementById('ros-meet')?.remove(); up = null; }
 function meetCard(w, actor) {
   closeCard();
   const el = document.createElement('section'); el.id = 'ros-meet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Someone wants to meet you');
-  const ask = () => { el.className = ''; el.innerHTML = `<div class="who"><i class="fa-solid fa-user-secret" aria-hidden="true"></i></div><div class="say"><header><b>Someone wants to meet you</b>${w.viaName ? `<small>${esc(first(w.viaName))} gave them your name</small>` : ''}</header>
+  const ask = () => { up.mode = 'ask'; el.className = ''; el.innerHTML = `<div class="who"><i class="fa-solid fa-user-secret" aria-hidden="true"></i></div><div class="say"><header><b>Someone wants to meet you</b>${w.viaName ? `<small>${esc(first(w.viaName))} gave them your name</small>` : ''}</header>
     ${w.line ? `<p class="now">“${esc(w.line)}”</p>` : ''}<footer><button type="button" class="go" data-go>Go meet them</button><button type="button" data-later>Not now</button><small>It waits under Needs you.</small></footer></div><button type="button" class="shut" data-later aria-label="Close">×</button>`; };
-  const told = (c) => { el.className = 'met'; el.innerHTML = `<div class="who">${hasPic(c.img) ? `<img src="${esc(c.img)}" alt="">` : `<span>${esc(initials(c.name))}</span>`}</div><div class="say"><header><b>${esc(c.name)}</b><small>New contact</small></header>
+  const told = (c) => { up.mode = 'met'; el.className = 'met'; el.innerHTML = `<div class="who">${hasPic(c.img) ? `<img src="${esc(c.img)}" alt="">` : `<span>${esc(initials(c.name))}</span>`}</div><div class="say"><header><b>${esc(c.name)}</b><small>New contact</small></header>
     ${c.about ? `<p>${esc(c.about)}</p>` : ''}${c.hello ? `<p class="now">“${esc(c.hello)}”</p>` : ''}<footer>${c.labels.map((t) => `<span class="lab">${esc(t)}</span>`).join('')}${c.where ? `<small>${esc(c.where)}</small>` : ''}<button type="button" data-show>Show in Contacts</button></footer></div><button type="button" class="shut" data-later aria-label="Close">×</button>`; };
-  const wait = () => { el.className = ''; el.innerHTML = `<div class="who"><i class="fa-solid fa-user-secret" aria-hidden="true"></i></div><div class="say"><header><b>They are expecting you</b></header><p class="now">Your GM plays this meeting.</p></div><button type="button" class="shut" data-later aria-label="Close">×</button>`; };
+  const wait = () => { up.mode = 'wait'; el.className = ''; el.innerHTML = `<div class="who"><i class="fa-solid fa-user-secret" aria-hidden="true"></i></div><div class="say"><header><b>They are expecting you</b></header><p class="now">Your GM plays this meeting.</p></div><button type="button" class="shut" data-later aria-label="Close">×</button>`; };
   el.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
-    if ('later' in b.dataset) return el.remove();
-    if ('show' in b.dataset) { el.remove(); return showContact(w.personId); }
+    if ('later' in b.dataset) return closeCard();
+    if ('show' in b.dataset) { closeCard(); return showContact(w.personId); }
     b.disabled = true;
-    try { const r = await meet(w.personId, actor); if (r?.met) { st.fresh.add(w.personId); told(r.met); } else if (r?.waiting) wait(); else el.remove(); } catch (e) { console.error(`${ID} | contacts`, e); ui.notifications.error(e?.message ?? 'That did not work.'); el.remove(); }
+    try { const r = await meet(w.personId, actor); if (!el.isConnected) return; if (r?.met) { st.fresh.add(w.personId); told(r.met); } else if (r?.waiting) wait(); else closeCard(); } catch (e) { console.error(`${ID} | contacts`, e); ui.notifications.error(e?.message ?? 'That did not work.'); closeCard(); }
   });
-  ask(); document.body.append(el);
+  up = { w, actor, mode: 'ask', told }; ask(); document.body.append(el);
   try { if (CONFIG.sounds?.notification) foundry.audio.AudioHelper.play({ src: CONFIG.sounds.notification, volume: 0.4, autoplay: true, loop: false }, false); } catch { /* a card without a sound is still a card */ }
 }
 let watching = null;
@@ -284,10 +288,14 @@ function watch() {
   clearTimeout(watching); watching = setTimeout(async () => {
     try {
       learnNews();
+      // A card that is on screen follows what happened meanwhile: the GM said they have met, or the invitation is gone.
+      const on = cardUp();
+      if (on && on.mode !== 'met' && !pending(on.actor).some((x) => x.k === on.w.k)) { const c = get(on.w.personId, on.actor); if (c) { st.fresh.add(c.id); on.told(c); } else closeCard(); }
       const seen = new Set(shownCards()), fresh = myActors().flatMap((a) => pending(a).filter((w) => !seen.has(w.k) && !(w.mode === 'play' && w.asked)).map((w) => ({ w, a })));
       if (!fresh.length) return;
       await game.user.update({ [`flags.${ID}.meetShown`]: [...seen, ...fresh.map((f) => f.w.k)].slice(-60) });
-      if (!document.getElementById('ros-meet')) meetCard(fresh[0].w, fresh[0].a);
+      // A card that only says "they are expecting you" makes way for a new invitation. One that asks, or shows who it was, stays.
+      if (!cardUp() || up.mode === 'wait') meetCard(fresh[0].w, fresh[0].a);
     } catch (e) { console.warn(`${ID} | contacts card`, e); }
   }, 300);
 }
@@ -299,8 +307,8 @@ export const contactApps = () => [
   { id: CAST, label: 'Cast', icon: 'fa-solid fa-masks-theater', order: 55, page: 'drawn', when: ({ isGM }) => isGM, draw: drawCast, drop: dropped, tasks: gmTasks },
 ];
 export function startContacts() {
-  Hooks.on('raven-os.contactsChanged', () => { consoleApi.refresh(); watch(); });
-  watch();
+  Hooks.on('raven-os.contactsChanged', () => { consoleApi.refresh(); watch(); keepSoon(); });
+  watch(); keepSoon();
 }
 /** Open the console at Contacts (a player) or Cast (a GM), at one person if given. */
 export function openContacts(personId = null) { if (game.user.isGM) { if (personId) { gm.sel = personId; gm.as = ''; } return consoleApi.go(CAST); } if (personId) st.sel = personId; return consoleApi.go(CONTACTS); }

@@ -90,7 +90,9 @@
 .ros.ros .rct-private { padding: 8px 10px 10px; border: 1px solid #4a3568; background: #130d1c; } .ros.ros .rcn-root .rct-private .ros-hd { color: var(--purple); border-color: #4a3568; text-shadow: none; }
 
 /* ---- dialogs ---- */
-.ros.ros .rct-form { display: flex; flex-direction: column; gap: 8px; } .ros.ros .rct-form :is(h2, p) { margin: 0; } .ros.ros .rct-form .ros-hd { margin-top: 4px; } .ros.ros .rct-form .ros-note { font-size: 12px; color: var(--soft); }
+.ros.ros .rct-form { display: flex; flex-direction: column; gap: 8px; }
+/* A window with many characters to tick stays on the screen: the list scrolls, the button below it stays put. */
+.application.dialog.ros .rct-form { max-height: calc(100vh - 170px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--red-dim, #7a2531) transparent; padding-right: 4px; } .ros.ros .rct-form :is(h2, p) { margin: 0; } .ros.ros .rct-form .ros-hd { margin-top: 4px; } .ros.ros .rct-form .ros-note { font-size: 12px; color: var(--soft); }
 .ros.ros .rct-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; } .ros.ros .rct-tick.crew { font-weight: 600; }
 
 /* ---- narrow consoles ---- */

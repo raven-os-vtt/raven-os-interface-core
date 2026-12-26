@@ -162,6 +162,21 @@ export function reveal(links, personId, actorId, label, on) {
  * makes them forget. `tokens` are the introductions crewmates have made so far; those stop counting. A new one counts again.
  */
 export const block = (links, personId, actorId, tokens = [], now = 0) => put(links, personId, actorId, { ...blank(), state: 'no', no: [...new Set([...(links[personId]?.[actorId]?.no ?? []), ...tokens])].slice(-40), at: now });
+/**
+ * Write down what characters came to know by their own doing: a card they answered, a crewmate's introduction they
+ * followed. Until then it hangs on the invitation and on the crewmate's own record; afterwards it is theirs, whatever
+ * happens to the crewmate, and whether or not the person is later retired or put on "ask me first".
+ * `knows` is what `resolve` worked out. Returns { links, kept }: how many were written down.
+ */
+export function keep(links, knows = {}) {
+  let next = links, kept = 0;
+  for (const [pid, known] of Object.entries(knows)) for (const [a, k] of Object.entries(known)) {
+    const prev = links[pid]?.[a] ?? blank();
+    if (prev.state === 'knows') continue;
+    next = put(next, pid, a, { ...prev, state: 'knows', since: k.since ?? null, via: k.via ?? '' }); kept++;
+  }
+  return { links: next, kept };
+}
 /** A label was renamed or removed on the person: what characters were shown follows. */
 export function relabel(links, personId, from, to = '') {
   const by = links[personId]; if (!by) return links;

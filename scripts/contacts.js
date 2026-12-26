@@ -1,5 +1,5 @@
 /**
- * RAVEN//OS — Interface Core · contacts: the people a character knows (0.15.0)
+ * RAVEN//OS — Interface Core · contacts: the people a character knows (0.15.1)
  *
  *   game.modules.get('raven-os-interface-core').api.contacts
  *
@@ -7,6 +7,8 @@
  *   - The cast, who knows whom, and the GM's notes: three world settings (`people`, `links`, `castNotes`). Only a GM can write them.
  *   - What a player does: a flag on their own character (`flags.raven-os-interface-core.contacts`). A player can write
  *     that with no GM online, so going to meet someone and giving a name to a crewmate never wait for a GM.
+ *     What a character came to know that way is written into `links` by a GM's browser as soon as one sees it
+ *     (`keepNow`), so it stops hanging on the crewmate's record, on "ask me first" and on the person not being retired.
  * No money, items or services are kept here. A module that offers something through a person adds its own buttons to
  * their card (`actions.register`) and keeps its own records of who may ask for it.
  *
@@ -14,7 +16,7 @@
  * Foundry sends world settings and every actor to every browser, so this is not secrecy against someone who reads
  * the data from the browser's console.
  */
-import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, WORDS, TYPES, LIMIT } from './contacts-core.js';
+import { cleanPeople, cleanPerson, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, labelsUsed, byStanding, introduce as addLinks, settle as settleLink, setWord as wordLink, reveal as revealLink, block, relabel, withoutPerson, keep as keepLinks, WORDS, TYPES, LIMIT } from './contacts-core.js';
 import { list as crewList } from './crews.js';
 
 const ID = 'raven-os-interface-core', FLAG = 'contacts';
@@ -113,6 +115,7 @@ export async function save({ id = null, ...fields }) {
   return inTurn(async () => {
     const all = cleanPeople(setting('people')), key = id ?? token(), before = all[key];
     if (id && !before) throw new Error('That person is no longer on the list.');
+    if (before && (fields.retired === true || fields.askFirst === true)) await keepNow();
     const next = cleanPerson({ ...(before ?? {}), ...fields });
     if (!next) throw new Error('Give them a name.');
     if (next.actorId && Object.entries(all).some(([k, p]) => k !== key && p.actorId === next.actorId)) throw new Error(`${game.actors.get(next.actorId)?.name ?? 'That sheet'} is already someone on the list.`);
@@ -141,6 +144,17 @@ export async function remove(id) {
 export async function note(id, text) { gm(); return inTurn(() => write('castNotes', { ...setting('castNotes'), [id]: String(text ?? '').slice(0, LIMIT.note) })); }
 
 const links = () => cleanLinks(setting('links'));
+/** Write down what characters came to know by themselves. Call it inside a turn. Returns how many were written. */
+async function keepNow() {
+  cache = null; const r = keepLinks(links(), picture().knows);
+  if (r.kept) await write('links', r.links);
+  return r.kept;
+}
+/** One GM's browser does this for everybody, whenever something changed: the first GM who is online. */
+export function keepSoon() {
+  if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
+  inTurn(keepNow).catch((e) => console.warn(`${ID} | contacts: keeping what characters know`, e));
+}
 /** Tokens of every introduction crewmates have made of this person to this character. */
 const introsTo = (personId, actorId) => Object.values(picture().own).map((o) => o.intro[personId]?.[actorId]?.k).filter(Boolean);
 /**
@@ -172,7 +186,7 @@ export async function answer(personId, actorId, how) {
   });
 }
 /** Take an invitation back, or make a character and a person strangers again. */
-export async function forget(personId, actorId) { gm(); return inTurn(async () => { cache = null; await write('links', block(links(), personId, actorId, introsTo(personId, actorId), now())); }); }
+export async function forget(personId, actorId) { gm(); return inTurn(async () => { await keepNow(); cache = null; await write('links', block(links(), personId, actorId, introsTo(personId, actorId), now())); }); }
 export async function setWord(personId, actorId, word) { gm(); if (!WORDS.includes(word)) throw new Error(`How things stand is one of: ${WORDS.join(', ')}.`); return inTurn(() => write('links', wordLink(links(), personId, actorId, word))); }
 /** Show a quiet label to one character, or hide it again. */
 export async function reveal(personId, actorId, label, on = true) { gm(); return inTurn(() => write('links', revealLink(links(), personId, actorId, label, on))); }

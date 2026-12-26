@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORDS, TYPES, cleanPerson, cleanPeople, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, seenLabels, labelsUsed, summary, introduce, settle, setWord, reveal, block, relabel, withoutPerson, byStanding } from '../scripts/contacts-core.js';
+import { WORDS, TYPES, cleanPerson, cleanPeople, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, seenLabels, labelsUsed, summary, introduce, settle, setWord, reveal, block, relabel, withoutPerson, byStanding, keep } from '../scripts/contacts-core.js';
 
 // Ids as Foundry makes them: letters and digits only.
 const P = 'personBar00000001', IV = 'actorIvars0000001', SE = 'actorSess00000001', TQ = 'actorTorque000001', JR = 'actorJackrabbit01';
@@ -142,4 +142,24 @@ test('what is stored is cleaned: odd words, odd ids and broken records fall away
   assert.deepEqual(cleanOwn({ met: { [P]: { k: 'ok1', since: 'x' }, bad: {} }, asked: { [P]: 'ok2', other: 5 }, intro: { [P]: { [SE]: { k: 'ok3', at: 4 }, [TQ]: {} } } }),
     { met: { [P]: { k: 'ok1', since: null } }, asked: { [P]: 'ok2' }, intro: { [P]: { [SE]: { k: 'ok3', at: 4 } } } });
   assert.deepEqual(cleanOwn(null), { met: {}, asked: {}, intro: {} });
+});
+
+test('once met, they are yours: retiring them, "ask me first" or the crewmate becoming a stranger takes nothing away', () => {
+  const people = bar(); let links = introduce({}, {}, { personId: P, to: [IV], how: 'quiet', token }).links;
+  links = introduce(links, { [IV]: {} }, { personId: P, to: [TQ], how: 'invite', token, now: 9 }).links;
+  const kT = links[P][TQ].k, o = { [IV]: { intro: { [P]: { [SE]: { k: 'introIvSe0000001', at: 10 } } } }, [SE]: { met: { [P]: { k: 'introIvSe0000001', since: 77 } } }, [TQ]: { met: { [P]: { k: kT, since: 78 } } } };
+  const before = state(people, links, o);
+  assert.deepEqual(Object.keys(before.knows[P]).sort(), [IV, SE, TQ].sort()); assert.equal(before.knows[P][SE].via, IV);
+  // Not written down yet, each of these would have taken Sess's contact away.
+  assert.equal(state({ [P]: { ...people[P], retired: true } }, links, o).knows[P][SE], undefined);
+  const r = keep(cleanLinks(links), before.knows);
+  assert.equal(r.kept, 2); assert.equal(r.links[P][SE].state, 'knows'); assert.equal(r.links[P][SE].via, IV); assert.equal(r.links[P][SE].since, 77); assert.equal(r.links[P][TQ].since, 78);
+  assert.equal(keep(r.links, state(people, r.links, o).knows).kept, 0, 'nothing left to write the second time');
+  for (const change of [{ retired: true }, { askFirst: true }]) { const s = state({ [P]: { ...people[P], ...change } }, r.links, o); assert.deepEqual(Object.keys(s.knows[P]).sort(), [IV, SE, TQ].sort()); assert.deepEqual(s.pending, []); }
+  const gone = state(people, block(r.links, P, IV, [], 20), o);
+  assert.equal(gone.knows[P][IV], undefined); assert.equal(gone.knows[P][SE].via, IV); assert.equal(gone.knows[P][TQ].since, 78);
+  const noOwn = state(people, r.links, {}); assert.deepEqual(Object.keys(noOwn.knows[P]).sort(), [IV, SE, TQ].sort(), 'no longer hangs on anybody\'s own record');
+  // The GM can still take it away from that one character, and what they had been shown is kept through all of it.
+  const shown = reveal(r.links, P, SE, 'Fixer', true); assert.deepEqual(state(people, shown, o).knows[P][SE].sees, ['Fixer']);
+  assert.equal(state(people, block(r.links, P, SE, ['introIvSe0000001'], 30), o).knows[P][SE], undefined);
 });
