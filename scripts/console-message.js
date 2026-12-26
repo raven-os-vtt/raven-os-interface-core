@@ -39,7 +39,9 @@ function receive(data, senderId) {
   const text = data.text.slice(0, 200);
   const who = typeof data.person === 'string' && data.person ? speaker(data.person) ?? { name: 'Unknown number' } : null;
   // A person's line is kept in the conversation with them, which Home shows by itself. Only what has no conversation is kept here.
-  const called = data.call === true && who && rings({ person: data.person, text, who, answered: (yes) => { if (data.sender) game.socket.emit(CHANNEL, { kind: 'picked', to: [data.sender], by: game.user.id, person: data.person, yes }); } });
+  const answered = (yes) => { if (data.sender) game.socket.emit(CHANNEL, { kind: 'picked', to: [data.sender], by: game.user.id, person: data.person, yes }); };
+  const wanted = data.call === true && who, called = wanted && rings({ person: data.person, text, who, answered });
+  if (wanted && !called) answered(false); // on the phone already: it is a card like any other
   if (!called && !who?.reading) card({ text, from: who?.name, img: who?.img, reply: who?.reply });
   if (!who?.reply) keep({ from: who?.name ?? 'GM', text });
   if (data.sender) game.socket.emit(CHANNEL, { kind: 'got', id: data.id, to: [data.sender], by: game.user.id });

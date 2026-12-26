@@ -1,5 +1,5 @@
 /**
- * RAVEN//OS — Interface Core · contacts: the people a character knows (0.20.0)
+ * RAVEN//OS — Interface Core · contacts: the people a character knows (0.20.1)
  *
  *   game.modules.get('raven-os-interface-core').api.contacts
  *

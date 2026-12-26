@@ -11,13 +11,14 @@ import { initials } from './threads.js';
 const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
 const hasPic = (img) => !!img && !/mystery-man/.test(img);
 let now = null;
-export const callUp = () => !!now?.alive();
+/** Is the phone in use: ringing, or somebody on the line? A missed call or a new contact that is still on screen makes way for the next call. */
+export const callUp = () => !!now?.alive() && now.busy();
 
 export function openCall(state) {
   now?.close();
   const el = document.createElement('section'); el.id = 'ros-call'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'assertive');
   let timer = null, runs = [];
-  const call = { alive: () => el.isConnected, close() { clearTimeout(timer); el.remove(); if (now === call) now = null; }, show(s) {
+  const call = { alive: () => el.isConnected, busy: () => /ring|line/.test(el.className), close() { clearTimeout(timer); el.remove(); if (now === call) now = null; }, show(s) {
     clearTimeout(timer); runs = s.buttons ?? []; el.className = s.tone; el.setAttribute('aria-label', `${s.tag}: ${s.name}`);
     el.innerHTML = `<b class="tag">${esc(s.tag)}</b><div class="who"><i class="wave" aria-hidden="true"></i><span aria-hidden="true">${hasPic(s.img) ? `<img src="${esc(s.img)}" alt="">` : /^unknown number$/i.test(s.name) ? '?' : esc(initials(s.name))}</span></div>
       <h2>${esc(s.name)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ''}${s.say ? `<p class="now">“${esc(s.say)}”</p>` : ''}${s.note ? `<p class="sub">${esc(s.note)}</p>` : ''}
