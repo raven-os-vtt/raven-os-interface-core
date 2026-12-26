@@ -1,5 +1,5 @@
 /**
- * RAVEN//OS — Interface Core · contacts: the people a character knows (0.20.1)
+ * RAVEN//OS — Interface Core · contacts: the people a character knows (0.20.2)
  *
  *   game.modules.get('raven-os-interface-core').api.contacts
  *
@@ -109,7 +109,7 @@ export async function say(personId, actor, t) {
   const person = picture().people[personId], before = talk(personId, a); if (!person || person.retired) throw new Error('That number is out of service.');
   if (!knows(a, personId) && !before.some((m) => !m.me)) throw new Error('You do not have that number.');
   if (!String(t ?? '').trim()) return false;
-  const w = nextStamp(before, now()), back = person.auto && autoNow(before) ? [{ t: person.auto, at: today(), w: w + 1, auto: true }] : [];
+  const w = nextStamp(before, now()), back = person.auto && autoNow(before, now()) ? [{ t: person.auto, at: today(), w: w + 1, auto: true }] : [];
   const next = cleanSays({ [personId]: [...(saysOf(a)[personId] ?? []), { t, at: today(), w }, ...back] })[personId] ?? [];
   await a.update({ [`flags.${ID}.${SAYS}.${personId}`]: next }, { render: false }); cache = null; return true;
 }

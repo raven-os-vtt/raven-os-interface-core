@@ -16,10 +16,12 @@ export function speaksAs(fn) { speaker = fn; }
  */
 export function ringsWith(ring, heard) { rings = ring; picked = heard; }
 
-function card({ text, from, img, reply }) {
+/** The reader opened the conversation with this person: their cards have done their job. */
+export function clearCards(person) { const box = document.getElementById('rcn-comms'); for (const el of box?.querySelectorAll('.rcn-comm') ?? []) if (el.dataset.person === person) el.remove(); if (box && !box.children.length) box.remove(); }
+function card({ text, from, img, reply, person = '' }) {
   let box = document.getElementById('rcn-comms');
   if (!box) { box = document.createElement('div'); box.id = 'rcn-comms'; box.setAttribute('role', 'log'); box.setAttribute('aria-live', 'assertive'); document.body.append(box); }
-  const el = document.createElement('div'); el.className = 'rcn-comm';
+  const el = document.createElement('div'); el.className = 'rcn-comm'; el.dataset.person = person;
   const head = document.createElement('b'), line = document.createElement('p'), shut = document.createElement('button');
   head.textContent = from || 'Incoming message'; line.textContent = text;
   const away = () => { el.remove(); if (!box.children.length) box.remove(); }, does = document.createElement('div'); does.className = 'does';
@@ -42,7 +44,7 @@ function receive(data, senderId) {
   const answered = (yes) => { if (data.sender) game.socket.emit(CHANNEL, { kind: 'picked', to: [data.sender], by: game.user.id, person: data.person, yes }); };
   const wanted = data.call === true && who, called = wanted && rings({ person: data.person, text, who, answered });
   if (wanted && !called) answered(false); // on the phone already: it is a card like any other
-  if (!called && !who?.reading) card({ text, from: who?.name, img: who?.img, reply: who?.reply });
+  if (!called && !who?.reading) card({ text, from: who?.name, img: who?.img, reply: who?.reply, person: who ? data.person : '' });
   if (!who?.reply) keep({ from: who?.name ?? 'GM', text });
   if (data.sender) game.socket.emit(CHANNEL, { kind: 'got', id: data.id, to: [data.sender], by: game.user.id });
 }

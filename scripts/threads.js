@@ -7,7 +7,7 @@ import { talk, talksOf, allTalks, markTalks, say, noAnswer, keepText, characters
 import { LIMIT } from './contacts-core.js';
 import { clockOf, feedWhen, plural } from './console-core.js';
 import { first } from './console-apps.js';
-import { sendMessage } from './console-message.js';
+import { sendMessage, clearCards } from './console-message.js';
 import { consoleApi } from './console.js';
 
 const ID = 'raven-os-interface-core', ON_HOME = 4;
@@ -23,6 +23,7 @@ export function wireThreads({ card }) { cardOf = card; }
 
 export function openThread(personId, actorId = '') {
   if (at.personId !== personId || at.actorId !== actorId) at.draft = '';
+  if (!game.user.isGM) clearCards(personId);
   Object.assign(at, { personId, actorId }); focus = true; return consoleApi.go(THREAD);
 }
 let focus = false;

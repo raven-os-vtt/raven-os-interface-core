@@ -213,7 +213,7 @@ test('auto-reply: once per silence, theirs, and never an answer; who a GM hears 
   const says = cleanSays({ p1: [{ t: 'You there?', w: 1 }, { t: 'Busy. Leave a message.', w: 2, auto: true }, { t: 'Call me.', w: 3 }] }).p1;
   let t = talkOf([], says); assert.deepEqual(t.map((m) => m.me), [true, false, true]); assert.equal(autoNow(t), false, 'not a second time');
   assert.deepEqual(unanswered(t).map((m) => m.t), ['You there?', 'Call me.'], 'the GM still has both lines'); assert.deepEqual(unanswered(t, 1).map((m) => m.t), ['Call me.']); assert.equal(unread(t, 1), 1);
-  t = talkOf([{ t: 'Here now.', w: 4 }], says); assert.equal(autoNow(t), true, 'the GM wrote: next time it answers again'); assert.deepEqual(unanswered(t), []);
+  t = talkOf([{ t: 'Here now.', w: 4 }], says); assert.equal(autoNow(t, 4 + 3600001), true, 'the GM wrote and left: next time it answers again'); assert.equal(autoNow(t, 60000), false, 'the GM is there: it does not talk over them'); assert.deepEqual(unanswered(t), []);
   const p = cleanPerson({ name: 'Mox', auto: '"Not now."', tell: 'off' }); assert.equal(p.auto, 'Not now.'); assert.equal(tells(p, true), false); assert.equal(tells({ ...p, tell: 'on' }, false), true); assert.equal(tells({ tell: '' }, false), false); assert.equal(tells({ tell: '' }), true);
   assert.equal(cleanPerson({ name: 'Mox', tell: 'loud' }).tell, '');
   const seen = card('p1', p, {}); assert.ok(!('auto' in seen) && !('tell' in seen), 'neither is on a player\'s card');

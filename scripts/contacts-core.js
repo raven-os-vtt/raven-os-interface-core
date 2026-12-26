@@ -212,8 +212,10 @@ export const talkOf = (theirs = [], mine = []) => [...theirs.map((m) => ({ ...m,
 export const nextStamp = (talk, now) => Math.max(now, (talk.at(-1)?.w ?? 0) + 1);
 /** The lines of a character that nobody has answered yet. An auto-reply is not an answer. `done`: up to where a GM said no answer is needed. */
 export function unanswered(talk, done = 0) { const out = []; for (let i = talk.length - 1; i >= 0 && (talk[i].me || talk[i].auto); i--) if (talk[i].me && (talk[i].w ?? 0) > done) out.unshift(talk[i]); return out; }
-/** Does the auto-reply answer the next line? Once, and then not again until the GM has written something as them. */
-export function autoNow(talk) { for (let i = talk.length - 1; i >= 0; i--) { if (talk[i].auto) return false; if (!talk[i].me) return true; } return true; }
+/** For this long after a GM wrote as somebody, their auto-reply stays quiet: the GM is there. */
+const THERE = 3600000;
+/** Does the auto-reply answer the next line? Once, and then not again until the GM has written something as them and left it at that for an hour. */
+export function autoNow(talk, now = Infinity) { for (let i = talk.length - 1; i >= 0; i--) { if (talk[i].auto) return false; if (!talk[i].me) return now - (talk[i].w ?? 0) > THERE; } return true; }
 /** How many lines of theirs came in after `seen`. */
 export const unread = (talk, seen = 0) => talk.filter((m) => !m.me && (m.w ?? 0) > seen).length;
 /** Stamps by key: { key: number }. */
