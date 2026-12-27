@@ -598,6 +598,8 @@ export function startConsole() {
 }
 /** Open the console at one app, as its line in the rail does. */
 async function goTo(id) { openConsole(); if (app.minimized && !app.out) await app.maximize(); await app.opening; app.visit(id); }
+/** For the Deck interface (deck.js): what the console knows, to read. Classic itself does not use it. */
+export const deckData = Object.freeze({ context, active, rowsOf, ask, countAll, inRail, inOrder, messages: () => [...messages], app: () => app });
 export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), go: goTo, register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()], here: () => (app?.rendered && !app.minimized ? app.here() : null), post: (line) => post(line) });
 
 /* Without Crew Tools' strip (module off, or its HUD hidden) the way in is a button with the token controls. */
