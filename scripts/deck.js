@@ -18,7 +18,7 @@ const ID = 'raven-os-interface-core';
 const CONSOLE = 'raven-os-console';
 const CALENDAR = 'raven-os-calendar';
 /** Bumped with every change to ros-deck.css, so no browser keeps an old copy. */
-export const DECK_BUILD = '4';
+export const DECK_BUILD = '5';
 
 let on = false;
 let editing = false;

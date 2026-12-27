@@ -287,3 +287,4 @@ html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body { padding-inline: ma
   html.ros-deck .rcn-root.deck > .deck-dock, html.ros-deck .rcn-root.deck > .deck-mast, html.ros-deck .rcn-root.deck > .deck-tabs { zoom: 1.12; }
 }
 @container rcn (max-width: 690px) { html.ros-deck .rcn-root.deck .deck-job .does, html.ros-deck .rcn-root.deck .deck-row .does { max-width: 40%; } html.ros-deck .rcn-root.deck .deck-row { align-items: flex-start; } }
+html.ros-deck .rcn-root.deck .deck-job.amber .bot small:not(.wait) { color: var(--ros-muted); }
