@@ -18,7 +18,7 @@ const ID = 'raven-os-interface-core';
 const CONSOLE = 'raven-os-console';
 const CALENDAR = 'raven-os-calendar';
 /** Bumped with every change to ros-deck.css, so no browser keeps an old copy. */
-export const DECK_BUILD = '3';
+export const DECK_BUILD = '4';
 
 let on = false;
 let editing = false;
@@ -220,7 +220,7 @@ function workWidget(k, btn) {
     const track = r.steps.length ? `<div class="deck-track" role="img" aria-label="${done + (at >= 0 ? 1 : 0)} of ${r.steps.length} stages">${r.steps.map((s) => `<i class="${s.state}" title="${esc(s.label)}"></i>`).join('')}</div>` : '';
     const bar = full === null ? '' : `<div class="deck-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(full * 100)}"><i style="width:${Math.max(1, Math.round(full * 100))}%"></i></div>`;
     return `<div class="deck-job ${tone}"><div class="top">${ico({ ...r, icon: r.icon ?? k.list.find((a) => a.id === r.appId)?.icon })}<b>${esc(r.title)}</b>${state ? `<span class="state">${esc(state)}</span>` : ''}</div>${track}${bar}
-      <div class="bot"><small>${esc(r.waitsOn || r.detail)}</small>${r.steps.length ? `<span class="n">${done + (at >= 0 ? 1 : 0)} / ${r.steps.length}</span>` : ''}</div>
+      <div class="bot"><span>${r.waitsOn ? `<small class="wait">${esc(r.waitsOn)}</small>` : ''}${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</span>${r.steps.length ? `<span class="n">${done + (at >= 0 ? 1 : 0)} / ${r.steps.length}</span>` : ''}</div>
       <div class="does">${r.extra.map((x, j) => btn(`${key}:x${j}`, x.run, `deck-link${x.tone ? ` t-${x.tone}` : ''}`, esc(x.label))).join('')}${btn(key, r.open, 'deck-link', `${esc(r.action)}${fa('fa-solid fa-chevron-right')}`)}</div></div>`; };
   const news = gm ? [] : k.list.flatMap((a) => deckData.ask(a, 'news', k.ctx, []).map((n) => ({ ...n, a })));
   const old = news.length ? `<button type="button" class="deck-more" data-deck-do="recent" aria-expanded="${recent}">${fa(`fa-solid ${recent ? 'fa-caret-down' : 'fa-caret-right'}`)}Recent<em>${news.length}</em></button>${recent ? `${news.map((n) => `<div class="deck-row done">${ico({ icon: n.icon ?? n.a.icon, tone: 'green' })}<div class="tx"><b>${esc(n.title)}</b>${n.detail ? `<small>${esc(n.detail)}</small>` : ''}</div><div class="does">${btn(`news:${n.a.id}:${n.id}`, n.open, 'deck-link', `Show me${fa('fa-solid fa-chevron-right')}`)}</div></div>`).join('')}${btn('news:away', () => { for (const a of new Set(news.map((n) => n.a))) a.putAway?.(); }, 'deck-btn', 'Got it')}` : ''}` : '';
@@ -258,7 +258,7 @@ function sheet(k, btn, app) {
     const talks = k.list.flatMap((a) => deckData.ask(a, 'mail', k.ctx, []).map((t) => btn(`find:${a.id}:${t.id}`, () => { veil = null; t.open?.(); }, 'deck-tile talk', `${fa('fa-solid fa-message')}<span>${esc(t.name)}</span>`, `data-find="${esc(String(t.name).toLowerCase())}"`)));
     title = 'Find'; inner = `<input type="search" class="deck-find" placeholder="An app or a conversation" aria-label="Find an app or a conversation" data-focus><div class="deck-grid">${k.rail.map(tile).join('')}${talks.join('')}</div><p class="deck-empty" hidden>No match.</p>`;
   } else {
-    const line = (r) => `<div class="deck-row">${ico({ ...r, icon: r.icon ?? k.list.find((a) => a.id === r.appId)?.icon })}<div class="tx"><b>${esc(r.title)}</b><small>${esc(r.waitsOn || r.detail)}</small></div><div class="does">${btn(`act:${r.appId}:${r.id}`, () => { veil = null; return r.open(); }, 'deck-link', `${esc(r.action)}${fa('fa-solid fa-chevron-right')}`)}</div></div>`;
+    const line = (r) => `<div class="deck-row">${ico({ ...r, icon: r.icon ?? k.list.find((a) => a.id === r.appId)?.icon })}<div class="tx"><b>${esc(r.title)}</b>${r.detail ? `<small>${esc(r.detail)}</small>` : ''}${r.waitsOn ? `<small class="wait">${esc(r.waitsOn)}</small>` : ''}</div><div class="does">${btn(`act:${r.appId}:${r.id}`, () => { veil = null; return r.open(); }, 'deck-link', `${esc(r.action)}${fa('fa-solid fa-chevron-right')}`)}</div></div>`;
     const rest = k.ctx.isGM ? k.deals : k.waiting;
     title = 'Activity'; inner = `<h3 class="deck-label">Needs you</h3>${k.needs.map(line).join('') || '<p class="deck-empty">Nothing needs you.</p>'}${rest.length ? `<h3 class="deck-label">${k.ctx.isGM ? 'Step in' : 'In progress'}</h3>${rest.map(line).join('')}` : ''}`;
   }

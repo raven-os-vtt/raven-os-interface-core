@@ -267,3 +267,23 @@ html.ros-deck .ros-console > .window-header .deck-size.on { opacity: 1; color: v
   html.ros-deck .ros.ros .rcn-root.deck.paged .rcn-body { padding: 8px 8px 66px; }
   html.ros-deck .ros.ros .rcn-root.deck .rcn-foot { left: 8px; bottom: 64px; max-width: 86%; }
 }
+
+/* ---- After Home review 02: the action stays on the card, the reason and the time both show, the current stage stands out ---- */
+html.ros-deck .rcn-root.deck .deck-job .top { align-items: flex-start; }
+html.ros-deck .rcn-root.deck .deck-job .top b { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+html.ros-deck .rcn-root.deck .deck-job .state { padding-top: 1px; }
+html.ros-deck .rcn-root.deck .deck-job .bot > span { min-width: 0; display: grid; gap: 2px; }
+html.ros-deck .rcn-root.deck .deck-job .bot small { overflow-wrap: anywhere; }
+html.ros-deck .rcn-root.deck .deck-job .bot small.wait { color: var(--ros-amber); }
+html.ros-deck .rcn-root.deck .deck-job .does, html.ros-deck .rcn-root.deck .deck-row .does { max-width: 46%; }
+html.ros-deck .rcn-root.deck .deck-track i.done { opacity: .5; box-shadow: none; }
+html.ros-deck .rcn-root.deck .deck-track i.now { height: 6px; margin-top: -1px; box-shadow: 0 0 10px color-mix(in srgb, currentColor 55%, transparent); }
+/* room for the work in a window, the study's scale on a big screen */
+html.ros-deck .rcn-root.deck .deck-hero { min-height: 0; }
+html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body { padding-inline: max(clamp(18px, 3.4cqi, 56px), calc((100% - 1560px) / 2)); }
+@container rcn (min-width: 1300px) { html.ros-deck .rcn-root.deck .deck-hero { min-height: clamp(150px, 22vh, 300px); } }
+@container rcn (min-width: 1900px) {
+  html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body { zoom: 1.18; padding-inline: max(56px, calc((100% - 1700px) / 2)); }
+  html.ros-deck .rcn-root.deck > .deck-dock, html.ros-deck .rcn-root.deck > .deck-mast, html.ros-deck .rcn-root.deck > .deck-tabs { zoom: 1.12; }
+}
+@container rcn (max-width: 690px) { html.ros-deck .rcn-root.deck .deck-job .does, html.ros-deck .rcn-root.deck .deck-row .does { max-width: 40%; } html.ros-deck .rcn-root.deck .deck-row { align-items: flex-start; } }
