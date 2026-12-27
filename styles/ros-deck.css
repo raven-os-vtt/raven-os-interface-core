@@ -99,6 +99,8 @@ html.ros-deck .ros.ros .rcn-root.deck .rcn-foot:empty { display: none; }
 
 /* ---- Home ---- */
 html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-template-rows: none !important; grid-auto-rows: max-content; align-content: start; align-items: stretch; gap: 16px; padding: clamp(18px, 3cqi, 44px) clamp(18px, 3.4cqi, 56px) 104px; overflow: hidden auto; }
+/* whatever is scrolled into view (Recent when it opens, the focus of a keyboard) stops clear of the dock, which lies over the page's last 84px */
+html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body { scroll-padding-bottom: 108px; }
 html.ros-deck .ros.ros .rcn-root.deck:not(.paged) :is(.rcn-main, .rcn-side) { display: contents !important; }
 html.ros-deck .ros.ros .rcn-root.deck:not(.paged) [data-deck-own] { display: none !important; }
 html.ros-deck .rcn-root.deck .deck-hero { grid-column: 1 / -1; order: -40; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; min-height: clamp(120px, 24cqh, 300px); }

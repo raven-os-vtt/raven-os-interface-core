@@ -18,7 +18,7 @@ const ID = 'raven-os-interface-core';
 const CONSOLE = 'raven-os-console';
 const CALENDAR = 'raven-os-calendar';
 /** Bumped with every change to ros-deck.css, so no browser keeps an old copy. */
-export const DECK_BUILD = '5';
+export const DECK_BUILD = '6';
 
 let on = false;
 let editing = false;
@@ -309,7 +309,7 @@ function act(what, id, root, app, again) {
   switch (what) {
     case 'veil': veil = id || null; again(); if (veil === 'find') root.querySelector('.deck-find')?.focus(); return;
     case 'close': { const i = opened.indexOf(id); if (i >= 0) opened.splice(i, 1); if (app.here?.() === id) return void app.home(); break; }
-    case 'recent': recent = !recent; break;
+    case 'recent': recent = !recent; again(); if (recent) root.querySelector('.deck-more[data-deck-do="recent"]')?.parentElement?.lastElementChild?.scrollIntoView({ block: 'nearest' }); return; // opened: bring its end up clear of the dock (0.21.3)
     case 'fold': { if (!id) return; const l = stored(); l.fold = flip(l.fold, id); return void save(l).then(again); }
     case 'edit': editing = true; work = stored(); panel = null; break;
     case 'cancel': editing = false; work = null; panel = null; break;
