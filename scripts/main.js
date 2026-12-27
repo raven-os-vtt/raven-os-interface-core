@@ -119,6 +119,16 @@ Hooks.once('init', () => {
   });
   applyClasses();
 
+  // The interface this player sees. Classic is the console as it has been; Deck (scripts/deck.js, styles/ros-deck.css) draws
+  // the same console as a desktop. Deck is only ever loaded from here, inside a catch: if it cannot load, Classic stays.
+  game.settings.register(ID, 'interface', {
+    name: 'Interface',
+    hint: 'Classic is the RAVEN//OS you know. Deck is the new desktop look, still being built. If Deck fails, Classic comes back by itself.',
+    scope: 'client', config: true, type: String, choices: { classic: 'Classic', deck: 'Deck (preview)' }, default: 'classic', requiresReload: true,
+  });
+  game.settings.register(ID, 'deck-layout', { scope: 'client', config: false, type: Object, default: {} });
+  game.settings.register(ID, 'deck-size', { scope: 'client', config: false, type: String, default: 'window' });
+
   const mod = game.modules.get(ID);
   mod.api = {
     version: mod.version,
@@ -147,6 +157,13 @@ Hooks.once('init', () => {
     /** GM: Crew Tools' payout window with a job filled in: fill({ label, money, note, userIds }). Nothing is paid by it. */
     payout: Object.freeze({ fill: fillPayout }),
   };
+  mod.api.interface = () => { try { return game.settings.get(ID, 'interface'); } catch { return 'classic'; } };
+  if (mod.api.interface() === 'deck') {
+    import(`./deck.js?v=${mod.version}`).then((deck) => deck.startDeck()).catch((e) => {
+      console.error(`${ID} | Deck could not load, Classic stays`, e);
+      Hooks.once('ready', () => ui.notifications.warn('RAVEN//OS: Deck could not load, so the Classic interface is on. The error is in the browser console (F12).', { permanent: true }));
+    });
+  }
 });
 
 Hooks.once('ready', () => { startConsole(); startContacts(); reconcileStores().catch((e) => console.error(`${ID} | crews`, e)); });
