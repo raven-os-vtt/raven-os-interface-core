@@ -18,7 +18,7 @@ const ID = 'raven-os-interface-core';
 const CONSOLE = 'raven-os-console';
 const CALENDAR = 'raven-os-calendar';
 /** Bumped with every change to ros-deck.css, so no browser keeps an old copy. */
-export const DECK_BUILD = '2';
+export const DECK_BUILD = '3';
 
 let on = false;
 let editing = false;
@@ -196,7 +196,7 @@ function hero(k, btn, app, root) {
   const cal = k.list.some((a) => a.id === CALENDAR);
   const time = clock ? `<small class="deck-label">Night City / ${esc(longDate())}</small><b class="deck-time">${clock.time}</b><span class="deck-wx">${fa('fa-solid fa-cloud-moon-rain')}${PHASE_LABEL[phase] ?? ''}${weather ? ` · ${esc(weather.name)}` : ''}</span>` : '';
   return `${cal && clock ? btn('hero:cal', () => { app.go(CALENDAR); }, 'deck-sky', time, 'title="Open the calendar"') : `<div class="deck-sky">${time}</div>`}
-    <div class="deck-id"><div class="who">${face ? `<img src="${esc(face)}" alt="" data-sheet tabindex="0" title="Double-click for ${esc(name)}'s sheet">` : `<span class="crest">${RAVEN}</span>`}<div><h1>${esc(name)}</h1><small>${esc([sub, mark].filter(Boolean).join('  ·  '))}</small></div></div>${tiles.length ? `<div class="deck-stats">${tiles.map(stat).join('')}</div>` : ''}</div>`;
+    <div class="deck-id"><div class="who">${face ? `<img src="${esc(face)}" alt="" data-sheet tabindex="0" title="Double-click for ${esc(name)}'s sheet">` : `<span class="crest">${RAVEN}</span>`}<div><h1>${esc(name)}</h1><small>${esc((k.ctx.isGM ? [mark] : [sub, mark]).filter(Boolean).join('  ·  '))}</small></div></div>${tiles.length ? `<div class="deck-stats">${tiles.map(stat).join('')}</div>` : ''}</div>`;
 }
 /** A GM's row of things to start: one row, icons only when it is narrow. */
 function create(k, btn) {
