@@ -1,6 +1,6 @@
 /**
  * deck-nav.js — the ways around in Deck: which apps stand in the dock and in what order, the quick menu (a glance at your Agent,
- * beside the map), and the page "Customise shortcuts" for both. The dock and the quick menu are kept apart (deck-dock, deck-quick):
+ * beside the map), and the page "Shortcuts" of the Settings app for both. The dock and the quick menu are kept apart (deck-dock, deck-quick):
  * changing one never changes the other, nor the tabs and pins of Classic. Rules: deck-core.js.
  */
 import { clockOf, feedWhen, filled, sortTabs, arrange, plural } from './console-core.js';
@@ -11,9 +11,11 @@ import { THREAD } from './threads.js';
 import * as mail from './deck-mail.js';
 import { arrive } from './deck-people.js';
 import { play } from './signals.js';
+import { openSettings } from './deck-settings.js';
 
 const ID = 'raven-os-interface-core', CLASSIC_TABS = 'raven-os-tabs', CALENDAR = 'raven-os-calendar';
-export const SHORTCUTS = 'raven-os-shortcuts';
+/** Classic's own window for the look: on Deck that is a page of Settings, so it is no app beside it. */
+const CLASSIC_LOOK = 'raven-os-look';
 const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
 const fa = (cls) => `<i class="${esc(cls)}" aria-hidden="true"></i>`;
 const get = (key) => { try { return game.settings.get(ID, key); } catch { return null; } };
@@ -23,7 +25,7 @@ const USUAL = Object.freeze({ gm: ['raven-os-fixer', 'raven-os-fixer-gigs', THRE
 
 /** Every app Deck offers as a destination, in the user's order. Messages is one here; Classic's own "Edit tabs" is not. */
 export function appsOf(list, ctx) {
-  const all = deckData.inOrder(list.filter((a) => a.id === THREAD || (a.id !== CLASSIC_TABS && a.id !== SHORTCUTS && deckData.inRail(a, ctx))));
+  const all = deckData.inOrder(list.filter((a) => a.id === THREAD || (a.id !== CLASSIC_TABS && a.id !== CLASSIC_LOOK && deckData.inRail(a, ctx))));
   // Nothing chosen in Deck: the order of their tabs in Classic, and without one the usual first eight in front.
   const own = dockSaved().order, late = [...all.filter((a) => !a.bottom), ...all.filter((a) => a.bottom)], saved = { order: own.length ? own : deckData.order().length ? [] : USUAL[ctx.isGM ? 'gm' : 'player'] }; if (!saved.order.length) return late;
   const by = new Map(late.map((a) => [a.id, a])); if (own.length) return sortTabs([...by.keys()], own).map((id) => by.get(id));
@@ -36,35 +38,29 @@ const pins = (apps, ctx, list) => pinsOf(apps.map((a) => a.id), quickSaved(), { 
 const ownColour = (id, saved = quickSaved()) => saved.colours[id] ?? deckData.colours()[id] ?? null;
 const colourOf = (id, i, saved = quickSaved()) => ownColour(id, saved) ?? pinColour(id, i, {});
 
-/* ---------------- Customise shortcuts ---------------- */
-const page = { box: 'dock', dock: null, quick: null };
-export function customise(box = 'dock') { page.box = box; page.dock = page.quick = null; return consoleApi.go(SHORTCUTS); }
-function begin(apps, ctx, list) {
-  page.dock ??= { order: apps.map((a) => a.id), off: apps.filter((a) => !dockOf(apps).includes(a)).map((a) => a.id) };
-  page.quick ??= (() => { const now = pins(apps, ctx, list), saved = quickSaved(); return { pins: now, colours: Object.fromEntries(now.map((id) => [id, ownColour(id, saved)]).filter(([, c]) => c)) }; })();
-}
-function draw(ctx, ui) {
-  const list = deckData.active(ctx), apps = appsOf(list, ctx), by = new Map(apps.map((a) => [a.id, a])); begin(apps, ctx, list);
-  const quick = page.box === 'quick', d = page.dock, q = page.quick, redo = (fn) => () => { fn(); ui.redraw(); };
-  for (const a of apps) if (!d.order.includes(a.id)) d.order.push(a.id);
-  const order = (quick ? q.pins : d.order).filter((id) => by.has(id)), move = (id, way) => redo(() => { if (quick) q.pins = shift(order, order.indexOf(id), way); else d.order = [...shift(order, order.indexOf(id), way), ...d.order.filter((x) => !by.has(x))]; });
+/* ---------------- The page "Shortcuts" in Settings ---------------- */
+let box = 'dock';
+/** Open that page, on the dock or on the icons on the map. */
+export function customise(which = 'dock') { box = which; return openSettings('keys'); }
+/** What is saved keeps apps that are not there right now (a module that is off), so they come back where they were. */
+const saveDock = (order, off, by) => { const was = dockSaved(); return game.settings.set(ID, 'deck-dock', cleanDock({ order: [...order, ...was.order.filter((x) => !by.has(x) && !order.includes(x))], off: [...off, ...was.off.filter((x) => !by.has(x) && !off.includes(x))] })); };
+const savePins = (ids, by, colours = null) => { const was = quickSaved(); return game.settings.set(ID, 'deck-quick', cleanQuick({ pins: [...ids, ...(was.pins ?? []).filter((x) => !by.has(x) && !ids.includes(x))], colours: colours ?? was.colours })); };
+/** Every change is kept at once, like everything else in Settings that is yours. */
+export function shortcutsPage(ctx, ui) {
+  const list = deckData.active(ctx), apps = appsOf(list, ctx), by = new Map(apps.map((a) => [a.id, a])), quick = box === 'quick', saved = quickSaved(), dock = dockOf(apps), off = apps.filter((a) => !dock.includes(a)).map((a) => a.id);
+  const order = quick ? pins(apps, ctx, list) : apps.map((a) => a.id), put = (ids) => (quick ? savePins(ids, by) : saveDock(ids, off, by)), move = (id, way) => () => put(shift(order, order.indexOf(id), way));
   const arrows = (a, i) => `<span class="dk-move">${ui.button(`up:${a.id}`, move(a.id, -1), 'dk-sq', fa('fa-solid fa-arrow-up'), `aria-label="Move ${esc(a.label)} earlier" title="Earlier"${i ? '' : ' disabled'}`)}${ui.button(`down:${a.id}`, move(a.id, 1), 'dk-sq', fa('fa-solid fa-arrow-down'), `aria-label="Move ${esc(a.label)} later" title="Later"${i < order.length - 1 ? '' : ' disabled'}`)}</span>`;
   const row = (id, i) => { const a = by.get(id);
-    if (!quick) { const on = !d.off.includes(id); return `<div class="dk-row${on ? '' : ' off'}">${fa(a.icon ?? 'fa-solid fa-square')}<b>${esc(a.label)}</b>${ui.button(`show:${id}`, redo(() => { d.off = on ? [...d.off, id] : d.off.filter((x) => x !== id); }), `deck-btn${on ? '' : ' cyan'}`, on ? 'Take off the dock' : 'Put in the dock', `aria-label="${on ? 'Take' : 'Put'} ${esc(a.label)} ${on ? 'off' : 'in'} the dock"`)}${arrows(a, i)}</div>`; }
-    const c = q.colours[id] ?? null;
-    return `<div class="dk-row" style="--pin:${c ?? '#ff8a95'}">${fa(`${a.icon ?? 'fa-solid fa-square'} pin`)}<b>${esc(a.label)}</b><span class="dk-colours" role="group" aria-label="Colour of ${esc(a.label)}">${ui.button(`c:${id}:none`, redo(() => { delete q.colours[id]; }), `dk-dot none${c ? '' : ' on'}`, '', `title="No colour of its own" aria-label="No colour of its own" aria-pressed="${!c}"`)}${COLOURS.map(([name, hex]) => ui.button(`c:${id}:${hex}`, redo(() => { q.colours[id] = hex; }), `dk-dot${c === hex ? ' on' : ''}`, '', `style="--dot:${hex}" title="${name}" aria-label="${name}" aria-pressed="${c === hex}"`)).join('')}</span>${arrows(a, i)}${ui.button(`out:${id}`, redo(() => { q.pins = order.filter((x) => x !== id); }), 'dk-sq', fa('fa-solid fa-xmark'), `aria-label="Take ${esc(a.label)} off the launcher" title="Take it off"`)}</div>`; };
-  const more = quick ? apps.filter((a) => !order.includes(a.id)) : [];
-  const done = (said) => async () => { await said(); page.dock = page.quick = null; consoleApi.refresh(); };
-  const save = async () => { await game.settings.set(ID, 'deck-dock', cleanDock(page.dock)); await game.settings.set(ID, 'deck-quick', cleanQuick(page.quick)); page.dock = page.quick = null; deckData.app()?.home(); return 'Your shortcuts are saved.'; };
-  const seg = (id, label) => ui.button(`box:${id}`, redo(() => { page.box = id; }), `dk-tab${page.box === id ? ' on' : ''}`, label, `aria-pressed="${page.box === id}"`);
-  return [`<div class="dk"><header class="dk-head"><h1>Customise shortcuts</h1><span>${ui.button('cancel', () => { page.dock = page.quick = null; deckData.app()?.home(); }, 'deck-btn', 'Cancel')}${ui.button('save', save, 'deck-act', 'Save')}</span></header>
-    <div class="dk-tabs">${seg('dock', 'Dock')}${seg('quick', 'Icons on the map')}</div>
+    if (!quick) { const on = !off.includes(id); return `<div class="dk-row${on ? '' : ' off'}">${fa(a.icon ?? 'fa-solid fa-square')}<b>${esc(a.label)}</b>${ui.button(`show:${id}`, () => saveDock(order, on ? [...off, id] : off.filter((x) => x !== id), by), `deck-btn${on ? '' : ' cyan'}`, on ? 'Take off the dock' : 'Put in the dock', `aria-label="${on ? 'Take' : 'Put'} ${esc(a.label)} ${on ? 'off' : 'in'} the dock"`)}${arrows(a, i)}</div>`; }
+    const c = ownColour(id, saved), paint = (hex) => () => { const all = { ...Object.fromEntries(order.map((x) => [x, ownColour(x, saved)]).filter(([, y]) => y)), ...saved.colours }; if (hex) all[id] = hex; else delete all[id]; return savePins(order, by, all); };
+    return `<div class="dk-row" style="--pin:${c ?? '#ff8a95'}">${fa(`${a.icon ?? 'fa-solid fa-square'} pin`)}<b>${esc(a.label)}</b><span class="dk-colours" role="group" aria-label="Colour of ${esc(a.label)}">${ui.button(`c:${id}:none`, paint(null), `dk-dot none${c ? '' : ' on'}`, '', `title="No colour of its own" aria-label="No colour of its own" aria-pressed="${!c}"`)}${COLOURS.map(([name, hex]) => ui.button(`c:${id}:${hex}`, paint(hex), `dk-dot${c === hex ? ' on' : ''}`, '', `style="--dot:${hex}" title="${name}" aria-label="${name}" aria-pressed="${c === hex}"`)).join('')}</span>${arrows(a, i)}${ui.button(`out:${id}`, () => savePins(order.filter((x) => x !== id), by), 'dk-sq', fa('fa-solid fa-xmark'), `aria-label="Take ${esc(a.label)} off the launcher" title="Take it off"`)}</div>`; };
+  const more = quick ? apps.filter((a) => !order.includes(a.id)) : [], seg = (id, label) => ui.button(`box:${id}`, () => { box = id; ui.redraw(); }, `dk-tab${box === id ? ' on' : ''}`, label, `aria-pressed="${box === id}"`);
+  return `<section class="ds-card dk"><div class="dk-tabs">${seg('dock', 'Dock')}${seg('quick', 'Icons on the map')}</div>
     <p class="dk-note">${quick ? `Up to ${PINS} icons under the RAVEN//OS button at the top left, one click away, each in a colour of your choice. The standalone Agent shows the same ones. The dock does not change.` : 'The order of your dock, and what stands in it. Home and Apps are always there. What does not fit is under Apps. The icons on the map do not change.'}</p>
     ${order.map(row).join('') || '<p class="deck-empty">No icons yet.</p>'}
-    ${quick ? `<div class="dk-more">${order.length >= PINS ? `<span class="dk-note">All ${PINS} places are taken. Take one off to add another.</span>` : more.map((a) => ui.button(`add:${a.id}`, redo(() => { q.pins = [...order, a.id]; }), 'deck-btn', `${fa('fa-solid fa-plus')}<span>${esc(a.label)}</span>`)).join('')}</div>` : ''}
-    <div class="dk-more">${ui.button('usual', done(() => game.settings.set(ID, quick ? 'deck-quick' : 'deck-dock', {})), 'deck-link', `Back to how the ${quick ? 'icons' : 'dock'} came`)}</div></div>`, ''];
+    ${quick ? `<div class="dk-more">${order.length >= PINS ? `<span class="dk-note">All ${PINS} places are taken. Take one off to add another.</span>` : more.map((a) => ui.button(`add:${a.id}`, () => savePins([...order, a.id], by), 'deck-btn', `${fa('fa-solid fa-plus')}<span>${esc(a.label)}</span>`)).join('')}</div>` : ''}
+    <div class="dk-more">${ui.button('usual', async () => { await game.settings.set(ID, quick ? 'deck-quick' : 'deck-dock', {}); return `The ${quick ? 'icons are' : 'dock is'} as ${quick ? 'they' : 'it'} came.`; }, 'deck-link', `Back to how the ${quick ? 'icons' : 'dock'} came`)}</div></section>`;
 }
-export const shortcutsApp = () => ({ id: SHORTCUTS, label: 'Customise shortcuts', icon: 'fa-solid fa-sliders', order: 895, rail: false, page: 'drawn', draw });
 
 /* ---------------- The quick menu: a glance at your Agent ---------------- */
 let card = null, strip = null, runs = new Map(), leaving = null;
@@ -82,7 +78,7 @@ function cardHtml(k) {
   const job = r ? btn('job', () => { r.open(); }, 'dq-job', `<span class="top"><b>${esc(r.title)}</b><small class="${r.state === 'needs' ? 'yes' : ''}">${esc(short(r))}</small></span>${r.steps.length ? `<span class="deck-track">${r.steps.map((s) => `<i class="${s.state}"></i>`).join('')}</span>` : full !== null ? `<span class="deck-fill"><i style="width:${Math.max(2, Math.round(full * 100))}%"></i></span>` : ''}<span class="sub">${esc(r.state === 'needs' ? 'Needs you' : at >= 0 ? `${r.steps[at].label} · ${r.waitsOn || r.detail}` : r.waitsOn || r.detail)}</span>`, `title="${esc(r.detail || r.title)}"`) : '<p class="dq-calm">Nothing needs you right now.</p>';
   const pin = (id, i) => { const a = by.get(id), n = k.counts.get(id); return btn(`pin:${id}`, () => openPin(a, k.ctx), 'dq-pin', `${fa(a.icon ?? 'fa-solid fa-square')}<span>${esc(a.label)}</span>${n ? `<em>${n}</em>` : ''}`, `style="--pin:${colourOf(id, i, saved)}" aria-label="${esc(a.label)}${n ? `, ${n} new` : ''}"`); };
   const others = Math.max(0, k.sorted.needs.length - (r?.state === 'needs' ? 1 : 0));
-  return `<header><span class="brand">${RAVEN}<span>RAVEN<b>//</b>OS</span></span><span>${btn('edit', () => customise('quick'), 'dq-sq', fa('fa-solid fa-sliders'), 'aria-label="Customise the quick menu" title="Customise"')}${btn('shut', () => {}, 'dq-sq', fa('fa-solid fa-xmark'), 'aria-label="Put your Agent away" title="Put away"')}</span></header>
+  return `<header><span class="brand">${RAVEN}<span>RAVEN<b>//</b>OS</span></span><span>${btn('edit', () => customise('quick'), 'dq-sq', fa('fa-solid fa-sliders'), 'aria-label="Change your shortcuts" title="Change your shortcuts"')}${btn('shut', () => {}, 'dq-sq', fa('fa-solid fa-xmark'), 'aria-label="Put your Agent away" title="Put away"')}</span></header>
     <div class="dq-clock">${clock ? `<b>${clock.time}</b><small>${esc(longDate())}</small>` : `<b>RAVEN</b>`}</div>
     <section class="dq-now"><div class="who"><b>${esc(k.ctx.isGM ? game.user.name : k.ctx.actor?.name ?? game.user.name)}</b>${btn('mail', () => mail.openInbox(), 'dq-mail', `${fa('fa-solid fa-message')}${k.fresh ? `${k.fresh} new` : 'No new messages'}`)}</div>${job}${others ? btn('more', () => { consoleApi.open(); }, 'dq-more', `${plural(others, 'more thing')} for you`) : ''}</section>
     <div class="dq-pins">${pins(apps, k.ctx, k.list).map(pin).join('')}</div>

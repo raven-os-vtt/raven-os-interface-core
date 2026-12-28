@@ -12,9 +12,10 @@ test('parts of the day', () => {
 });
 test('weather: Night City Weather wins, Crew Tools fills in, nothing is fine too', () => {
   const clock = clockOf(2385833512), crew = { '2045-08-08': { day: { name: 'Clear skies' }, night: { name: 'Coastal fog' } } };
-  assert.deepEqual(weatherNow({ nc: { '2045:7:7': { condition: 'Light Rain' } }, crew }, clock), { name: 'Light Rain', kind: 'rain' });
-  assert.deepEqual(weatherNow({ nc: null, crew }, clock), { name: 'Clear skies', kind: 'clear' });
-  assert.deepEqual(weatherNow({ crew }, { ...clock, hour: 23 }), { name: 'Coastal fog', kind: 'haze' });
+  const said = (w) => ({ name: w.name, kind: w.kind });
+  assert.deepEqual(said(weatherNow({ nc: { '2045:7:7': { condition: 'Light Rain' } }, crew }, clock)), { name: 'Light Rain', kind: 'rain' });
+  assert.deepEqual(said(weatherNow({ nc: null, crew }, clock)), { name: 'Clear skies', kind: 'clear' });
+  assert.deepEqual(said(weatherNow({ crew }, { ...clock, hour: 23 })), { name: 'Coastal fog', kind: 'haze' });
   assert.equal(weatherNow({ nc: {}, crew: {} }, clock), null); assert.equal(weatherNow({}, null), null);
   assert.deepEqual(['Inversion Smog', 'Acid Rain', 'Overcast', ''].map(weatherKind), ['haze', 'rain', 'haze', 'clear']);
 });
@@ -95,4 +96,28 @@ test('the weather over the skyline: every condition has a look, over the same ci
   assert.equal(skyEffect(null), ''); assert.equal(skyEffect('Washed out'), '', 'not ash');
   const city = (s) => s.match(/<path d="M0 150[^"]+"/g).join('|'), clear = skySVG({ phase: 'dawn' });
   for (const e of new Set(Object.values(looks))) { const s = skySVG({ phase: 'dawn', effect: e }); assert.equal(s, skySVG({ phase: 'dawn', effect: e })); assert.equal(city(s), city(clear), e); assert.ok(!/NaN|undefined/.test(s), e); if (e) assert.notEqual(s, clear, e); }
+});
+
+/* ---- strange weather (Night City Weather): it has a start and an end, and nobody is told before it starts ---- */
+const T = (d, h, m = 0) => Date.UTC(2045, 7, d, h, m) / 1000, C = (at) => clockOf(at);
+const rec = (d, condition, from, to, more = {}) => ({ [`2045:7:${d - 1}`]: { key: `2045:7:${d - 1}`, date: { year: 2045, month: 7, day: d - 1 }, condition, celsius: 21, fahrenheit: 70, strange: from === null ? null : { amount: 30, unit: 'minutes', startTimestamp: from, endTimestamp: to, announced: true, ...more } } });
+test('strange weather: hidden before it starts, there while it lasts, over after it', async () => {
+  const { weatherNow, weatherOn } = await import('../scripts/console-core.js'), nc = rec(28, 'Acid Rain', T(28, 18), T(28, 23), { announced: false });
+  const before = weatherNow({ nc }, C(T(28, 12)), T(28, 12)); assert.equal(before.spell.state, 'ahead'); assert.ok(!/acid/i.test(`${before.name}${before.kind}${before.effect}`), 'it gives nothing away');
+  const on = weatherNow({ nc }, C(T(28, 18)), T(28, 18)); assert.deepEqual([on.name, on.effect, on.spell.state], ['Acid Rain', 'acid', 'now']);
+  const after = weatherNow({ nc }, C(T(28, 23)), T(28, 23)); assert.deepEqual([after.effect, after.kind, after.spell.state], ['', 'clear', 'over']);
+  assert.ok(!/acid/i.test(weatherOn({ nc }, C(T(28, 12)), T(27, 9)).name), 'the calendar gives nothing away either'); assert.equal(weatherOn({ nc }, C(T(28, 12)), T(30, 9)).effect, 'acid', 'a day that is gone keeps what it was');
+});
+test('strange weather of days goes on over the next days\' own weather', async () => {
+  const { weatherNow } = await import('../scripts/console-core.js'), nc = { ...rec(28, 'Dust Storm', T(28, 0), T(31, 0)), ...rec(29, 'Light Rain', null) }, w = weatherNow({ nc }, C(T(29, 9)), T(29, 9));
+  assert.deepEqual([w.name, w.effect, w.spell.state], ['Dust Storm', 'dust', 'now']); assert.equal(weatherNow({ nc: rec(29, 'Light Rain', null) }, C(T(29, 9)), T(29, 9)).name, 'Light Rain');
+  const old = { '2045:7:27': { key: '2045:7:27', condition: 'Blood Rain', strange: { amount: 2, unit: 'hours' } } }; assert.equal(weatherNow({ nc: old }, C(T(28, 1)), T(28, 1)).spell.state, 'now'); assert.equal(weatherNow({ nc: old }, C(T(28, 2)), T(28, 2)).spell.state, 'over');
+});
+test('temperature and times in words', async () => {
+  const { weatherNow, tempText, spanText, weatherIcon, skyEffect, weatherKind } = await import('../scripts/console-core.js');
+  const heat = weatherNow({ nc: rec(28, 'Heat Wave', T(28, 0), T(29, 0)) }, C(T(28, 9)), T(28, 9)); assert.deepEqual([tempText(heat.temp), tempText(heat.temp, false)], ['over 38°C', 'over 100°F']);
+  assert.equal(tempText(weatherNow({ nc: rec(28, 'Heat Wave', T(28, 0), T(28, 1)) }, C(T(28, 9)), T(28, 9)).temp), '21°C', 'the day\'s own once it is over'); assert.equal(tempText(weatherNow({ crew: { '2045-08-28': { day: { name: 'Clear skies', temperature: 86 } } } }, C(T(28, 9))).temp), '30°C'); assert.equal(tempText(null), '');
+  assert.equal(spanText({ from: T(28, 18), to: T(28, 23) }, T(28, 20)), '18:00 to 23:00'); assert.equal(spanText({ from: T(28, 0), to: T(31, 0) }, T(28, 20)), '28 Aug, 00:00 to 31 Aug, 00:00'); assert.equal(spanText({}, 0), '');
+  for (const n of ['Radioactive Windstorm', 'Ash Storm', 'Dust Storm']) assert.equal(weatherKind(n), 'haze', `${n} is no rain`); assert.equal(skyEffect('Deadly Thunderstorm'), 'storm');
+  assert.equal(weatherIcon({ effect: 'acid' }), 'fa-flask'); assert.equal(weatherIcon({ effect: '' }), ''); assert.equal(weatherIcon({ effect: 'acid', spell: { state: 'ahead' } }), 'fa-circle-question');
 });

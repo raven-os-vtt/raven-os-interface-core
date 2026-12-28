@@ -32,30 +32,56 @@ export const monthBy = ({ y, m }, by) => { const d = new Date(Date.UTC(y, m + by
 export const phaseOf = (hour) => (!Number.isFinite(hour) ? 'dusk' : hour < 5 || hour >= 21 ? 'night' : hour < 8 ? 'dawn' : hour < 18 ? 'day' : 'dusk');
 export const PHASE_LABEL = Object.freeze({ night: 'Night', dawn: 'Dawn', day: 'Day', dusk: 'Dusk' });
 
-/** What a weather name looks like in the sky: rain, haze or clear. */
 /** What the weather looks like over the skyline, by name: the conditions of Night City Weather and Crew Tools, and anything like them. */
-const LOOKS = Object.freeze([['blood', /blood/], ['acid', /acid/], ['radiation', /radia|radioactive|nuclear|fallout/], ['ash', /\bash|cinder|soot/], ['dust', /dust|sand/], ['storm', /thunder|lightning|hurricane|typhoon|tornado/],
+const LOOKS = Object.freeze([['blood', /blood/], ['acid', /acid/], ['radiation', /radia|radioactive|nuclear|fallout/], ['ash', /\bash|cinder|soot/], ['dust', /dust|sand/], ['storm', /thunder|lightning|hurricane|typhoon|tornado|\bstorm/],
   ['snow', /snow|blizzard|sleet|hail/], ['smog', /smog|smoke|pollut/], ['fog', /fog|mist|haz/], ['flood', /flood/], ['downpour', /heavy rain|downpour|torrent/], ['rain', /rain|drizzle|shower/], ['blackout', /blackout|power out/],
   ['heat', /heat|scorch|\bhot\b/], ['cold', /cold|freez|frost|\bice\b/], ['wind', /wind|gale|breez/], ['cloud', /cloud|overcast/]]);
 export function skyEffect(name) { const t = String(name ?? '').toLowerCase(); return LOOKS.find(([, re]) => re.test(t))?.[0] ?? ''; }
+const WET = new Set(['blood', 'acid', 'storm', 'snow', 'flood', 'downpour', 'rain']), HAZY = new Set(['radiation', 'ash', 'dust', 'smog', 'fog', 'cloud']);
+/** The same in three words, for a small icon: rain, haze or clear. */
+export function weatherKind(name) { const e = skyEffect(name); return WET.has(e) ? 'rain' : HAZY.has(e) ? 'haze' : 'clear'; }
+/** An icon of its own for each kind of weather. '' : none, take the one for the time of day. */
+const ICONS = Object.freeze({ blood: 'fa-droplet', acid: 'fa-flask', radiation: 'fa-radiation', ash: 'fa-volcano', dust: 'fa-wind', storm: 'fa-cloud-bolt', snow: 'fa-snowflake', smog: 'fa-smog', fog: 'fa-smog', flood: 'fa-water', downpour: 'fa-cloud-showers-heavy', rain: 'fa-cloud-rain', blackout: 'fa-plug-circle-xmark', heat: 'fa-temperature-high', cold: 'fa-snowflake', wind: 'fa-wind', cloud: 'fa-cloud' });
+export const weatherIcon = (w) => (w?.spell?.state === 'ahead' ? 'fa-circle-question' : ICONS[w?.effect] ?? '');
 
-export function weatherKind(name) {
-  const t = String(name ?? '').toLowerCase();
-  if (/rain|drizzle|storm|shower|downpour|thunder|sleet|snow/.test(t)) return 'rain';
-  if (/smog|fog|haz|mist|smoke|dust|ash|overcast|cloud/.test(t)) return 'haze';
-  return 'clear';
+/* Night City Weather rolls strange weather for a day with a start and an end of its own, and keeps it from the players until it starts (`announced`).
+   So a day's record is not what the sky does all day: before it starts nobody is told what is coming, and once it is over the sky is clear. */
+const UNIT = Object.freeze({ minutes: 60, hours: 3600, days: 86400 }), AHEAD = 'Strange weather';
+/** When a day's strange weather starts and ends, in campaign time. Older records have no times: then it starts at midnight, as that module counts it. */
+function spanOf(r) {
+  const s = r?.strange; if (!s) return null; if (Number.isFinite(s.startTimestamp) && Number.isFinite(s.endTimestamp)) return { from: s.startTimestamp, to: s.endTimestamp };
+  const [y, m, d] = r.date ? [r.date.year, r.date.month, r.date.day] : String(r.key ?? '').split(':').map(Number), from = Date.UTC(y, m, d + 1) / 1000, long = Number(s.amount) * (UNIT[s.unit] ?? NaN);
+  return Number.isFinite(from) && Number.isFinite(long) ? { from, to: from + long } : null;
 }
-
+const inC = (f) => (Number.isFinite(Number(f)) ? (Number(f) - 32) * 5 / 9 : null);
+const tempOf = (r, name) => { const over = { heat: { c: 38, how: 'over' }, cold: { c: 0, how: 'below' } }[/heat wave|cold snap/i.test(name) ? skyEffect(name) : '']; return over ?? (Number.isFinite(r?.celsius) ? { c: r.celsius, f: r.fahrenheit } : null); };
+const told = (name, more = {}) => ({ name, kind: weatherKind(name), effect: skyEffect(name), temp: null, hot: false, spell: null, ...more });
+/** A day's record as it stands at `now`; `day`: what that day was like, over or not. `spell`: { name, state: 'ahead' | 'now' | 'over', from, to }; what is ahead has no name in `name`. */
+function ofRecord(r, now, day = false) {
+  const name = String(r.condition), span = spanOf(r); const hot = r.temperature === 'Hot'; if (!r.strange) return told(name, { temp: tempOf(r, name), hot });
+  const at = Number.isFinite(now) && span ? (now < span.from ? 'ahead' : now < span.to ? 'now' : 'over') : r.strange.announced === false ? 'ahead' : 'now', spell = { name, state: at, from: span?.from ?? null, to: span?.to ?? null };
+  if (at === 'ahead') return told(AHEAD, { kind: 'clear', effect: '', temp: tempOf(r, ''), hot, spell }); if (at === 'over' && !day) return told(`${name} (over)`, { kind: 'clear', effect: '', temp: tempOf(r, ''), hot, spell });
+  return told(name, { temp: tempOf(r, name), spell });
+}
+function ofCrew(crew, clock) { const day = crew?.[clock.iso], b = day?.[clock.hour >= 6 && clock.hour < 20 ? 'day' : 'night'] ?? day?.day; return b?.name ? told(String(b.name), { temp: Number.isFinite(b.temperature) ? { c: inC(b.temperature), f: b.temperature } : null }) : null; }
 /**
- * Today's weather. `nc` is Night City Weather's records (it also drives the effects on the maps, so it wins);
- * `crew` is Crew Tools' forecast. Null when neither has today.
+ * The weather at this moment. `nc` is Night City Weather's records (it also drives the effects on the maps, so it wins); `crew` is Crew Tools'
+ * forecast. `now`: campaign time in seconds. Strange weather that still goes on from a day before counts too. Null when neither has today.
  */
-export function weatherNow({ nc, crew } = {}, clock) {
+export function weatherNow({ nc, crew } = {}, clock, now = null) {
   if (!clock) return null;
-  const a = nc?.[clock.nc];
-  if (a?.condition) return { name: String(a.condition), kind: weatherKind(a.condition) };
-  const day = crew?.[clock.iso], b = day?.[clock.hour >= 6 && clock.hour < 20 ? 'day' : 'night'] ?? day?.day;
-  return b?.name ? { name: String(b.name), kind: weatherKind(b.name) } : null;
+  const today = nc?.[clock.nc], on = Number.isFinite(now) ? Object.values(nc ?? {}).filter((r) => r?.condition && r.strange).map((r) => [r, spanOf(r)]).filter(([, w]) => w && now >= w.from && now < w.to).sort((a, b) => b[1].from - a[1].from)[0]?.[0] : null;
+  if (on) return { ...ofRecord(on, now), temp: tempOf(on, on.condition)?.how ? tempOf(on, on.condition) : tempOf(today ?? on, '') };
+  return today?.condition ? ofRecord(today, now) : ofCrew(crew, clock);
+}
+/** The weather of one day, for the calendar. Nothing that has not started is named. */
+export const weatherOn = ({ nc, crew } = {}, day, now = null) => (day ? (nc?.[day.nc]?.condition ? ofRecord(nc[day.nc], now, true) : ofCrew(crew, day)) : null);
+/** "21°C", "over 38°C". */
+export function tempText(t, celsius = true) { if (!t || !Number.isFinite(t.c)) return ''; const n = celsius ? Math.round(t.c) : Math.round(t.f ?? t.c * 9 / 5 + 32); return `${t.how ? `${t.how} ` : ''}${n}°${celsius ? 'C' : 'F'}`; }
+/** "18:00 to 23:00", with the days once it is more than today. */
+export function spanText({ from, to } = {}, now = null) {
+  const a = clockOf(from), b = clockOf(to), n = clockOf(now) ?? a; if (!a || !b) return ''; const day = (c) => c.date.replace(/ \d+$/, '');
+  return a.iso === b.iso && a.iso === n.iso ? `${a.time} to ${b.time}` : a.iso === b.iso ? `${day(a)}, ${a.time} to ${b.time}` : `${day(a)}, ${a.time} to ${day(b)}, ${b.time}`;
 }
 
 const PALETTE = {

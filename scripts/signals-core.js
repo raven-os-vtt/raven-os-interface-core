@@ -27,6 +27,8 @@ export const TONES = Object.freeze({
 });
 export const RINGS = Object.freeze(['ring', 'ringLow', 'ringNeon']);
 export const VOLUME = 60;
+/** How long a call rings before it counts as missed (milliseconds): on the phone screen, and at most when a ringtone is tried out in Settings. */
+export const CALL_RINGS = 45000;
 const num = (v, or) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.max(0, Math.min(100, Math.round(Number(v)))) : or);
 /** What a user saved, made whole: { on, volume, only, pick: { event: sound }, loud: { event: 0-100 } }. '' as a sound is silence; a path is a file. */
 export function cleanSounds(raw) {
@@ -46,5 +48,7 @@ export function maySound(event, s, last, now) {
 /** Whether something may pop up over the map. `choice`: 'needs' (what needs you), 'all' or 'none'. */
 export const mayShow = (needs, choice) => (choice === 'none' ? false : choice === 'all' ? true : needs === true);
 const AUDIO = /\.(mp3|ogg|oga|opus|wav|webm|flac|m4a|aac)$/i;
+/** The files everybody can pick from: the world's own folder first, then another one a GM pointed at. `saved` is the world setting { own, folder, list }. */
+export function offered(saved) { const seen = new Set(), of = (l) => (Array.isArray(l) ? l : []).filter((f) => typeof f?.path === 'string' && typeof f.label === 'string' && !seen.has(f.path) && seen.add(f.path)); return [...of(saved?.own), ...of(saved?.list)]; }
 /** Files in a folder as choices: a readable name from the file's own, sorted. */
 export const filesFrom = (paths) => [...new Set(paths.filter((p) => typeof p === 'string' && AUDIO.test(p)))].slice(0, 200).map((path) => ({ path, label: decodeURIComponent(path.split('/').pop()).replace(AUDIO, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim() })).sort((a, b) => a.label.localeCompare(b.label));

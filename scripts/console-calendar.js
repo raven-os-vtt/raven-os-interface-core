@@ -4,11 +4,26 @@
  * Tools or Simple Calendar, and both follow. Notes are Simple Calendar's (Reborn) own, made and removed through its API;
  * weather comes from Night City Weather, else Crew Tools' forecast. Nothing is stored here.
  */
-import { clockOf, weatherNow, monthGrid, monthBy, dayAt, DAYS as REAL } from './console-core.js';
+import { clockOf, weatherNow, weatherOn, tempText, spanText, monthGrid, monthBy, dayAt, DAYS as REAL } from './console-core.js';
 
 const simple = () => { try { return globalThis.SimpleCalendar?.api ?? null; } catch { return null; } };
 const get = (mod, key) => { try { return game.modules.get(mod)?.active ? game.settings.get(mod, key) : null; } catch { return null; } };
 export const weatherSources = () => ({ nc: get('simple-weather-night-city', 'nightCityRecords'), crew: get('pneuma-crewtools', 'calendarForecast') });
+const nowAt = () => Number(game.time?.worldTime) || 0;
+/** The weather at this moment, or null. */
+export const weather = () => weatherNow(weatherSources(), clockOf(game.time?.worldTime), nowAt());
+/** Degrees as this user reads them: Night City Weather's own choice, else Crew Tools' (which is the world's). */
+export const degrees = (w) => tempText(w?.temp, get('simple-weather-night-city', 'useCelsius') ?? get('pneuma-crewtools', 'calendarWeatherTemperatureUnit') !== 'F');
+/**
+ * Strange weather in words: { text, brief, tone, gm, gmBrief }. What has not started is not named, except to a GM (`gm`: only for their eyes). `day`: said of
+ * a day on the calendar. The `brief` ones are for where there is little room.
+ */
+export function spellText(w, { day = false } = {}) {
+  const s = w?.spell; if (!s) return null; const now = nowAt(), when = spanText(s, now), end = clockOf(s.to), till = !end ? '' : ` until ${end.iso === clockOf(now)?.iso ? end.time : `${end.date.replace(/ \d+$/, '')}, ${end.time}`}`;
+  const say = (text, brief, tone, gm = '', gmBrief = gm) => ({ text, brief, tone, gm: game.user.isGM ? gm : '', gmBrief: game.user.isGM ? gmBrief : '' });
+  if (s.state === 'ahead') return say('Strange weather on its way', 'Strange weather coming', 'amber', `Only GMs see this: ${s.name}${when ? `, ${when}` : ''}`, `GMs only: ${s.name}${when ? `, ${when}` : ''}`);
+  return s.state === 'now' || day ? say(`${s.name}${when ? `, ${when}` : ''}`, `${s.name}${till}`, s.state === 'now' ? 'red' : '') : say(`${s.name} is over${when ? ` (${when})` : ''}`, `${s.name} is over`, '');
+}
 /** Is there anything to show? */
 export const hasCalendar = () => !!clockOf(game.time?.worldTime);
 
@@ -33,7 +48,7 @@ export function month(y, m) {
   const now = today(), src = weatherSources(), at = Date.UTC(now.y, now.m, now.d);
   const { label, weeks } = monthGrid(y, m, weekday(y, m, 1)?.at);
   return { label, weeks: weeks.map((w) => w.map((d) => { if (!d) return null; const t = Date.UTC(y, m, d);
-    return { d, today: t === at, past: t < at, notes: notesOn(y, m, d), weather: weatherNow(src, dayAt(y, m, d)) }; })) };
+    return { d, today: t === at, past: t < at, notes: notesOn(y, m, d), weather: weatherOn(src, dayAt(y, m, d), nowAt()) }; })) };
 }
 /** The next notes from today on, soonest first: [{ when, name, open }]. */
 export function comingUp(days = 14, max = 4, extra = () => []) {

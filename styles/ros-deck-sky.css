@@ -1,0 +1,55 @@
+/* RAVEN//OS Deck, the weather over Home's skyline. The layers come from scripts/sky-core.js; here is how they lie and move. Only `transform` and `opacity`
+ * move, so the browser never has to draw anything again. "Nothing moves" (Settings, Accessibility) and the system's own wish for less motion stop
+ * it all and leave the weather standing; Foundry's photosensitive mode takes the lightning's flash away. */
+html.ros-deck .ros.ros .rcn-root.deck .deck-fx > .pic { filter: var(--deck-light, brightness(1)) var(--deck-air, brightness(1)); transition: filter .8s; }
+html.ros-deck .ros.ros .rcn-root.deck[data-phase="night"] { --deck-light: brightness(.62) saturate(.75) hue-rotate(-14deg); }
+html.ros-deck .ros.ros .rcn-root.deck[data-phase="dawn"] { --deck-light: brightness(1.04) saturate(.85) hue-rotate(12deg); }
+html.ros-deck .ros.ros .rcn-root.deck[data-phase="day"] { --deck-light: brightness(1.16) saturate(.62) hue-rotate(18deg); }
+/* the light of each weather on the city itself */
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="cloud"] { --deck-air: brightness(.8) saturate(.55); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="fog"] { --deck-air: brightness(.95) saturate(.35) contrast(.95); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="smog"] { --deck-air: sepia(.7) saturate(1.15) contrast(.95); }
+html.ros-deck .ros.ros .rcn-root.deck:is([data-wx="rain"], [data-wx="flood"]) { --deck-air: brightness(.82) saturate(.75); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="downpour"] { --deck-air: brightness(.88) saturate(.5); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="storm"] { --deck-air: brightness(.82) saturate(.55) contrast(1.1); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="acid"] { --deck-air: brightness(.85) sepia(.5) hue-rotate(45deg) saturate(1.4); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="blood"] { --deck-air: brightness(.75) sepia(.6) hue-rotate(-45deg) saturate(2.2); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="snow"] { --deck-air: brightness(1.05) saturate(.45); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="cold"] { --deck-air: saturate(.22) brightness(1.1); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="ash"] { --deck-air: brightness(.85) saturate(.3); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="dust"] { --deck-air: sepia(.8) saturate(1.5); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="radiation"] { --deck-air: brightness(.85) sepia(.7) hue-rotate(35deg) saturate(1.7); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="heat"] { --deck-air: sepia(.45) saturate(1.7) brightness(1.08); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="hot"] { --deck-air: sepia(.2) saturate(1.25); }
+html.ros-deck .ros.ros .rcn-root.deck[data-wx="blackout"] { --deck-air: brightness(.55) saturate(.15) contrast(1.05); }
+
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx { position: absolute; inset: 0; overflow: hidden; contain: strict; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx :is(i, span) { position: absolute; display: block; margin: 0; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-wash { inset: 0; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-slant { inset: 0 -80px; transform: skewX(var(--k)); }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-sway { inset: 0 -30px; animation: deck-sway 6.5s ease-in-out infinite alternate; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-fall { inset: calc(var(--h) * -1) 0 0; background-repeat: repeat; animation: deck-fall var(--t) linear infinite; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-blow { inset: 0 0 0 calc(var(--w) * -1); background-repeat: repeat; animation: deck-blow var(--t) linear infinite; } html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-blow.back { animation-direction: reverse; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-pulse { animation: deck-pulse 5s ease-in-out infinite alternate; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-flash { inset: 0; opacity: 0; background: radial-gradient(70% 120% at 52% 0, #e4f2ffcc, #a9c8ff59 45%, transparent 80%); animation: deck-flash 11s linear infinite; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-bolt { position: absolute; left: 50%; top: 0; width: 120px; height: 66%; filter: drop-shadow(0 0 9px #cfe4ff); }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-water { inset: 60% 0 0; overflow: hidden; background: linear-gradient(transparent, #1c6d8099 9%, #1c6d80d9 24%, #0b2f3ce6 70%, #071a24); }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-frost { inset: 0; background: radial-gradient(34% 90% at 0 0, #f2fbffd9, #dff5ff59 45%, transparent 72%), radial-gradient(38% 110% at 100% 0, #f2fbfff2, #dff5ff73 45%, transparent 74%), linear-gradient(#e9f8ff99, transparent 20%); }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-shimmer { inset: 0 0 -120px; background: repeating-linear-gradient(176deg, transparent 0 15px, #ffe0a81a 20px, transparent 28px 40px); animation: deck-rise 5s linear infinite; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx .fx-lamps { inset: 42% 0 auto; height: 90px; background-size: 640px 90px; filter: drop-shadow(0 0 4px #ff4655); animation: deck-lamps 2.6s steps(1) infinite; }
+@keyframes deck-fall { to { transform: translate3d(0, var(--h), 0); } }
+@keyframes deck-blow { to { transform: translate3d(var(--w), 0, 0); } }
+@keyframes deck-sway { from { transform: translate3d(-16px, 0, 0); } to { transform: translate3d(16px, 0, 0); } }
+@keyframes deck-pulse { from { opacity: .55; } to { opacity: 1; } }
+@keyframes deck-rise { to { transform: translate3d(0, -40px, 0); } }
+@keyframes deck-flash { 0%, 90% { opacity: 0; } 90.6% { opacity: .75; } 91.8% { opacity: .12; } 92.6% { opacity: .5; } 97%, 100% { opacity: 0; } }
+@keyframes deck-lamps { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .35; } }
+html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx.no-flash .fx-flash { animation: none; opacity: 0; }
+html.ros-deck.ros-calm .ros.ros .rcn-root.deck .deck-fx > .pic { transition: none; }
+@media (prefers-reduced-motion: reduce) { html.ros-deck .ros.ros .rcn-root.deck .deck-wxfx :is(i, span) { animation: none !important; } html.ros-deck .ros.ros .rcn-root.deck .deck-fx > .pic { transition: none; } }
+
+/* the weather in words, under the clock */
+html.ros-deck .ros.ros .rcn-root.deck .deck-odd { --dot: #c9ccd8; display: flex; align-items: center; gap: 8px; margin-top: 4px; font: 600 13px/1.3 var(--ros-body); color: #fff; } html.ros-deck .ros.ros .rcn-root.deck .deck-odd::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 1px #0006; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-odd.red { --dot: #ff5468; } html.ros-deck .ros.ros .rcn-root.deck .deck-odd.amber { --dot: var(--ros-amber); } html.ros-deck .ros.ros .rcn-root.deck .deck-odd.purple { --dot: #c79bff; color: #e4d2ff; }
+html.ros-deck .ros.ros .rcn-gmonly { color: #d3b2ff; }
+@container rcn (max-width: 730px) { html.ros-deck .ros.ros .rcn-root.deck .deck-odd { gap: 6px; margin-top: 2px; font-size: 11.5px; line-height: 1.2; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky { flex: 1 1 0; min-width: 0; } html.ros-deck .ros.ros .rcn-root.deck .deck-id { flex: 0 0 auto; max-width: 47%; } }

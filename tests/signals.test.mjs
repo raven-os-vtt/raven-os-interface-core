@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EVENTS, TONES, RINGS, cleanSounds, soundOf, maySound, mayShow, filesFrom, VOLUME } from '../scripts/signals-core.js';
+import { EVENTS, TONES, RINGS, cleanSounds, soundOf, maySound, mayShow, filesFrom, offered, VOLUME } from '../scripts/signals-core.js';
 
 test('what was saved is made whole, whatever it was', () => {
   for (const raw of [null, 5, 'x', {}, { pick: 3, loud: 'a', volume: 'loud' }]) assert.deepEqual(cleanSounds(raw), { on: true, volume: VOLUME, only: false, pick: {}, loud: {} });
@@ -28,4 +28,9 @@ test('pop-ups: only what needs you, everything, or nothing', () => {
 });
 test('files of a folder become readable choices', () => {
   assert.deepEqual(filesFrom(['s/what_s_up_choom.mp3', 's/readme.txt', 's/Dial%20tone.ogg', 's/Dial%20tone.ogg']), [{ path: 's/Dial%20tone.ogg', label: 'Dial tone' }, { path: 's/what_s_up_choom.mp3', label: 'what s up choom' }]);
+});
+test('the world\'s own folder comes first, and a file in both is offered once', () => {
+  const a = { path: 'worlds/w/raven-sounds/a.mp3', label: 'a' }, b = { path: 'shared/b.ogg', label: 'b' };
+  assert.deepEqual(offered({ own: [a], folder: 'shared', list: [b, a] }), [a, b]); assert.deepEqual(offered({ folder: 'x', list: [b] }), [b], 'what 0.24 saved still counts');
+  for (const x of [null, {}, { own: 5, list: 'x' }, { own: [null, {}, { path: 3 }] }]) assert.deepEqual(offered(x), []);
 });

@@ -12,9 +12,9 @@
  * On a second screen (the PopOut! module) the console takes its docked windows along: their elements move into that page
  * with it, and so do the small dialogs that a click there opens. Closing or popping in brings everything back.
  */
-import { clockOf, phaseOf, PHASE_LABEL, weatherNow, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, filled, feedWhen, feedTone, skyEffect, cleanTabs, sortTabs, moveTab } from './console-core.js';
+import { clockOf, phaseOf, PHASE_LABEL, weatherIcon, skySVG, cleanRow, arrange, countNeeds, plural, names, monthBy, filled, feedWhen, feedTone, cleanTabs, sortTabs, moveTab } from './console-core.js';
 import { builtIns, people, first, characterOf } from './console-apps.js';
-import { dayNames, month, notesOn, today, comingUp, calendarTools, weatherSources, longDate, moveTime, setTime, undoTime, STEPS, canNote, addNote, removeNote } from './console-calendar.js';
+import { dayNames, month, notesOn, today, comingUp, calendarTools, weather, degrees, spellText, longDate, moveTime, setTime, undoTime, STEPS, canNote, addNote, removeNote } from './console-calendar.js';
 import { ofUser, ofActor } from './crews.js';
 import { startMessages } from './console-message.js';
 import { registerFeed, feed, post, unpost, postDialog, generate } from './console-feed.js';
@@ -160,9 +160,8 @@ class RavenConsole extends ApplicationV2 {
 
   /** The city as it is in the campaign right now, and who you are in it. */
   #head(ctx, { needs, deals }) {
-    const clock = clockOf(game.time?.worldTime), phase = phaseOf(clock?.hour), get = (m, k) => { try { return game.settings.get(m, k); } catch { return null; } };
-    const weather = weatherNow({ nc: game.modules.get('simple-weather-night-city')?.active ? get('simple-weather-night-city', 'nightCityRecords') : null, crew: game.modules.get('pneuma-crewtools')?.active ? get('pneuma-crewtools', 'calendarForecast') : null }, clock);
-    const box = clock ? this.#button('clock', () => this.go(CALENDAR), 'rcn-clock', `<b>${clock.time}</b><span>${esc(longDate())}</span><span class="wx">${PHASE_LABEL[phase]}${weather ? `, ${esc(weather.name.toLowerCase())}` : ''}</span>`, `title="Open the calendar" aria-label="${esc(clock.date)}, ${clock.time}. Open the calendar"`) : '';
+    const clock = clockOf(game.time?.worldTime), phase = phaseOf(clock?.hour), wx = weather();
+    const box = clock ? this.#button('clock', () => this.go(CALENDAR), 'rcn-clock', `<b>${clock.time}</b><span>${esc(longDate())}</span><span class="wx">${PHASE_LABEL[phase]}${wx ? `, ${esc(wx.name.toLowerCase())}` : ''}</span>`, `title="Open the calendar" aria-label="${esc(clock.date)}, ${clock.time}. Open the calendar"`) : '';
     const need = needs.length === 1 ? needs[0].title : needs.length ? `${plural(needs.length, 'thing')} need you` : 'Nothing needs you right now';
     let who, sub, mark, face = '', sheet = '';
     if (ctx.isGM) {
@@ -173,7 +172,7 @@ class RavenConsole extends ApplicationV2 {
       mark = crew?.name ?? 'No crew'; who = a?.name ?? game.user.name; sub = a ? role || 'No role set' : 'You have no character yet. Ask your GM to assign one.';
       if (a) { sheet = ` data-sheet tabindex="0" title="Double-click for ${esc(a.name)}'s sheet"`; face = `<img class="rcn-face" src="${esc(a.img)}" alt="" data-sheet title="Double-click for ${esc(a.name)}'s sheet">`; }
     }
-    return `<div class="rcn-sky">${skySVG({ phase, kind: weather?.kind, effect: skyEffect(weather?.name) })}</div><div class="rcn-shade"></div><div class="rcn-id">${face}<div class="rcn-who"><div class="rcn-mark">${esc(mark)}</div><h1${sheet}>${esc(who)}</h1><p>${esc(sub)}</p>
+    return `<div class="rcn-sky">${skySVG({ phase, kind: wx?.kind, effect: wx?.effect })}</div><div class="rcn-shade"></div><div class="rcn-id">${face}<div class="rcn-who"><div class="rcn-mark">${esc(mark)}</div><h1${sheet}>${esc(who)}</h1><p>${esc(sub)}</p>
       <p class="rcn-need${needs.length ? ' on' : ''}">${esc(need)}${ctx.isGM && !needs.length ? '. The rest runs by itself.' : ''}</p></div>${box}</div>`;
   }
 
@@ -313,6 +312,9 @@ class RavenConsole extends ApplicationV2 {
     return [main, `${this.#cards(ctx, list)}${this.#stir(ctx, list, 'crew', 'In the base')}`];
   }
 
+  /** The weather of a day in words: what it is, how warm, and strange weather with its start and end. */
+  #wx(w) { const s = spellText(w, { day: true }), t = degrees(w); return `<p class="ros-note">${esc([s ? s.text : w.name, t].filter(Boolean).join(' · '))}</p>${s?.gm ? `<p class="ros-note rcn-gmonly">${esc(s.gm)}</p>` : ''}`; }
+
   /** What the apps say falls on one day: goods arriving, dates of gigs. In the shape of a note. */
   #datesOn(ctx, list, y, m, d) {
     const from = Date.UTC(y, m, d) / 1000; return list.flatMap((a) => ask(a, 'dates', ctx, []).filter((x) => x.at >= from && x.at < from + 86400).map((x) => ({ id: `${a.id}:${x.id}`, name: x.name, open: x.open, at: x.at, app: true }))).sort((a, b) => a.at - b.at);
@@ -323,14 +325,14 @@ class RavenConsole extends ApplicationV2 {
     this.month ??= { y: now.y, m: now.m }; this.day ??= { ...now };
     const { y, m } = this.month, { label, weeks } = month(y, m), sel = this.day, move = (by) => () => { this.month = by ? monthBy(this.month, by) : { y: now.y, m: now.m }; if (!by) this.day = { ...now }; this.render(); };
     const cell = (c) => { if (c) c.notes = [...c.notes, ...this.#datesOn(ctx, list, y, m, c.d)]; return (c ? this.#button(`day:${y}-${m}-${c.d}`, () => { this.day = { y, m, d: c.d }; this.render(); }, `rcn-day${c.today ? ' today' : ''}${c.past ? ' past' : ''}${sel.y === y && sel.m === m && sel.d === c.d ? ' sel' : ''}`,
-      `<b>${c.d}</b>${c.weather ? `<i class="fa-solid ${SKY[c.weather.kind]}" title="${esc(c.weather.name)}" aria-hidden="true"></i>` : ''}${c.notes.slice(0, 2).map((n) => `<span class="${n.app ? 'app' : ''}">${esc(n.name)}</span>`).join('')}${c.notes.length > 2 ? `<span>${c.notes.length - 2} more</span>` : ''}`,
+      `<b>${c.d}</b>${c.weather ? `<i class="fa-solid ${weatherIcon(c.weather) || SKY[c.weather.kind]}" title="${esc(c.weather.name)}" aria-hidden="true"></i>` : ''}${c.notes.slice(0, 2).map((n) => `<span class="${n.app ? 'app' : ''}">${esc(n.name)}</span>`).join('')}${c.notes.length > 2 ? `<span>${c.notes.length - 2} more</span>` : ''}`,
       `aria-label="${c.d} ${esc(label)}${c.today ? ', today' : ''}${c.notes.length ? `, ${plural(c.notes.length, 'note')}` : ''}"`) : '<div class="rcn-day none"></div>'); };
     const undo = ctx.isGM ? undoTime() : null, clock = clockOf(game.time.worldTime);
     const top = `<div class="rcn-now"><div><small>In Night City it is</small><b>${esc(clock.time)}</b><span>${esc(longDate())}</span></div>${ctx.isGM ? `<div class="steps"><small>Move time on</small>${STEPS.map(([t, s]) => this.#button(`time:${s}`, () => moveTime(s), 'ros-btn small', `+${t}`)).join('')}${this.#button('time:set', setTime, 'ros-btn small set', 'Set…')}${undo ? this.#button('time:undo', undo.run, 'ros-btn small', esc(undo.label)) : ''}</div>` : ''}</div>`;
     const main = `${top}<div class="rcn-month"><h2>${esc(label)}</h2>${this.#button('cal:prev', move(-1), 'ros-btn small', '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>', 'aria-label="Month before"')}${this.#button('cal:now', move(0), 'ros-btn small', 'Today')}${this.#button('cal:next', move(1), 'ros-btn small', '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>', 'aria-label="Month after"')}</div>
       <div class="rcn-cal">${dayNames().map((d) => `<div class="wd">${esc(d)}</div>`).join('')}${weeks.flat().map(cell).join('')}</div>`;
     const on = [...notesOn(sel.y, sel.m, sel.d), ...this.#datesOn(ctx, list, sel.y, sel.m, sel.d)], its = month(sel.y, sel.m).weeks.flat().find((c) => c?.d === sel.d);
-    const side = `<section><h2 class="ros-hd cyan">${sel.d} ${esc(month(sel.y, sel.m).label)}</h2>${its?.weather ? `<p class="ros-note">${esc(its.weather.name)}</p>` : ''}${on.map((n) => `<div class="rcn-note${n.app ? ' app' : ''}">${this.#button(`note:${n.id}`, n.open, 'rcn-soon', `<b>${esc(n.name)}</b>${n.at ? `<span>${esc(clockOf(n.at).time)}</span>` : ''}`)}${n.text ? `<p>${esc(n.text)}</p>` : ''}${canNote() && !n.app ? this.#button(`drop:${n.id}`, () => removeNote(n), 'ros-mini bad', 'Remove') : ''}</div>`).join('') || '<p class="ros-empty">Nothing on this day.</p>'}${canNote() ? this.#button('cal:add', () => addNote({ ...sel }), 'ros-btn small set', 'Add a note…') : ''}</section>
+    const side = `<section><h2 class="ros-hd cyan">${sel.d} ${esc(month(sel.y, sel.m).label)}</h2>${its?.weather ? this.#wx(its.weather) : ''}${on.map((n) => `<div class="rcn-note${n.app ? ' app' : ''}">${this.#button(`note:${n.id}`, n.open, 'rcn-soon', `<b>${esc(n.name)}</b>${n.at ? `<span>${esc(clockOf(n.at).time)}</span>` : ''}`)}${n.text ? `<p>${esc(n.text)}</p>` : ''}${canNote() && !n.app ? this.#button(`drop:${n.id}`, () => removeNote(n), 'ros-mini bad', 'Remove') : ''}</div>`).join('') || '<p class="ros-empty">Nothing on this day.</p>'}${canNote() ? this.#button('cal:add', () => addNote({ ...sel }), 'ros-btn small set', 'Add a note…') : ''}</section>
       <section class="rcn-tools">${(ctx.isGM ? calendarTools() : []).map((t) => this.#button(`cal:${t.id}`, t.run, 'ros-btn small set', esc(t.label))).join('')}</section>`;
     return [main, side];
   }
@@ -342,8 +344,8 @@ class RavenConsole extends ApplicationV2 {
   }
   /** Night City today: the weather by itself, and what a GM posted. */
   #city(ctx) {
-    const now = Number(game.time?.worldTime) || 0, clock = clockOf(now), weather = weatherNow(weatherSources(), clock), lines = feed();
-    const all = [...(weather ? [{ id: 'weather', tag: 'Weather', text: `${weather.name} over Night City.`, at: null }] : []), ...lines];
+    const now = Number(game.time?.worldTime) || 0, wx = weather(), odd = spellText(wx), lines = feed();
+    const all = [...(wx ? [{ id: 'weather', tag: 'Weather', text: `${[odd ? odd.text : `${wx.name} over Night City`, degrees(wx)].filter(Boolean).join('. ')}.`, at: null }] : []), ...lines];
     const shut = shutParts().includes('city'), acts = ctx.isGM ? `<div class="rcn-feedacts">${this.#button('feed:post', () => postDialog(), 'rcn-act small', '<i class="fa-solid fa-pen" aria-hidden="true"></i><span>Post…</span>', 'title="Write a line everyone sees"')}${this.#button('feed:make', () => generate(), 'rcn-act small', '<i class="fa-solid fa-dice" aria-hidden="true"></i><span>Generate</span>', 'title="Make a line up and post it. Take it off with the × if you do not like it."')}</div>` : '';
     const line = (l) => `<div class="rcn-feed t-${feedTone(l.tag)}"><small>${esc(l.tag)}${l.at ? ` · ${esc(feedWhen(l.at, now))}` : ''}</small><p>${esc(l.text)}</p>${ctx.isGM && l.id !== 'weather' ? this.#button(`feed:x:${l.id}`, async () => { await unpost(l.id); return 'Taken off Night City today.'; }, 'rcn-x', '<i class="fa-solid fa-xmark" aria-hidden="true"></i>', `aria-label="Take this line off" title="Take this line off"`) : ''}</div>`;
     if (!all.length && !ctx.isGM) return '';
@@ -365,7 +367,7 @@ class RavenConsole extends ApplicationV2 {
     return all.length ? `<section><h2 class="ros-hd">${title}</h2>${all.map((x) => this.#button(x.key, x.run, `rcn-stir${x.on ? ' on' : ''}`, `<i class="${esc(x.icon ?? 'fa-solid fa-bolt')}" aria-hidden="true"></i><span>${esc(x.label)}</span>`)).join('')}</section>` : '';
   }
   #cards(ctx, list) {
-    return list.map((a) => [a, ask(a, 'card', ctx, null)]).filter(([, c]) => c).map(([a, c]) => `<div class="ros-card rcn-card"><b>${esc(c.title)}</b><p>${esc(c.text)}</p>${c.alert ? `<p class="bad">${esc(c.alert)}</p>` : ''}${[c.button, c.more].map((b, i) => (b ? this.#button(`card:${a.id}:${i}`, this.#opener(b, b.run), 'ros-btn small set', esc(b.label)) : '')).join('')}</div>`).join('');
+    return list.map((a) => [a, ask(a, 'card', ctx, null)]).filter(([, c]) => c).map(([a, c]) => `<div class="ros-card rcn-card">${document.documentElement.classList.contains('ros-deck') ? `<h2 class="ros-hd cyan"><span>${esc(c.title)}</span></h2>` : `<b>${esc(c.title)}</b>`}<p>${esc(c.text)}</p>${c.alert ? `<p class="bad">${esc(c.alert)}</p>` : ''}${[c.button, c.more].map((b, i) => (b ? this.#button(`card:${a.id}:${i}`, this.#opener(b, b.run), 'ros-btn small set', esc(b.label)) : '')).join('')}</div>`).join('');
   }
 
   /* ---------------- Pages ---------------- */

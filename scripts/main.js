@@ -110,7 +110,7 @@ Hooks.once('init', () => {
     type: CrewEditor,
     restricted: true,
   });
-  registerConsole({ openSetup: () => new RosSetup().render({ force: true }), openCrewEditor, apps: contactApps() });
+  registerConsole({ openSetup, openCrewEditor, apps: contactApps() });
   game.settings.registerMenu(ID, 'console', {
     name: 'RAVEN_OS_CORE.console.menuName',
     label: 'RAVEN_OS_CORE.console.menuLabel',
@@ -158,8 +158,10 @@ Hooks.once('init', () => {
     turnAllOn,
     /** Turns every part off and puts the saved Pneuma chat skin back. */
     turnAllOff,
-    /** Opens the setup window. */
-    openSetup: () => new RosSetup().render({ force: true }),
+    /** Opens this player's look: the setup window, on Deck the page Appearance in Settings. */
+    openSetup,
+    /** Where this player's look stands, for the Settings app: { on, of, off, theirs, saved }. See `lookState`. */
+    lookState,
     /** Shared crew registry: crews as player + character pairs, for every RAVEN//OS module. See scripts/crews.js. */
     crews: Object.freeze({ ...crewsApi, openEditor: openCrewEditor }),
     /** The console: open(), go(id), register(app), refresh(). See scripts/console.js and the README. */
@@ -416,6 +418,15 @@ async function turnAllOff() {
   syncSettingsForm();
   return done.join(' ');
 }
+
+/** How far the look is on: `on` of `of` RED parts, `left` Pneuma settings that do not match yet, `theirs` Pneuma's rows (null: Visual Tools is not there), `saved`: is there something to put back. */
+function lookState() {
+  const p = pneuma(), left = pneumaTargets(p), row = (name, key, value) => ({ name, value: String(value), same: !(key in left) });
+  return { on: PARTS.filter(isOn).length, of: PARTS.length, left: Object.keys(left).length, saved: Object.keys(savedPneuma()).length > 0,
+    theirs: p ? [row('Chat cards', 'chatSkin', p.cards ? p.label('chatSkin', p.chat) : "Off, so RED's own"), ...(p.themes ? [...Object.entries(PVT_AREAS).map(([key, name]) => row(name, key, p.label(key, pvtGet(key)))), row('Visual skinning', 'visualSkinningEnabled', p.skinning ? 'On' : 'Off')] : [])] : null };
+}
+/** On Deck the look is a page of the Settings app. */
+const openSetup = () => (game.modules.get(ID)?.api?.deck?.on ? game.modules.get(ID).api.deck.settings('look') : new RosSetup().render({ force: true }));
 
 const esc = (text) => foundry.utils.escapeHTML(String(text));
 

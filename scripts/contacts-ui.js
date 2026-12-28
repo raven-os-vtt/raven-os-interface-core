@@ -8,6 +8,7 @@
  */
 import { of, get, pending, cast, preview, labels, characters, myActors, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass, actionsFor, keepSoon, talk, keepText, allTalks, noAnswer, caller, usualTell, setUsualTell } from './contacts.js';
 import { play } from './signals.js';
+import { CALL_RINGS } from './signals-core.js';
 import { WORDS, WORD_NOTE, WORD_MEANS, summary, tells, LIMIT } from './contacts-core.js';
 import { clockOf, names, plural } from './console-core.js';
 import { first, characterOf } from './console-apps.js';
@@ -221,7 +222,7 @@ function editor(x, chars, ui, talks = []) {
   const knownRow = (c) => { const l = x.known[c.actor.id]; return `<div class="rct-knows"><b>${esc(first(c.actor.name))}</b><span class="when">${esc(since(l))}</span>
       ${deck() ? '' : `<select class="rct-word ${l.word.toLowerCase()}" aria-label="How things stand with ${esc(c.actor.name)}" ${ui.field(`word:${c.actor.id}`, async (v) => { await setWord(id, c.actor.id, v); return `${first(c.actor.name)}: ${v}.`; })}>${WORDS.map((w) => `<option${w === l.word ? ' selected' : ''}>${w}</option>`).join('')}</select>`}
       ${ui.button(`forget:${c.actor.id}`, async () => { await forget(id, c.actor.id); return `${p.name} is out of ${first(c.actor.name)}'s contacts.`; }, 'ros-mini bad', '×', `aria-label="Take them out of ${esc(c.actor.name)}'s contacts" title="Take them out of ${esc(first(c.actor.name))}'s contacts"`)}
-      ${deck() ? stand(c, l) : ''}${quiet.length ? `<span class="lit"><small>${deck() ? 'Hidden labels they see' : 'Sees'}</small>${quiet.map((q, i) => { const on = l.sees.some((t) => t.toLowerCase() === q.t.toLowerCase()); return ui.button(`lit:${c.actor.id}:${i}`, async () => { await reveal(id, c.actor.id, q.t, !on); return on ? `${first(c.actor.name)} no longer sees ${q.t}.` : `${first(c.actor.name)} sees ${q.t} now.`; }, `ros-pill cyan${on ? ' on' : ''}`, esc(q.t), `aria-pressed="${on}" title="${on ? 'They see this label. Click to hide it.' : 'They do not see this label. Click to show it.'}"`); }).join('')}</span>` : ''}</div>`; };
+      ${deck() ? stand(c, l) : ''}${quiet.length ? `<span class="lit"><small>${deck() ? `Hidden labels shared with ${esc(first(c.actor.name))}` : 'Sees'}</small>${quiet.map((q, i) => { const on = l.sees.some((t) => t.toLowerCase() === q.t.toLowerCase()); return ui.button(`lit:${c.actor.id}:${i}`, async () => { await reveal(id, c.actor.id, q.t, !on); return on ? `${first(c.actor.name)} no longer sees ${q.t}.` : `${first(c.actor.name)} sees ${q.t} now.`; }, `ros-pill cyan${on ? ' on' : ''}`, esc(q.t), `aria-pressed="${on}" title="${on ? 'They see this label. Click to hide it.' : 'They do not see this label. Click to show it.'}"`); }).join('')}</span>` : ''}</div>`; };
   const who = chars.filter((c) => x.known[c.actor.id]), stat = x.linked ? game.actors.get(p.actorId) : null;
   const about = () => `${text('In one line', 'about', LIMIT.about)}${text('How they talk: the first thing they say', 'hello', LIMIT.hello)}${text('Where you find them', 'where', LIMIT.where)}
       <div class="rct-acts">${stat ? `<span class="rct-stat">Stat block: ${esc(stat.name)}</span>${ui.button('unlink', async () => { await save({ id, actorId: '', img: p.img }); return 'Unlinked. They keep the name and the picture.'; }, 'ros-mini', 'Unlink')}` : ui.button('link', () => pickActor(id), 'ros-mini', 'Link an actor…')}${ui.button('pic', () => pickPicture(id, p.img), 'ros-mini', 'Picture…')}</div>`;
@@ -377,7 +378,7 @@ function meetCard(w, actor) {
   play('message');
 }
 /** How long a phone rings before it is a missed call. */
-const RINGS = 45000;
+const RINGS = CALL_RINGS;
 const partsOf = (c) => [...c.labels, c.where].filter(Boolean).join(' · ');
 /** Somebody without a number calls. `picked`: the player calls back, so it starts with somebody on the line. */
 function callIn(w, actor, picked = false) {

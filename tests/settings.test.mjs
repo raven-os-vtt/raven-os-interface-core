@@ -13,3 +13,9 @@ test('values are what the setting takes, or it says why not', () => {
   assert.equal(valueOf(S(C, 'a'), true), true); assert.equal(valueOf(S(C, 'a', { type: Number, choices: { 1: 'x', 2: 'y' } }), '2'), 2); assert.throws(() => valueOf(S(C, 'a', { type: String, choices: { x: 1 } }), 'y'), /choices/);
   const n = S(C, 'a', { type: Number, range: { min: 1, max: 20 } }); assert.equal(valueOf(n, '5'), 5); assert.throws(() => valueOf(n, '0'), /less than 1/); assert.throws(() => valueOf(n, ''), /number/); assert.equal(kindOf(S(C, 'a', { type: Object })), null);
 });
+test('one Settings app: the look and the shortcuts are pages of it, and nothing else on Deck opens them', async () => {
+  const { readFileSync } = await import('node:fs'), rd = (f) => readFileSync(new URL(`../scripts/${f}`, import.meta.url), 'utf8');
+  for (const id of ['look', 'keys', 'note', 'sound', 'ease', 'gm']) assert.ok(PAGES.some(([p]) => p === id), id); const drawn = rd('deck-settings.js');
+  for (const [id] of PAGES) assert.match(drawn, new RegExp(`\\n  ${id}(?:: |\\()`), `the page ${id} is not drawn`);
+  assert.doesNotMatch(rd('deck-nav.js') + rd('deck.js'), /Customise shortcuts|raven-os-shortcuts/); assert.match(rd('deck-nav.js'), /CLASSIC_LOOK/);
+});
