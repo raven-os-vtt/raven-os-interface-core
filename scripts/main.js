@@ -134,6 +134,11 @@ Hooks.once('init', () => {
     hint: 'How you open RAVEN//OS from the map. Automatic: the button and your icons in the Crew Tools panel at the top left, and the standalone Agent when that panel is not there. Only for the Deck interface.',
     scope: 'user', config: true, type: String, choices: { auto: 'Automatic', panel: 'In the Crew Tools panel', agent: 'Standalone Agent' }, default: 'auto', onChange: () => consoleApi.refresh(),
   });
+  // Deck: for eyes that want it calmer or clearer. Classes on the page, so every window of ours follows.
+  const ease = () => { for (const doc of allDocs()) { doc.documentElement.classList.toggle('ros-calm', game.settings.get(ID, 'calm')); doc.documentElement.classList.toggle('ros-clear', game.settings.get(ID, 'clear-text')); } };
+  game.settings.register(ID, 'calm', { name: 'Nothing moves (Deck)', hint: 'RAVEN//OS windows change at once, without sliding, fading or blinking.', scope: 'client', config: true, type: Boolean, default: false, onChange: ease });
+  game.settings.register(ID, 'clear-text', { name: 'Brighter small text (Deck)', hint: 'Notes, labels and lines in RAVEN//OS windows stand out more.', scope: 'client', config: true, type: Boolean, default: false, onChange: ease });
+  ease(); Hooks.on('renderApplicationV2', (app) => { if (app?.element?.ownerDocument !== document) ease(); });
   game.settings.register(ID, 'launcher-at', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'deck-layout', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'deck-size', { scope: 'client', config: false, type: String, default: 'window' });

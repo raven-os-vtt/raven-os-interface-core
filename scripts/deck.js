@@ -16,6 +16,7 @@ import { clockOf, phaseOf, weatherNow, arrange, filled, PHASE_LABEL } from './co
 import { longDate } from './console-calendar.js';
 import { deckData, consoleApi } from './console.js';
 import { skyAt, scaleOf, heroOf, talksOn, fitting } from './deck-core.js';
+import { settingsApp } from './deck-settings.js';
 import * as nav from './deck-nav.js';
 import * as mail from './deck-mail.js';
 import * as people from './deck-people.js';
@@ -28,7 +29,7 @@ const CALENDAR = 'raven-os-calendar', CONTACTS = 'raven-os-contacts', CAST = 'ra
 const SPLIT = Object.freeze({ [THREAD]: 'Messages', [CONTACTS]: 'Contacts', [CAST]: 'Cast' });
 const FILES = Object.freeze(['styles/ros-deck.css', 'styles/ros-deck-pages.css']);
 /** Bumped with every change to Deck's stylesheets, so no browser keeps an old copy. */
-export const DECK_BUILD = '15';
+export const DECK_BUILD = '16';
 
 let on = false;
 let editing = false;
@@ -479,7 +480,7 @@ function takeOff() {
 function fallBack(error) {
   if (!on) return; on = false; editing = false; work = null; veil = null;
   console.error(`${ID} | Deck stopped, Classic is back`, error);
-  under(document, null); window.removeEventListener('resize', refit); document.removeEventListener('visibilitychange', refit);
+  foundrySettings('Settings'); consoleApi.unregister?.('raven-os-settings'); under(document, null); window.removeEventListener('resize', refit); document.removeEventListener('visibilitychange', refit);
   takeOff(); for (const stop of [nav.stopNav, mail.stopMail, people.stopPeople, () => consoleApi.unregister(nav.SHORTCUTS)]) { try { stop(); } catch (e) { console.error(`${ID} | deck`, e); } }
   if (deckData.app()?.page?.app === THREAD || deckData.app()?.page?.app === nav.SHORTCUTS) deckData.app().home();
   ui.notifications?.warn('RAVEN//OS: Deck hit an error, so the Classic interface is back until you reload. To stay on Classic, set Interface to Classic in Configure Settings.', { permanent: true });
@@ -488,12 +489,14 @@ function fallBack(error) {
 }
 function guard(fn) { if (!on) return; try { fn(); } catch (e) { fallBack(e); } }
 
+/** With a Settings app of our own, Foundry's has to say whose it is. */
+const foundrySettings = (label) => consoleApi.register({ id: 'foundry-settings', label, icon: label === 'Settings' ? 'fa-solid fa-gear' : 'fa-solid fa-gears', order: 910, bottom: true, when: ({ isGM }) => isGM, open: () => { game.settings.sheet.render(true); } });
 export function startDeck() {
   if (on) return; on = true;
   addTo(document);
   Hooks.on('renderApplicationV2', (app) => { if (app?.id === CONSOLE) guard(() => dress(app)); });
   window.addEventListener('resize', refit); document.addEventListener('visibilitychange', refit);
-  mail.startMail(); people.startPeople(); consoleApi.register(nav.shortcutsApp()); deckData.onPaint(() => guard(nav.paintQuick));
+  mail.startMail(); people.startPeople(); consoleApi.register(nav.shortcutsApp()); consoleApi.register(settingsApp()); foundrySettings('Foundry settings'); deckData.onPaint(() => guard(nav.paintQuick));
   Hooks.on('PopOut:popout', (_app, win) => { if (on && win?.document) guard(() => addTo(win.document)); });
   const api = game.modules.get(ID)?.api; if (api) api.deck = Object.freeze({ build: DECK_BUILD, get on() { return on; }, stop: () => fallBack(new Error('stopped by hand')) });
 }
