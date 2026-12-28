@@ -663,6 +663,7 @@ Hooks.on('renderApplicationV2', (a, el) => {
   b.type = 'button'; b.className = 'rcn-back'; b.textContent = '\u2039 Back to RAVEN'; b.title = 'Open the RAVEN//OS console';
   // Inline on purpose: the Loadout Manager's window is shielded from every outside style.
   b.style.cssText = "flex:none;width:auto;height:22px;margin:0 8px 0 0;padding:0 10px;border:1px solid #fcee0a;border-radius:0;background:#1c1a05;color:#fcee0a;font:700 12px/1 Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer";
+  if (document.documentElement.classList.contains('ros-deck')) b.style.cssText = "flex:none;width:auto;height:24px;min-height:0;margin:0 10px 0 0;padding:0 4px;border:0;border-radius:5px;background:none;box-shadow:none;color:#5ef6ff;font:600 12.5px/1 'Segoe UI',Inter,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer"; // a way back is a link there
   b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); openConsole(); });
   const title = bar.querySelector('.window-title'); if (title) title.after(b); else bar.prepend(b);
