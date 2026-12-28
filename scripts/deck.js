@@ -29,7 +29,7 @@ const CALENDAR = 'raven-os-calendar', CONTACTS = 'raven-os-contacts', CAST = 'ra
 const SPLIT = Object.freeze({ [THREAD]: 'Messages', [CONTACTS]: 'Contacts', [CAST]: 'Cast' });
 const FILES = Object.freeze(['styles/ros-deck.css', 'styles/ros-deck-pages.css']);
 /** Bumped with every change to Deck's stylesheets, so no browser keeps an old copy. */
-export const DECK_BUILD = '17';
+export const DECK_BUILD = '18';
 
 let on = false;
 let editing = false;
@@ -439,7 +439,7 @@ function resize(app, key, keep) {
  * smallest, 200 by 52 in the corner. When there is room again the console goes back to the size its user chose; Full and Compact follow the
  * browser window in any case.
  */
-let sizing = null;
+let sizing = null, roomy = null;
 function refit() {
   clearTimeout(sizing); sizing = setTimeout(() => guard(() => {
     const app = deckData.app(), el = app?.element; if (!app?.rendered || app.out || app.minimized || !el || window.innerWidth < 380 || window.innerHeight < 300) return;
@@ -480,7 +480,7 @@ function takeOff() {
 function fallBack(error) {
   if (!on) return; on = false; editing = false; work = null; veil = null;
   console.error(`${ID} | Deck stopped, Classic is back`, error);
-  foundrySettings('Settings'); consoleApi.unregister?.('raven-os-settings'); under(document, null); window.removeEventListener('resize', refit); document.removeEventListener('visibilitychange', refit);
+  foundrySettings('Settings'); consoleApi.unregister?.('raven-os-settings'); under(document, null); for (const [on_, ev] of [[window, 'resize'], [window, 'focus'], [document, 'visibilitychange']]) on_.removeEventListener(ev, refit); roomy?.disconnect(); roomy = null;
   takeOff(); for (const stop of [nav.stopNav, mail.stopMail, people.stopPeople, () => consoleApi.unregister(nav.SHORTCUTS)]) { try { stop(); } catch (e) { console.error(`${ID} | deck`, e); } }
   if (deckData.app()?.page?.app === THREAD || deckData.app()?.page?.app === nav.SHORTCUTS) deckData.app().home();
   ui.notifications?.warn('RAVEN//OS: Deck hit an error, so the Classic interface is back until you reload. To stay on Classic, set Interface to Classic in Configure Settings.', { permanent: true });
@@ -495,7 +495,8 @@ export function startDeck() {
   if (on) return; on = true;
   addTo(document);
   Hooks.on('renderApplicationV2', (app) => { if (app?.id === CONSOLE) guard(() => dress(app)); });
-  window.addEventListener('resize', refit); document.addEventListener('visibilitychange', refit);
+  for (const [on_, ev] of [[window, 'resize'], [window, 'focus'], [document, 'visibilitychange']]) on_.addEventListener(ev, refit); // which of these comes last differs per browser
+  roomy = new ResizeObserver(refit); roomy.observe(document.documentElement);
   mail.startMail(); people.startPeople(); consoleApi.register(nav.shortcutsApp()); consoleApi.register(settingsApp()); foundrySettings('Foundry settings'); deckData.onPaint(() => guard(nav.paintQuick));
   Hooks.on('PopOut:popout', (_app, win) => { if (on && win?.document) guard(() => addTo(win.document)); });
   const api = game.modules.get(ID)?.api; if (api) api.deck = Object.freeze({ build: DECK_BUILD, get on() { return on; }, stop: () => fallBack(new Error('stopped by hand')) });
