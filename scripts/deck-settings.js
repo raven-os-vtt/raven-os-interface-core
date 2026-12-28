@@ -3,7 +3,6 @@
  * our other modules offer, sorted by what it is about (settings-core.js). It says for every choice whom it is for: this computer, you, or the
  * whole world. Yours are kept at once. What counts for everybody is collected and saved with one button, by somebody Foundry lets change it.
  */
-import { esc } from './console-core.js';
 import { consoleApi } from './console.js';
 import { EVENTS, RINGS, TONES } from './signals-core.js';
 import { files, hear, readFolder, setSounds, sounds } from './signals.js';
@@ -12,6 +11,7 @@ import { customise } from './deck-nav.js';
 
 const ID = 'raven-os-interface-core', PAGE = 'raven-os-settings', core = () => game.modules.get(ID)?.api;
 const at = { page: 'look', draft: {}, reload: false, folder: null };
+const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
 const words = (t) => esc(game.i18n.localize(t ?? '')), fa = (c) => `<i class="${c}" aria-hidden="true"></i>`;
 const all = () => [...game.settings.settings.values()], idOf = (s) => `${s.namespace}.${s.key}`;
 const may = () => game.user.can('SETTINGS_MODIFY');
