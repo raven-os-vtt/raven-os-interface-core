@@ -273,7 +273,7 @@ html.ros-deck .rcn-docked.application { border-radius: 0; box-shadow: none; bord
   html.ros-deck .ros.ros .rcn-root.deck .deck-hint { display: none; }
   html.ros-deck .ros.ros .rcn-root.deck.paged:not(.split) .rcn-body { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: max-content max-content !important; overflow: hidden auto; }
   html.ros-deck .ros.ros .rcn-root.deck.paged:not(.docked, .split) :is(.rcn-main, .rcn-side) { grid-row: auto; overflow: visible; }
-  html.ros-deck .ros.ros .rcn-root.deck.docked .rcn-body { grid-template-rows: minmax(0, 1fr) !important; overflow: hidden; }
+  html.ros-deck .ros.ros .rcn-root.deck.paged.docked:not(.split) .rcn-body { grid-template-rows: minmax(0, 1fr) !important; overflow: hidden; }
 }
 @container rcn (max-width: 830px) { html.ros-deck .ros.ros .rcn-root.deck .deck-bar > .starts :is(.deck-label, .deck-btn span) { display: none; } html.ros-deck .ros.ros .rcn-root.deck .deck-bar > .starts .deck-btn { min-width: 38px; justify-content: center; padding: 6px 10px; } }
 @container rcn (max-width: 730px) {
