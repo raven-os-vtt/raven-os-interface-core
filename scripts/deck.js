@@ -28,7 +28,7 @@ const CALENDAR = 'raven-os-calendar', CONTACTS = 'raven-os-contacts', CAST = 'ra
 const SPLIT = Object.freeze({ [THREAD]: 'Messages', [CONTACTS]: 'Contacts', [CAST]: 'Cast' });
 const FILES = Object.freeze(['styles/ros-deck.css', 'styles/ros-deck-pages.css']);
 /** Bumped with every change to Deck's stylesheets, so no browser keeps an old copy. */
-export const DECK_BUILD = '8';
+export const DECK_BUILD = '9';
 
 let on = false;
 let editing = false;
@@ -213,6 +213,7 @@ function ordered(body, l = layout()) {
 
 /* ---------------- The frame: top bar, tabs, dock ---------------- */
 const RAVEN = '<svg class="deck-raven" viewBox="0 0 52 44" aria-hidden="true"><path fill="currentColor" d="M0 3 30 10 38 5 45 8 52 16 41 14 32 25 29 34 17 43 21 30 8 37 16 25 6 21 20 21 3 12 26 17Z"/></svg>';
+const docked = (app) => !!app.page?.win;
 function mast(k, btn, app, root) {
   const clock = clockOf(game.time?.worldTime), face = root.querySelector('.rcn-head .rcn-face')?.getAttribute('src');
   const who = root.querySelector('.rcn-head .rcn-who h1')?.textContent ?? game.user.name, n = k.needs.length;
@@ -220,6 +221,7 @@ function mast(k, btn, app, root) {
   return `${btn('home', () => { app.home(); }, 'deck-brand', `${RAVEN}<span>RAVEN<b>//</b>OS</span>`, 'aria-label="Home" title="Home"')}<span class="deck-vr"></span>
     <button type="button" class="deck-mbtn wide" data-deck-do="veil" data-id="apps">${fa('fa-solid fa-table-cells-large')}<span>Applications</span></button>
     <span class="deck-gap"></span>
+    ${docked(app) ? btn('own', () => app.release(app.page?.win), 'deck-mbtn own', fa('fa-solid fa-up-right-from-square'), 'aria-label="Own window" title="Take this out of the console, into a window of its own"') : ''}
     <button type="button" class="deck-mbtn" data-deck-do="veil" data-id="find" aria-label="Find an app or a conversation" title="Find (Ctrl+K)">${fa('fa-solid fa-magnifying-glass')}</button>
     <button type="button" class="deck-mbtn" data-deck-do="veil" data-id="activity" aria-label="Activity${n ? `, ${n} waiting for you` : ''}" title="Activity">${fa('fa-solid fa-bell')}${n ? `<em>${n}</em>` : ''}</button>
     <span class="deck-vr"></span>
@@ -229,7 +231,9 @@ function mast(k, btn, app, root) {
 function tabs(k, btn, app, here) {
   if (!opened.length) return '';
   const tab = (a) => `<div class="deck-tab${here === a.id ? ' on' : ''}">${btn(`tab:${a.id}`, openApp(app, a, true), 'go', `${fa(a.icon ?? 'fa-solid fa-square')}<span>${esc(a.label)}</span>`, here === a.id ? 'aria-current="page"' : '')}<button type="button" class="x" data-deck-do="close" data-id="${esc(a.id)}" aria-label="Close ${esc(a.label)}" title="Close">${fa('fa-solid fa-xmark')}</button></div>`;
-  return `<div class="deck-tab${here ? '' : ' on'}">${btn('tab:home', () => { app.home(); }, 'go', `${fa('fa-solid fa-house')}<span>Home</span>`)}</div>${opened.map((id) => k.list.find((a) => a.id === id)).filter(Boolean).map(tab).join('')}`;
+  /** Another window on the page: the way to let it go stands at the end of the tabs, and in a narrow console in the top bar. */
+  const own = docked(app) ? `<span class="deck-gap"></span>${btn('tab:own', () => app.release(app.page?.win), 'deck-link own', `${fa('fa-solid fa-up-right-from-square')}<span>Own window</span>`, 'title="Take this out of the console, into a window of its own"')}` : '';
+  return `<div class="deck-tab${here ? '' : ' on'}">${btn('tab:home', () => { app.home(); }, 'go', `${fa('fa-solid fa-house')}<span>Home</span>`)}</div>${opened.map((id) => k.list.find((a) => a.id === id)).filter(Boolean).map(tab).join('')}${own}`;
 }
 function dock(k, btn, app, here) {
   const item = (a) => { const n = k.counts.get(a.id); return btn(`dock:${a.id}`, openApp(app, a), `deck-app${here === a.id ? ' here' : ''}`, `${fa(a.icon ?? 'fa-solid fa-square')}<span>${esc(a.label)}</span>${n ? `<em>${n}</em>` : ''}`, `data-n="${n ?? 0}" aria-label="${esc(a.label)}${n ? `, ${n} waiting for you` : ''}"${here === a.id ? ' aria-current="page"' : ''}`); };

@@ -20,7 +20,7 @@ html.ros-deck {
 }
 
 /* Pneuma Visual Tools' window skin takes its colours from these: graphite there too */
-html.ros-deck .ros.ros.ros { --pvt-base-window: var(--ros-bg); --pvt-base-panel: var(--ros-panel); --pvt-base-input: #0d0f17; --pvt-base-row: var(--ros-panel2); --pvt-base-border: #424651; --pvt-base-header: #12131b; --pvt-base-button: #222733; --pvt-base-button-border: #ffffff30; }
+html.ros-deck .ros.ros.ros { --pvt-base-window: var(--ros-bg); --pvt-base-panel: var(--ros-panel); --pvt-base-input: #0d0f17; --pvt-base-row: var(--ros-panel2); --pvt-base-border: #424651; --pvt-base-header: #12131b; --pvt-base-button: #222733; --pvt-base-button-border: #ffffff30; --pvt-window-selection-mark: transparent; }
 /* ---- The kit on graphite: every .ros window (ours and other modules') ---- */
 html.ros-deck .ros.application { border: 1px solid #ffffff29; border-radius: 11px; box-shadow: 0 22px 64px #000a; }
 html.ros-deck .ros.application > .window-header { background: var(--deck-bar); border-bottom: 1px solid var(--deck-line); border-radius: 10px 10px 0 0; color: var(--ros-soft); }
@@ -125,6 +125,7 @@ html.ros-deck .ros.ros .rcn-root.deck .deck-tab.on { border-color: var(--ros-cya
 html.ros-deck .ros.ros .rcn-root.deck .deck-tab button { padding: 8px; color: #acb1bf; white-space: nowrap; border-radius: 4px; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-tab.on button, html.ros-deck .ros.ros .rcn-root.deck .deck-tab button:hover { color: #fff; } html.ros-deck .ros.ros .rcn-root.deck .deck-tab button:focus-visible { outline-offset: -2px; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-tab .x { padding: 7px; font-size: 11px; }
+html.ros-deck .ros.ros .rcn-root.deck > .deck-tabs .deck-link.own { align-self: center; flex: none; font-size: 12.5px; } html.ros-deck .ros.ros .rcn-root.deck .deck-mbtn.own { display: none; }
 /* ---- Dock: a strip of its own under the page, so it never lies over anything ---- */
 html.ros-deck .ros.ros .rcn-root.deck > .deck-dock { flex: none; display: flex; justify-content: center; padding: 8px 14px 11px; background: #101119; border-top: 1px solid #ffffff0f; overflow: hidden; zoom: var(--deck-frame, 1); }
 html.ros-deck .ros.ros .rcn-root.deck > .deck-dock > .in { display: flex; gap: 4px; max-width: 100%; padding: 5px; border: 1px solid #ffffff1c; border-radius: 14px; background: #1c1e29; box-shadow: 0 6px 18px #0003; }
@@ -262,7 +263,7 @@ html.ros-deck .ros.ros .rcn-root.deck.docked .rcn-main { display: none !importan
 html.ros-deck .ros.ros .rcn-root.deck.docked:not(.beside) .rcn-side { display: none !important; }
 html.ros-deck .ros.ros .rcn-root.deck.docked .rcn-page { grid-column: 1 !important; grid-row: 1 !important; border: 0; background: var(--ros-bg); overflow: hidden; }
 html.ros-deck .ros.ros .rcn-root.deck.docked.beside .rcn-side { grid-column: 2; }
-html.ros-deck .ros.ros .rcn-root.deck .rcn-bar { min-height: 36px; padding: 0 clamp(10px, 3cqi, 40px); border-bottom: 1px solid var(--deck-line); background: #0e0f17; } html.ros-deck .ros.ros .rcn-root.deck .rcn-bar b { font: 600 13px var(--ros-body); letter-spacing: 0; text-transform: none; color: var(--ros-muted); }
+html.ros-deck .ros.ros .rcn-root.deck .rcn-bar { display: none; } /* its name is in the tabs and its "Own window" at their end (deck.js, tabs and mast) */
 html.ros-deck .rcn-docked.application { border-radius: 0; box-shadow: none; border-color: transparent; }
 
 /* ---- Narrower ---- */
@@ -276,6 +277,7 @@ html.ros-deck .rcn-docked.application { border-radius: 0; box-shadow: none; bord
 @container rcn (max-width: 830px) { html.ros-deck .ros.ros .rcn-root.deck .deck-bar > .starts :is(.deck-label, .deck-btn span) { display: none; } html.ros-deck .ros.ros .rcn-root.deck .deck-bar > .starts .deck-btn { min-width: 38px; justify-content: center; padding: 6px 10px; } }
 @container rcn (max-width: 730px) {
   html.ros-deck .ros.ros .rcn-root.deck > .deck-mast { height: 50px; gap: 6px; padding: 0 10px; } html.ros-deck .ros.ros .rcn-root.deck .deck-brand { gap: 7px; font-size: 19px; letter-spacing: .5px; } html.ros-deck .ros.ros .rcn-root.deck .deck-raven { width: 25px; height: 21px; }
+  html.ros-deck .ros.ros .rcn-root.deck .deck-mbtn.own { display: inline-flex; }
   html.ros-deck .ros.ros .rcn-root.deck > .deck-mast :is(.deck-vr, .deck-mbtn.wide, .deck-clock small), html.ros-deck .ros.ros .rcn-root.deck > .deck-tabs { display: none !important; }
   html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body { grid-template-columns: minmax(0, 1fr) !important; padding-inline: 12px; } html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body [data-deck-wide] { grid-column: span 1; }
   html.ros-deck .ros.ros .rcn-root.deck .deck-hero { align-items: center; gap: 10px; padding-bottom: 6px; } html.ros-deck .ros.ros .rcn-root.deck .deck-time { margin: 2px 0; font-size: 48px; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .deck-label { font-size: 10px; letter-spacing: .5px; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .long { display: none; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .brief { display: inline; } html.ros-deck .ros.ros .rcn-root.deck .deck-wx { font-size: 11.5px; }
