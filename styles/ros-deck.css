@@ -66,6 +66,7 @@ html.ros-deck .ros.ros :where(.ros-banner) { border-radius: 8px; }
 html.ros-deck .ros.application .form-footer { background: var(--deck-bar); border-top-color: var(--deck-line); }
 html.ros-deck .ros.application .form-footer button { height: 36px; border-radius: 6px; clip-path: none; background: #222733; border-color: #ffffff30; font: 600 13.5px/1 var(--ros-body); letter-spacing: 0; text-transform: none; }
 html.ros-deck .ros.application .form-footer button:hover { border-color: currentColor; box-shadow: none; }
+html.ros-deck .ros.ros.ros.ros.ros.application .form-footer button:is(.ros-go, .rfx-go):disabled { background: #343741 !important; border-color: #343741 !important; color: #a7abbd !important; }
 html.ros-deck .ros.ros.ros.ros.ros.application .form-footer button:is(.ros-go, .rfx-go) { border: 0; border-radius: 4px; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); font-weight: 700; }
 
 /* =====================================================================================================================
