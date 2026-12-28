@@ -66,6 +66,7 @@ html.ros-deck .ros.ros :where(.ros-banner) { border-radius: 8px; }
 /* the kit's other pieces, as our smaller windows use them: folds, rows, the bar at the top and at the bottom */
 html.ros-deck .ros.ros .ros-fold { height: 36px; border-bottom-color: var(--deck-line); color: var(--ros-text); font: 600 13.5px/1.2 var(--ros-body); letter-spacing: 0; text-transform: none; text-shadow: none; } html.ros-deck .ros.ros .ros-fold small { font: 500 12.5px var(--ros-body); color: var(--ros-muted); }
 html.ros-deck .ros.ros .ros-title { font: 700 24px/1.1 var(--ros-head); letter-spacing: 0; text-transform: none; text-shadow: none; color: #fff; } html.ros-deck .ros.ros :where(.ros-top) { border-bottom-color: var(--deck-line); }
+html.ros-deck .ros.ros :is(.rct-fields > label, .rct-three > label, .rct-duo > label, .ros-pick > label):not(.rct-tick) { font-size: 12.5px; color: var(--ros-muted); } /* the name of a field is no link */
 html.ros-deck .ros.ros .ros-bottom { border-top-color: var(--deck-line); background: var(--deck-bar); }
 html.ros-deck .ros.ros .ros-row:not(.stash, .ghost) { --btn-on: #17262e; --btn-ink: #fff; --btn-hover: #ffffff0d; border-color: var(--deck-line); border-radius: 8px; } html.ros-deck .ros.ros .ros-row:is(.stash, .ghost) { border-radius: 8px; } html.ros-deck .ros.ros .ros-row:is(.sel, [aria-pressed="true"]) { border-color: #5ef6ff66; background: #17262e; box-shadow: none; }
 html.ros-deck .ros.application .form-footer { background: var(--deck-bar); border-top-color: var(--deck-line); }
