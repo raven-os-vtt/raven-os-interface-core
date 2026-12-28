@@ -34,7 +34,12 @@ export function fitting(widths, room, all = 0, gap = 4) {
 }
 
 /* ---------------- The dock and the quick menu: each with its own order ---------------- */
-export const PINS = 8;
+/** The most icons a launcher takes, and how many there are for somebody who never chose. */
+export const PINS = 12, FIRST_PINS = 8;
+/** How `n` icons stand under the RAVEN//OS button: one row up to five, then rows of four, five or six. */
+export const pinColumns = (n) => (n <= 5 ? Math.max(1, n) : n <= 8 ? 4 : n <= 10 ? 5 : 6);
+/** Which launcher is on the map: 'panel' (in Crew Tools' strip), 'agent' (on its own) or 'none' (only the token controls' button). Never two. */
+export const launcherOf = (choice, stripThere) => (choice === 'agent' ? 'agent' : stripThere ? 'panel' : choice === 'panel' ? 'none' : 'agent');
 export const COLOURS = Object.freeze([['Cyan', '#5ef6ff'], ['Yellow', '#fcee0a'], ['Red', '#ff4655'], ['Purple', '#c79bff'], ['Green', '#3fffa8'], ['Amber', '#ffa940']]);
 const HEX = /^#[0-9a-f]{6}$/i, ids = (l) => [...new Set((Array.isArray(l) ? l : []).filter((x) => typeof x === 'string' && x && x.length < 80))].slice(0, 80);
 /** What a user saved about the dock: { order, off }. Empty: nothing was changed yet. */
@@ -44,7 +49,7 @@ export const cleanQuick = (raw) => ({ pins: Array.isArray(raw?.pins) ? ids(raw.p
 /** The pins to show: the saved ones that are there now, or a first set: what was pinned in Classic, then `usual`, then whatever comes. */
 export function pinsOf(there, saved, { classic = [], usual = [] } = {}) {
   if (saved.pins) return saved.pins.filter((id) => there.includes(id));
-  return [...new Set([...classic, ...usual, ...there])].filter((id) => there.includes(id)).slice(0, PINS);
+  return [...new Set([...classic, ...usual, ...there])].filter((id) => there.includes(id)).slice(0, FIRST_PINS);
 }
 /** The colour of the pin at place `i`: the user's own for that app, else one from the row of six by place. */
 export const pinColour = (id, i, colours) => colours[id] ?? COLOURS[[0, 1, 2, 3, 4, 5, 0, 3][i % 8]][1];

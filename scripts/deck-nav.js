@@ -6,10 +6,11 @@
 import { clockOf, feedWhen, filled, sortTabs, arrange, plural } from './console-core.js';
 import { longDate } from './console-calendar.js';
 import { deckData, consoleApi } from './console.js';
-import { cleanDock, cleanQuick, pinsOf, pinColour, shift, PINS, COLOURS } from './deck-core.js';
+import { cleanDock, cleanQuick, pinsOf, pinColour, pinColumns, launcherOf, shift, PINS, COLOURS } from './deck-core.js';
 import { THREAD } from './threads.js';
 import * as mail from './deck-mail.js';
 import { arrive } from './deck-people.js';
+import { play } from './signals.js';
 
 const ID = 'raven-os-interface-core', CLASSIC_TABS = 'raven-os-tabs', CALENDAR = 'raven-os-calendar';
 export const SHORTCUTS = 'raven-os-shortcuts';
@@ -31,14 +32,16 @@ export function appsOf(list, ctx) {
 /** Those that stand in the dock. What is at the bottom of Classic's list (settings) starts out under Apps only. */
 export function dockOf(apps) { const { order, off } = dockSaved(); return apps.filter((a) => (order.includes(a.id) ? !off.includes(a.id) : !a.bottom && !off.includes(a.id))); }
 const pins = (apps, ctx, list) => pinsOf(apps.map((a) => a.id), quickSaved(), { classic: get('console-quick') ? deckData.quickIds(ctx, list) : [], usual: USUAL[ctx.isGM ? 'gm' : 'player'] });
-const colourOf = (id, i, saved = quickSaved()) => pinColour(id, i, { ...deckData.colours(), ...saved.colours });
+/** The user's own colour for an app, or null. In Crew Tools' panel an icon without one keeps the panel's red; on the Agent card it gets one by its place. */
+const ownColour = (id, saved = quickSaved()) => saved.colours[id] ?? deckData.colours()[id] ?? null;
+const colourOf = (id, i, saved = quickSaved()) => ownColour(id, saved) ?? pinColour(id, i, {});
 
 /* ---------------- Customise shortcuts ---------------- */
 const page = { box: 'dock', dock: null, quick: null };
 export function customise(box = 'dock') { page.box = box; page.dock = page.quick = null; return consoleApi.go(SHORTCUTS); }
 function begin(apps, ctx, list) {
   page.dock ??= { order: apps.map((a) => a.id), off: apps.filter((a) => !dockOf(apps).includes(a)).map((a) => a.id) };
-  page.quick ??= (() => { const now = pins(apps, ctx, list), saved = quickSaved(); return { pins: now, colours: Object.fromEntries(now.map((id, i) => [id, colourOf(id, i, saved)])) }; })();
+  page.quick ??= (() => { const now = pins(apps, ctx, list), saved = quickSaved(); return { pins: now, colours: Object.fromEntries(now.map((id) => [id, ownColour(id, saved)]).filter(([, c]) => c)) }; })();
 }
 function draw(ctx, ui) {
   const list = deckData.active(ctx), apps = appsOf(list, ctx), by = new Map(apps.map((a) => [a.id, a])); begin(apps, ctx, list);
@@ -48,18 +51,18 @@ function draw(ctx, ui) {
   const arrows = (a, i) => `<span class="dk-move">${ui.button(`up:${a.id}`, move(a.id, -1), 'dk-sq', fa('fa-solid fa-arrow-up'), `aria-label="Move ${esc(a.label)} earlier" title="Earlier"${i ? '' : ' disabled'}`)}${ui.button(`down:${a.id}`, move(a.id, 1), 'dk-sq', fa('fa-solid fa-arrow-down'), `aria-label="Move ${esc(a.label)} later" title="Later"${i < order.length - 1 ? '' : ' disabled'}`)}</span>`;
   const row = (id, i) => { const a = by.get(id);
     if (!quick) { const on = !d.off.includes(id); return `<div class="dk-row${on ? '' : ' off'}">${fa(a.icon ?? 'fa-solid fa-square')}<b>${esc(a.label)}</b>${ui.button(`show:${id}`, redo(() => { d.off = on ? [...d.off, id] : d.off.filter((x) => x !== id); }), `deck-btn${on ? '' : ' cyan'}`, on ? 'Take off the dock' : 'Put in the dock', `aria-label="${on ? 'Take' : 'Put'} ${esc(a.label)} ${on ? 'off' : 'in'} the dock"`)}${arrows(a, i)}</div>`; }
-    const c = q.colours[id] ?? pinColour(id, i, {});
-    return `<div class="dk-row" style="--pin:${c}">${fa(`${a.icon ?? 'fa-solid fa-square'} pin`)}<b>${esc(a.label)}</b><span class="dk-colours" role="group" aria-label="Colour of ${esc(a.label)}">${COLOURS.map(([name, hex]) => ui.button(`c:${id}:${hex}`, redo(() => { q.colours[id] = hex; }), `dk-dot${c === hex ? ' on' : ''}`, '', `style="--dot:${hex}" title="${name}" aria-label="${name}" aria-pressed="${c === hex}"`)).join('')}</span>${arrows(a, i)}${ui.button(`out:${id}`, redo(() => { q.pins = order.filter((x) => x !== id); }), 'dk-sq', fa('fa-solid fa-xmark'), `aria-label="Take ${esc(a.label)} off the quick menu" title="Take it off"`)}</div>`; };
+    const c = q.colours[id] ?? null;
+    return `<div class="dk-row" style="--pin:${c ?? '#ff8a95'}">${fa(`${a.icon ?? 'fa-solid fa-square'} pin`)}<b>${esc(a.label)}</b><span class="dk-colours" role="group" aria-label="Colour of ${esc(a.label)}">${ui.button(`c:${id}:none`, redo(() => { delete q.colours[id]; }), `dk-dot none${c ? '' : ' on'}`, '', `title="No colour of its own" aria-label="No colour of its own" aria-pressed="${!c}"`)}${COLOURS.map(([name, hex]) => ui.button(`c:${id}:${hex}`, redo(() => { q.colours[id] = hex; }), `dk-dot${c === hex ? ' on' : ''}`, '', `style="--dot:${hex}" title="${name}" aria-label="${name}" aria-pressed="${c === hex}"`)).join('')}</span>${arrows(a, i)}${ui.button(`out:${id}`, redo(() => { q.pins = order.filter((x) => x !== id); }), 'dk-sq', fa('fa-solid fa-xmark'), `aria-label="Take ${esc(a.label)} off the launcher" title="Take it off"`)}</div>`; };
   const more = quick ? apps.filter((a) => !order.includes(a.id)) : [];
   const done = (said) => async () => { await said(); page.dock = page.quick = null; consoleApi.refresh(); };
-  const save = async () => { await game.settings.set(ID, 'deck-dock', cleanDock(page.dock)); await game.settings.set(ID, 'deck-quick', cleanQuick(page.quick)); page.dock = page.quick = null; deckData.app()?.home(); return 'Your dock and quick menu are saved.'; };
+  const save = async () => { await game.settings.set(ID, 'deck-dock', cleanDock(page.dock)); await game.settings.set(ID, 'deck-quick', cleanQuick(page.quick)); page.dock = page.quick = null; deckData.app()?.home(); return 'Your shortcuts are saved.'; };
   const seg = (id, label) => ui.button(`box:${id}`, redo(() => { page.box = id; }), `dk-tab${page.box === id ? ' on' : ''}`, label, `aria-pressed="${page.box === id}"`);
   return [`<div class="dk"><header class="dk-head"><h1>Customise shortcuts</h1><span>${ui.button('cancel', () => { page.dock = page.quick = null; deckData.app()?.home(); }, 'deck-btn', 'Cancel')}${ui.button('save', save, 'deck-act', 'Save')}</span></header>
-    <div class="dk-tabs">${seg('dock', 'Dock')}${seg('quick', 'Quick menu')}</div>
-    <p class="dk-note">${quick ? `Up to ${PINS} apps on the quick menu beside the map, each in a colour of your choice. The dock does not change.` : 'The order of your dock, and what stands in it. Home and Apps are always there. What does not fit is under Apps. The quick menu does not change.'}</p>
-    ${order.map(row).join('') || '<p class="deck-empty">Nothing on the quick menu yet.</p>'}
-    ${quick ? `<div class="dk-more">${order.length >= PINS ? `<span class="dk-note">All ${PINS} places are taken. Take one off to add another.</span>` : more.map((a) => ui.button(`add:${a.id}`, redo(() => { q.pins = [...order, a.id]; q.colours[a.id] ??= pinColour(a.id, order.length, {}); }), 'deck-btn', `${fa('fa-solid fa-plus')}<span>${esc(a.label)}</span>`)).join('')}</div>` : ''}
-    <div class="dk-more">${ui.button('usual', done(() => game.settings.set(ID, quick ? 'deck-quick' : 'deck-dock', {})), 'deck-link', `Back to how the ${quick ? 'quick menu' : 'dock'} came`)}</div></div>`, ''];
+    <div class="dk-tabs">${seg('dock', 'Dock')}${seg('quick', 'Icons on the map')}</div>
+    <p class="dk-note">${quick ? `Up to ${PINS} icons under the RAVEN//OS button at the top left, one click away, each in a colour of your choice. The standalone Agent shows the same ones. The dock does not change.` : 'The order of your dock, and what stands in it. Home and Apps are always there. What does not fit is under Apps. The icons on the map do not change.'}</p>
+    ${order.map(row).join('') || '<p class="deck-empty">No icons yet.</p>'}
+    ${quick ? `<div class="dk-more">${order.length >= PINS ? `<span class="dk-note">All ${PINS} places are taken. Take one off to add another.</span>` : more.map((a) => ui.button(`add:${a.id}`, redo(() => { q.pins = [...order, a.id]; }), 'deck-btn', `${fa('fa-solid fa-plus')}<span>${esc(a.label)}</span>`)).join('')}</div>` : ''}
+    <div class="dk-more">${ui.button('usual', done(() => game.settings.set(ID, quick ? 'deck-quick' : 'deck-dock', {})), 'deck-link', `Back to how the ${quick ? 'icons' : 'dock'} came`)}</div></div>`, ''];
 }
 export const shortcutsApp = () => ({ id: SHORTCUTS, label: 'Customise shortcuts', icon: 'fa-solid fa-sliders', order: 895, rail: false, page: 'drawn', draw });
 
@@ -89,14 +92,12 @@ function cardHtml(k) {
 function openPin(a, ctx) { if (a.id === THREAD) return mail.openInbox(); arrive(true); return a.full ? a.open(ctx) : consoleApi.go(a.id); }
 /** Opening the console from here looks like unlocking the phone: the card grows and fades while the console comes up. Nobody waits for it. */
 function unlock() { const el = card; card = null; if (el) { el.classList.add('open'); el.querySelector('.dq-unlock i')?.classList.replace('fa-lock', 'fa-lock-open'); clearTimeout(leaving); leaving = setTimeout(() => el.remove(), 260); } consoleApi.open(); paintStrip(); }
-function shut(focus = false) { card?.remove(); card = null; paintStrip(); if (focus) strip?.focus(); }
+function shut(focus = false) { card?.remove(); card = null; paintStrip(); if (focus) strip?.querySelector('.go')?.focus(); }
+/** The card unfolds from the standalone Agent: under it, or over it where there is no room under it. */
 function place() {
-  const box = deckData.hud()?.getBoundingClientRect(); if (!card || !box) return;
-  // Beside the strip, so Foundry's own tools under it stay in reach; where there is no room beside it, under or over it.
-  const strip_ = deckData.hud().closest('#pneuma-crewtools-calendar')?.getBoundingClientRect() ?? box, w = card.offsetWidth, h = card.offsetHeight, W = window.innerWidth, H = window.innerHeight, fit = (v, size, room) => Math.round(Math.max(8, Math.min(room - size - 8, v)));
-  const right = strip_.right + 10, left = strip_.left - 10 - w, beside = right + w <= W - 8 ? right : left >= 8 ? left : null;
-  card.style.left = `${fit(beside ?? strip_.left + strip_.width / 2 - w / 2, w, W)}px`;
-  card.style.top = `${fit(beside !== null ? strip_.top : strip_.bottom + 8 + h <= H - 8 ? strip_.bottom + 8 : strip_.top - 8 - h, h, H)}px`;
+  const box = strip?.getBoundingClientRect(); if (!card || !box) return;
+  const w = card.offsetWidth, h = card.offsetHeight, W = window.innerWidth, H = window.innerHeight, fit = (v, size, room) => Math.round(Math.max(8, Math.min(room - size - 8, v)));
+  card.style.left = `${fit(box.left, w, W)}px`; card.style.top = `${fit(box.bottom + 8 + h <= H - 8 ? box.bottom + 8 : box.top - 8 - h, h, H)}px`;
 }
 function paintCard(k) { if (!card) return; const html = cardHtml(k); if (card.dataset.html === html) return; const had = card.contains(document.activeElement) ? document.activeElement?.dataset?.go : null; card.innerHTML = html; card.dataset.html = html; if (had) card.querySelector(`[data-go="${CSS.escape(had)}"]`)?.focus({ preventScroll: true }); place(); }
 function openCard() {
@@ -105,15 +106,52 @@ function openCard() {
   card.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); shut(true); } });
   document.body.append(card); paintCard(look()); place(); paintStrip(); card.querySelector('.dq-unlock')?.focus({ preventScroll: true });
 }
-/** The line under the RAVEN//OS button: what is new and the one job, and a click unfolds the card. The button itself still opens the console. */
-function paintStrip(k = look()) {
+/* ---------------- On the map: icons in Crew Tools' panel, or the Agent on its own ---------------- */
+let row = null;
+/** The icons under the RAVEN//OS button, as in Classic but with Deck's own list: more of them, in rows. A second click on the open app closes the console. */
+function paintRow(k) {
   const box = deckData.hud(); if (!box) return;
-  if (!strip) { strip = document.createElement('button'); strip.type = 'button'; strip.className = 'deck-glance'; strip.addEventListener('click', (ev) => { ev.preventDefault(); if (card) shut(); else openCard(); }); }
-  if (strip.parentElement !== box) box.append(strip);
-  const html = `<span class="n${k.fresh ? ' new' : ''}">${fa('fa-solid fa-message')}${k.fresh || ''}</span><span class="t">${esc(k.job ? k.job.title : 'All quiet')}</span>${fa(`fa-solid ${card ? 'fa-chevron-up' : 'fa-chevron-down'}`)}`;
-  if (strip.dataset.html !== html) { strip.innerHTML = html; strip.dataset.html = html; }
-  strip.setAttribute('aria-expanded', String(!!card)); strip.setAttribute('aria-label', `Your Agent at a glance: ${k.fresh ? plural(k.fresh, 'new conversation') : 'no new messages'}${k.job ? `. ${k.job.title}, ${short(k.job)}` : ''}`); strip.title = k.job ? `${k.job.title}: ${short(k.job)}` : 'Your Agent at a glance';
+  if (!row) {
+    row = document.createElement('div'); row.className = 'rcn-quick deck-pins'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Your RAVEN//OS shortcuts');
+    row.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pin]'); if (!b) return; ev.preventDefault(); const ctx = deckData.context(), a = deckData.active(ctx).find((x) => x.id === b.dataset.pin); if (!a) return; if (!a.full && consoleApi.here() === a.id && !deckData.app()?.out) return void consoleApi.close(); Promise.resolve(openPin(a, ctx)).catch((e) => console.error(`${ID} | shortcut`, e)); });
+    row.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); customise('quick'); });
+  }
+  if (row.parentElement !== box) box.append(row);
+  const apps = appsOf(k.list, k.ctx), by = new Map(apps.map((a) => [a.id, a])), saved = quickSaved(), ids = pins(apps, k.ctx, k.list);
+  const html = ids.map((id) => { const a = by.get(id), n = k.counts.get(id) ?? 0, c = ownColour(id, saved), t = `${a.label}${n ? `, ${n} waiting for you` : ''}`; return `<button type="button" data-pin="${esc(id)}" class="${n ? 'calls' : ''}${c ? ' tinted' : ''}"${c ? ` style="--tab:${c}"` : ''} title="${esc(t)}. Right-click to change your icons." aria-label="${esc(t)}">${fa(a.icon ?? 'fa-solid fa-square')}</button>`; }).join('');
+  if (row.dataset.html !== html) { row.innerHTML = html; row.dataset.html = html; row.style.setProperty('--n', pinColumns(ids.length)); } row.hidden = !html;
 }
-export function paintQuick() { const k = look(); paintStrip(k); paintCard(k); }
-window.addEventListener('resize', () => place());
-export function stopNav() { shut(); strip?.remove(); strip = null; deckData.onPaint(null); }
+/** The standalone Agent: one button that opens the console at once, one line with what is new that unfolds the card. It can be dragged anywhere. */
+function paintStrip(k = look()) {
+  if (!strip) return;
+  const n = k.sorted.needs.length, html = `<button type="button" class="go" data-a="go" title="Open RAVEN//OS" aria-label="Open RAVEN//OS${n ? `, ${plural(n, 'thing')} for you` : ''}">${RAVEN}<span>RAVEN<b>//</b>OS</span>${n ? `<em>${n}</em>` : ''}</button><button type="button" class="more" data-a="card" aria-expanded="${!!card}" title="Your Agent at a glance" aria-label="Your Agent at a glance"><span class="n${k.fresh ? ' new' : ''}">${fa('fa-solid fa-message')}${k.fresh || ''}</span><span class="t">${esc(k.job ? k.job.title : 'All quiet')}</span>${fa(`fa-solid ${card ? 'fa-chevron-up' : 'fa-chevron-down'}`)}</button>`;
+  if (strip.dataset.html !== html) { const had = strip.contains(document.activeElement) ? document.activeElement.dataset.a : null; strip.innerHTML = html; strip.dataset.html = html; if (had) strip.querySelector(`[data-a="${had}"]`)?.focus({ preventScroll: true }); }
+}
+function seat() {
+  if (!strip) return; const at = get('launcher-at') ?? {}, W = window.innerWidth, H = window.innerHeight, w = strip.offsetWidth, h = strip.offsetHeight;
+  const left = ['#pneuma-crewtools-calendar', '#ui-left-column-2', '#ui-left-column-1', '#ui-left'].map((q) => document.querySelector(q)?.getBoundingClientRect()).filter((r) => r?.width && r.right < W / 2).reduce((m, r) => Math.max(m, r.right), 0);
+  const x = Number.isFinite(at.x) ? at.x * W : left + 12, y = Number.isFinite(at.y) ? at.y * H : 10;
+  strip.style.left = `${Math.round(Math.max(4, Math.min(W - w - 4, x)))}px`; strip.style.top = `${Math.round(Math.max(4, Math.min(H - h - 4, y)))}px`; place();
+}
+function agentOn() {
+  if (strip) return;
+  strip = document.createElement('div'); strip.id = 'deck-agent'; strip.setAttribute('role', 'group'); strip.setAttribute('aria-label', 'RAVEN//OS');
+  let from = null, moved = false;
+  strip.addEventListener('pointerdown', (ev) => { if (ev.button) return; const r = strip.getBoundingClientRect(); from = { x: ev.clientX - r.left, y: ev.clientY - r.top, sx: ev.clientX, sy: ev.clientY }; moved = false; });
+  strip.addEventListener('pointermove', (ev) => { if (!from || !(ev.buttons & 1)) return; if (!moved && Math.hypot(ev.clientX - from.sx, ev.clientY - from.sy) < 6) return; if (!moved) { moved = true; strip.setPointerCapture?.(ev.pointerId); } strip.style.left = `${ev.clientX - from.x}px`; strip.style.top = `${ev.clientY - from.y}px`; place(); });
+  strip.addEventListener('pointerup', () => { if (moved) { const r = strip.getBoundingClientRect(); game.settings.set(ID, 'launcher-at', { x: r.left / window.innerWidth, y: r.top / window.innerHeight }).then(seat); setTimeout(() => { moved = false; }); } from = null; });
+  strip.addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); if (moved) return; if (b.dataset.a === 'go') { shut(); deckData.toggle(); } else if (card) shut(); else openCard(); });
+  strip.addEventListener('contextmenu', (ev) => { ev.preventDefault(); customise('quick'); });
+  document.body.append(strip);
+}
+/** Draw whichever launcher this user has, and take the other one away: never two at once. */
+let heard = null;
+export function paintQuick() {
+  const k = look(); if (k.ctx.isGM && heard !== null && k.fresh > heard) play('message'); heard = k.fresh; // a player hears it when the line arrives (console-message.js)
+  const kind = launcherOf(get('launcher') ?? 'auto', deckData.strip());
+  document.documentElement.classList.toggle('ros-agent', kind === 'agent'); deckData.inStrip(kind !== 'agent');
+  if (kind === 'agent') { const fresh = !strip; agentOn(); paintStrip(k); if (fresh) seat(); paintCard(k); } else { card?.remove(); card = null; strip?.remove(); strip = null; paintRow(k); }
+}
+const again = () => { if (strip) seat(); };
+window.addEventListener('resize', again);
+export function stopNav() { card?.remove(); card = null; strip?.remove(); strip = null; row?.remove(); row = null; document.documentElement.classList.remove('ros-agent'); deckData.inStrip(true); deckData.onPaint(null); }

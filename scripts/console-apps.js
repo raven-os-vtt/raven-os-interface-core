@@ -113,7 +113,7 @@ const city = { id: MAP, label: 'City map', icon: 'fa-solid fa-map-location-dot',
 /* ---- Money, straight from RED's sheet ---- */
 const money = {
   id: 'red-money', label: 'Money', rail: false, when: ({ isGM, actor }) => !isGM && Number.isFinite(Number(actor?.system?.wealth?.value)),
-  tiles: ({ actor }) => [{ id: 'eb', order: 10, label: 'Money', value: `${Number(actor.system.wealth.value).toLocaleString()} eb` }],
+  tiles: ({ actor }) => [{ id: 'eb', order: 10, label: 'Money', value: `${Number(actor.system.wealth.value).toLocaleString()} eb`, ...(document.documentElement.classList.contains('ros-deck') && typeof actor.sheet?.showLedger === 'function' ? { note: "Open RED's Eurobucks ledger", run: () => { actor.sheet.showLedger('wealth'); } } : {}) }],
 };
 
 /** `core` = this module's own windows: { openSetup, openCrewEditor }. */

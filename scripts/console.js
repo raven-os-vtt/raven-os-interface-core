@@ -558,7 +558,7 @@ async function openQuick(id) {
   openConsole(); if (app.minimized && !app.out) await app.maximize(); await app.opening; app.visit(id);
 }
 function paintButton() {
-  if (!hudBtn) return;
+  if (!hudBtn) return void painted?.();
   const ctx = context(), list = active(ctx), counts = countAll(list, ctx, rowsOf(list, ctx)), n = [...counts.values()].reduce((a, b) => a + b, 0);
   hudBtn.innerHTML = `<i class="fa-solid fa-crow" aria-hidden="true"></i><span>RAVEN<b>//</b>OS</span>${n ? `<em>${n}</em>` : ''}`;
   hudBtn.title = n ? `RAVEN//OS console: ${plural(n, 'thing')} ${n === 1 ? 'needs' : 'need'} you` : 'RAVEN//OS console';
@@ -576,7 +576,7 @@ function addButton() {
   const row = document.createElement('div'); row.className = 'rcn-quick'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Quick tabs');
   row.addEventListener('click', (ev) => { const b = ev.target.closest('[data-quick]'); if (!b) return; ev.preventDefault(); openQuick(b.dataset.quick).catch((e) => console.error(`${ID} | quick tab`, e)); });
   hudBox.append(hudBtn, row);
-  try { s.register(ID, hudBox); s.subscribe?.(() => ui.controls?.render({ reset: true })); } catch (e) { console.warn(`${ID} | console button`, e); hudBtn = null; }
+  try { s.register(ID, hudBox); s.subscribe?.(() => { ui.controls?.render({ reset: true }); painted?.(); }); } catch (e) { console.warn(`${ID} | console button`, e); hudBtn = null; }
   paintButton();
 }
 /** Open or close. A console on another screen is brought forward instead: it is closed there. */
@@ -603,13 +603,16 @@ async function goTo(id) { openConsole(); if (app.minimized && !app.out) await ap
 /** For the Deck interface (deck.js): what the console knows, to read. Classic itself does not use it. */
 export const deckData = Object.freeze({ context, active, rowsOf, ask, countAll, inRail, inOrder, messages: () => [...messages], app: () => app,
   /** The box with the RAVEN//OS button in Crew Tools' strip, what is pinned under it in Classic, and the user's own colours for tabs. `onPaint`: hear about it when the button is drawn again. */
-  hud: () => hudBox, quickIds: (ctx, list) => quickIds(ctx, list), colours: () => myTabs().colours, order: () => myTabs().order, onPaint: (fn) => { painted = fn; } });
+  hud: () => hudBox, win: () => (app?.page?.win ? windowOf(app.page.win)?.element ?? null : null),
+  /** Whether Crew Tools shows its strip right now, and taking our box in or out of it (a user who wants the standalone Agent). */
+  strip: () => !!hudBox && strip()?.isAvailable?.() === true, inStrip: (on) => { const s = strip(); if (hudBox && s && on !== hudBox.isConnected) try { if (on) s.register(ID, hudBox); else s.unregister?.(ID); } catch (e) { console.warn(`${ID} | launcher`, e); } },
+  toggle: () => toggleConsole(), quickIds: (ctx, list) => quickIds(ctx, list), colours: () => myTabs().colours, order: () => myTabs().order, onPaint: (fn) => { painted = fn; } });
 export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), go: goTo, register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()], here: () => (app?.rendered && !app.minimized ? app.here() : null), post: (line) => post(line) });
 
 /* Without Crew Tools' strip (module off, or its HUD hidden) the way in is a button with the token controls. */
 Hooks.on('getSceneControlButtons', (controls) => {
   const tools = controls.tokens?.tools;
-  if (!tools || strip()?.isAvailable?.() || !game.ready) return;
+  if (!tools || strip()?.isAvailable?.() || !game.ready || document.getElementById('deck-agent')) return;
   tools[`${ID}-console`] = { name: `${ID}-console`, title: 'RAVEN//OS console', icon: 'fa-solid fa-crow', order: Object.keys(tools).length, button: true, visible: true, onChange: () => openConsole() };
 });
 

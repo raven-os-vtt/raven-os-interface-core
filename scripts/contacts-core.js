@@ -19,6 +19,13 @@ import { names } from './console-core.js';
 export const WORDS = Object.freeze(['New', 'Good', 'Trusted', 'Burned', 'Hostile']);
 /** Cues for the table. Nothing happens by itself. */
 export const WORD_NOTE = Object.freeze({ Burned: "Burned: they won't stick their neck out for you.", Hostile: 'Hostile: they may act against you.' });
+/** What each word stands for and what it does, for the GM who picks one. It is the same everywhere: the word shows on that player's card, and no price or roll changes. */
+export const WORD_MEANS = Object.freeze({
+  New: 'They have the number and not much history yet. Where everybody starts.',
+  Good: 'On good terms: they pick up, and they are glad to help.',
+  Trusted: 'A proven friend: they go out on a limb for this character.',
+  Burned: "Something went wrong between them. The card warns that they won't stick their neck out.",
+  Hostile: 'An enemy with this number. The card warns that they may act against this character.' });
 /** Words a GM is offered when labelling someone. Any other word works too; none of them does anything by itself. */
 export const TYPES = Object.freeze(['Fixer', 'Tech', 'Medtech', 'Ripperdoc', 'Merchant', 'Nomad', 'Netrunner', 'Employer', 'Informant', 'Corporate Representative', 'Gang Member', 'Friend', 'Crew Member',
   'Drug Dealer', 'Gang Lieutenant', 'Corrupt Cop', 'Media', 'Bartender', 'Corporate Insider', 'Lawyer', 'Security Contractor', 'Courier']);

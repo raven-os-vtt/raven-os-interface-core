@@ -28,7 +28,7 @@ const CALENDAR = 'raven-os-calendar', CONTACTS = 'raven-os-contacts', CAST = 'ra
 const SPLIT = Object.freeze({ [THREAD]: 'Messages', [CONTACTS]: 'Contacts', [CAST]: 'Cast' });
 const FILES = Object.freeze(['styles/ros-deck.css', 'styles/ros-deck-pages.css']);
 /** Bumped with every change to Deck's stylesheets, so no browser keeps an old copy. */
-export const DECK_BUILD = '13';
+export const DECK_BUILD = '14';
 
 let on = false;
 let editing = false;
@@ -69,6 +69,9 @@ function runner(app) { return (key, fn, cls, inner, attrs = '') => { app.runs.se
 /** Go to an app. Messages, Contacts and Cast open on their list: nothing is read by looking. A tab (`back`) brings a page back as it was left. */
 const openApp = (app, a, back = false) => () => { if (!back) { if (a.id === THREAD) return void mail.openInbox(); if (SPLIT[a.id]) people.arrive(true); } app.visit(a.id); };
 
+/** A docked window lies over the console, so it would cover Activity, Find or Applications: it is out of sight while one of them is open. */
+function under(doc, win) { for (const el of doc.querySelectorAll('.deck-under')) if (el !== win) el.classList.remove('deck-under'); win?.classList.add('deck-under'); }
+
 /* ---------------- Dressing the console ---------------- */
 let before = null;       // the page drawn last, to know when another one opens
 function dress(app) {
@@ -89,6 +92,7 @@ function dress(app) {
   part(root, doc, 'deck-ph', 'div', root.querySelector(':scope > .rcn-body'), split ? pageHead(k, btn, app, here) : '');
   part(root, doc, 'deck-dock', 'nav', null, dock(k, btn, app, here));
   part(root, doc, 'deck-veil', 'div', null, sheet(k, btn, app));
+  under(doc, veil ? deckData.win() : null);
   // What was just said stands over the page for a few seconds, each time anew.
   const foot = root.querySelector(':scope > .rcn-foot'), said = foot?.textContent ? `${app.clicked}:${foot.textContent}` : '';
   if (foot && foot.dataset.said !== said) { foot.dataset.said = said; foot.classList.remove('said'); void foot.offsetWidth; foot.classList.toggle('said', !!said); }
@@ -294,9 +298,9 @@ function workWidget(k, btn) {
   const old = news.length ? `<div class="deck-recent"><button type="button" class="deck-link" data-deck-do="recent" aria-expanded="${recent}">${fa(`fa-solid ${recent ? 'fa-chevron-up' : 'fa-chevron-down'}`)}Recent · ${news.length}</button>${recent ? `${news.map((n) => `<div class="deck-row">${ico({ icon: n.icon ?? n.a.icon, tone: 'green' })}<div class="tx"><b>${esc(n.title)}</b>${n.detail ? `<small>${esc(n.detail)}</small>` : ''}</div>${btn(`news:${n.a.id}:${n.id}`, n.open, 'deck-link', `Show me${fa('fa-solid fa-chevron-right')}`)}</div>`).join('')}${btn('news:away', () => { for (const a of new Set(news.map((n) => n.a))) a.putAway?.(); }, 'deck-btn', 'Got it')}` : ''}</div>` : '';
   return `${head('fa-solid fa-wave-square', gm ? 'Step in' : 'In progress', jobs.length, 'cyan')}<div class="deck-wc">${jobs.map(job).join('') || `<p class="deck-calm">${gm ? 'No open deals. They run by themselves until you want in.' : 'Nothing under way.'}</p>`}${old}</div>`;
 }
-/** The latest conversations: who, the last line, when, and whether it is new. A row opens that very conversation, "All conversations" the list with nothing opened. */
+/** The latest conversations, the same ones and in the same order as in the Inbox: who, the last line, when, and whether it is new. A row opens that very conversation, "All conversations" the list with nothing opened. */
 function mailWidget(k, btn) {
-  const gm = k.ctx.isGM, all = mail.inbox(k.ctx).filter((x) => !x.away && (!gm || x.asks || x.fresh || x.talk.some((m) => m.me))), byId = new Map(k.list.flatMap((a) => deckData.ask(a, 'mail', k.ctx, []).map((t) => [t.id, t])));
+  const gm = k.ctx.isGM, all = mail.inbox(k.ctx).filter((x) => !x.away), byId = new Map(k.list.flatMap((a) => deckData.ask(a, 'mail', k.ctx, []).map((t) => [t.id, t])));
   const talks = all.map((x) => { const m = x.talk.at(-1), known = byId.get(x.key); return { key: `mail:${x.key}`, face: known?.face ?? mail.faceOf(x), name: mail.titleOf(x, gm), line: { text: m.t, mine: gm ? !m.me : m.me }, when: known?.when ?? mail.whenOf(m), fresh: x.fresh, asks: x.asks, open: () => mail.openOne(x) }; });
   const notes = deckData.messages().map((m) => ({ key: `msg:${m.key}`, face: m.img ? `<img src="${esc(m.img)}" alt="">` : '', name: m.mine ? 'You' : m.from, line: { text: m.text, mine: m.mine }, when: m.at, fresh: 0, open: () => m.open?.() }));
   const rows = [...talks, ...notes], n = talks.filter((t) => t.fresh).length;
@@ -429,6 +433,19 @@ function resize(app, key, keep) {
   if (keep) game.settings.set(ID, 'deck-size', key).then(() => { for (const b of app.element?.querySelectorAll('.deck-size') ?? []) b.classList.toggle('on', b.dataset.size === key); });
 }
 
+/**
+ * A browser window that was tiny for a moment (put away, or behind another one while the page redrew) leaves Foundry's windows at their
+ * smallest, 200 by 52 in the corner. When there is room again the console goes back to the size its user chose; Full and Compact follow the
+ * browser window in any case.
+ */
+let sizing = null;
+function refit() {
+  clearTimeout(sizing); sizing = setTimeout(() => guard(() => {
+    const app = deckData.app(), el = app?.element; if (!app?.rendered || app.out || app.minimized || !el || window.innerWidth < 380 || window.innerHeight < 300) return;
+    const key = get(ID, 'deck-size') ?? 'window', r = el.getBoundingClientRect(); if (key !== 'window' || r.width < 340 || r.height < 220) resize(app, key, false);
+  }), 180);
+}
+
 /* ---------------- On, off, and falling back ---------------- */
 function addTo(doc) {
   docs.add(doc);
@@ -462,6 +479,7 @@ function takeOff() {
 function fallBack(error) {
   if (!on) return; on = false; editing = false; work = null; veil = null;
   console.error(`${ID} | Deck stopped, Classic is back`, error);
+  under(document, null); window.removeEventListener('resize', refit); document.removeEventListener('visibilitychange', refit);
   takeOff(); for (const stop of [nav.stopNav, mail.stopMail, people.stopPeople, () => consoleApi.unregister(nav.SHORTCUTS)]) { try { stop(); } catch (e) { console.error(`${ID} | deck`, e); } }
   if (deckData.app()?.page?.app === THREAD || deckData.app()?.page?.app === nav.SHORTCUTS) deckData.app().home();
   ui.notifications?.warn('RAVEN//OS: Deck hit an error, so the Classic interface is back until you reload. To stay on Classic, set Interface to Classic in Configure Settings.', { permanent: true });
@@ -474,6 +492,7 @@ export function startDeck() {
   if (on) return; on = true;
   addTo(document);
   Hooks.on('renderApplicationV2', (app) => { if (app?.id === CONSOLE) guard(() => dress(app)); });
+  window.addEventListener('resize', refit); document.addEventListener('visibilitychange', refit);
   mail.startMail(); people.startPeople(); consoleApi.register(nav.shortcutsApp()); deckData.onPaint(() => guard(nav.paintQuick));
   Hooks.on('PopOut:popout', (_app, win) => { if (on && win?.document) guard(() => addTo(win.document)); });
   const api = game.modules.get(ID)?.api; if (api) api.deck = Object.freeze({ build: DECK_BUILD, get on() { return on; }, stop: () => fallBack(new Error('stopped by hand')) });

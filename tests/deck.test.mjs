@@ -44,3 +44,15 @@ test('new lines: a player counts the other side, a GM the character, and nothing
 test('mark unread: the latest line from the other side is new again, and only that one', () => {
   assert.equal(newLines(talk, unreadStamp(talk)), 1); assert.equal(newLines(talk, unreadStamp(talk, true), { gm: true }), 1); assert.equal(unreadStamp([{ t: 'x', w: 5, me: true }]), null);
 });
+
+test('the launcher: one at a time, whatever is chosen', async () => {
+  const { launcherOf, pinColumns, pinsOf, cleanQuick, PINS } = await import('../scripts/deck-core.js');
+  assert.deepEqual([launcherOf('auto', true), launcherOf('auto', false), launcherOf('panel', true), launcherOf('panel', false), launcherOf('agent', true), launcherOf('agent', false)], ['panel', 'agent', 'panel', 'none', 'agent', 'agent']);
+  assert.deepEqual([1, 5, 6, 8, 9, 10, 12].map(pinColumns), [1, 5, 4, 4, 5, 5, 6]);
+  const twelve = Array.from({ length: 15 }, (_, i) => `a${i}`);
+  assert.equal(cleanQuick({ pins: twelve }).pins.length, PINS); assert.equal(pinsOf(twelve, cleanQuick({})).length, 8);
+});
+test('ticks for a whole crew say all, some or none', async () => {
+  const { groupOf } = await import('../scripts/picker.js');
+  assert.deepEqual([groupOf(['a', 'b'], ['a', 'b', 'c'], ['a', 'b']), groupOf(['a'], ['a', 'b'], ['a', 'b']), groupOf([], ['a'], ['a']), groupOf(['a'], ['a'], ['z'])], ['all', 'some', '', '']);
+});

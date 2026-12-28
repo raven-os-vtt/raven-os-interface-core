@@ -5,6 +5,8 @@
  * The player's browser answers when the card is up, so the GM hears whether it really arrived.
  * A line can come from someone in the cast. Who that is to this player, their own contacts say (`speaker`): a name and a face, or an unknown number.
  */
+import { play } from './signals.js';
+
 const ID = 'raven-os-interface-core', CHANNEL = `module.${ID}`, MOST = 3;
 const waiting = new Map();
 let keep = () => {}, speaker = () => null, rings = () => false, picked = () => {};
@@ -44,6 +46,7 @@ function receive(data, senderId) {
   const answered = (yes) => { if (data.sender) game.socket.emit(CHANNEL, { kind: 'picked', to: [data.sender], by: game.user.id, person: data.person, yes }); };
   const wanted = data.call === true && who, called = wanted && rings({ person: data.person, text, who, answered });
   if (wanted && !called) answered(false); // on the phone already: it is a card like any other
+  if (!called && !who?.reading && document.documentElement.classList.contains('ros-deck')) play('message');
   if (!called && !who?.reading) card({ text, from: who?.name, img: who?.img, reply: who?.reply, person: who ? data.person : '' });
   if (!who?.reply) keep({ from: who?.name ?? 'GM', text });
   if (data.sender) game.socket.emit(CHANNEL, { kind: 'got', id: data.id, to: [data.sender], by: game.user.id });

@@ -22,6 +22,7 @@ import { registerContacts, contactsApi } from './contacts.js';
 import { pickerApi } from './picker.js';
 import { contactApps, startContacts, openContacts } from './contacts-ui.js';
 import { hoursApi } from './hours.js';
+import { registerSignals, startSignals, signalsApi } from './signals.js';
 const ID = 'raven-os-interface-core';
 
 /** The RED parts a player can switch on. Order = order in Configure Settings. */
@@ -127,6 +128,13 @@ Hooks.once('init', () => {
     hint: 'Classic is the RAVEN//OS you know. Deck is the new desktop look, still being built. If Deck fails, Classic comes back by itself.',
     scope: 'client', config: true, type: String, choices: { classic: 'Classic', deck: 'Deck (preview)' }, default: 'classic', requiresReload: true,
   });
+  registerSignals();
+  game.settings.register(ID, 'launcher', {
+    name: 'RAVEN//OS on the map (Deck)',
+    hint: 'How you open RAVEN//OS from the map. Automatic: the button and your icons in the Crew Tools panel at the top left, and the standalone Agent when that panel is not there. Only for the Deck interface.',
+    scope: 'user', config: true, type: String, choices: { auto: 'Automatic', panel: 'In the Crew Tools panel', agent: 'Standalone Agent' }, default: 'auto', onChange: () => consoleApi.refresh(),
+  });
+  game.settings.register(ID, 'launcher-at', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'deck-layout', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'deck-size', { scope: 'client', config: false, type: String, default: 'window' });
   // Deck, per user and so on every computer they use: the dock's order and what is off it, the quick menu's pins and colours, and which conversations are put away.
@@ -159,6 +167,8 @@ Hooks.once('init', () => {
     pickDate,
     /** Work hours, explained in one place for every module: provide(id, fn) says how many a character has, open(actor) shows it. See scripts/hours.js. */
     hours: hoursApi,
+    /** Sounds and pop-ups, in one place for every module (signals.js). */
+    signals: signalsApi,
     /** GM: Crew Tools' payout window with a job filled in: fill({ label, money, note, userIds }). Nothing is paid by it. */
     payout: Object.freeze({ fill: fillPayout }),
   };
@@ -171,7 +181,7 @@ Hooks.once('init', () => {
   }
 });
 
-Hooks.once('ready', () => { startConsole(); startContacts(); reconcileStores().catch((e) => console.error(`${ID} | crews`, e)); });
+Hooks.once('ready', () => { startConsole(); startContacts(); startSignals(); reconcileStores().catch((e) => console.error(`${ID} | crews`, e)); });
 
 // Popout! (in Paul's world) opens windows in a new browser window: give that page the same classes. Untested.
 Hooks.on('PopOut:popout', (_app, win) => { if (win?.document) { popouts.add(win); addStylesheets(win.document); applyClasses(win.document); } });
