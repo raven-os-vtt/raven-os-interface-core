@@ -265,7 +265,9 @@ html.ros-deck .ros.ros .rcn-root.deck.docked:not(.beside) .rcn-side { display: n
 html.ros-deck .ros.ros .rcn-root.deck.docked .rcn-page { grid-column: 1 !important; grid-row: 1 !important; border: 0; background: var(--ros-bg); overflow: hidden; }
 html.ros-deck .ros.ros .rcn-root.deck.docked.beside .rcn-side { grid-column: 2; }
 html.ros-deck .ros.ros .rcn-root.deck .rcn-bar { display: none; } /* its name is in the tabs and its "Own window" at their end (deck.js, tabs and mast) */
-html.ros-deck .rcn-docked.application { border-radius: 0; box-shadow: none; border-color: transparent; }
+html.ros-deck .rcn-docked.application { border-radius: 0; box-shadow: none; border-color: transparent; max-width: var(--rcn-room, none) !important; }
+/* Somebody else's window that is wider than the console: it keeps its own layout and scrolls sideways inside, so nothing is out of reach. */
+html.ros-deck .rcn-docked.application:not(.rfx) > .window-content { overflow-x: auto; }
 
 /* ---- Narrower ---- */
 @container rcn (max-width: 1000px) {
@@ -281,7 +283,7 @@ html.ros-deck .rcn-docked.application { border-radius: 0; box-shadow: none; bord
   html.ros-deck .ros.ros .rcn-root.deck .deck-mbtn.own { display: inline-flex; }
   html.ros-deck .ros.ros .rcn-root.deck > .deck-mast :is(.deck-vr, .deck-mbtn.wide, .deck-clock small), html.ros-deck .ros.ros .rcn-root.deck > .deck-tabs { display: none !important; }
   html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body { grid-template-columns: minmax(0, 1fr) !important; padding-inline: 12px; } html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body [data-deck-wide] { grid-column: span 1; }
-  html.ros-deck .ros.ros .rcn-root.deck .deck-hero { align-items: center; gap: 10px; padding-bottom: 6px; } html.ros-deck .ros.ros .rcn-root.deck .deck-time { margin: 2px 0; font-size: 48px; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .deck-label { font-size: 10px; letter-spacing: .5px; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .long { display: none; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .brief { display: inline; } html.ros-deck .ros.ros .rcn-root.deck .deck-wx { font-size: 11.5px; }
+  html.ros-deck .ros.ros .rcn-root.deck .deck-hero { align-items: center; gap: 10px; padding-bottom: 6px; } html.ros-deck .ros.ros .rcn-root.deck .deck-time { margin: 2px 0; font-size: 48px; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .deck-label { font-size: 11px; letter-spacing: .2px; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .long { display: none; } html.ros-deck .ros.ros .rcn-root.deck .deck-sky .brief { display: inline; } html.ros-deck .ros.ros .rcn-root.deck .deck-wx { font-size: 11.5px; }
   html.ros-deck .ros.ros .rcn-root.deck .deck-id { flex: 0 1 auto; padding: 9px 11px; } html.ros-deck .ros.ros .rcn-root.deck .deck-id .who { gap: 8px; } html.ros-deck .ros.ros .rcn-root.deck .deck-id .who img, html.ros-deck .ros.ros .rcn-root.deck .deck-id .crest { width: 36px; height: 36px; } html.ros-deck .ros.ros .rcn-root.deck .deck-id h1 { font-size: 16.5px; } html.ros-deck .ros.ros .rcn-root.deck .deck-id .who small { font-size: 10.5px; } html.ros-deck .ros.ros .rcn-root.deck .deck-stats { display: none; }
   html.ros-deck .ros.ros .rcn-root.deck .deck-bar .deck-link.small { display: inline-flex; } html.ros-deck .ros.ros .rcn-root.deck .deck-widen { display: none !important; }
   html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body > .deck-w, html.ros-deck .ros.ros .rcn-root.deck:not(.paged) :is(.rcn-main, .rcn-side) > [data-deck] { padding-inline: 14px; } html.ros-deck .ros.ros .rcn-root.deck .rcn-body [data-deck] > h2 { min-height: 45px; margin-inline: -14px; padding: 5px 9px 5px 14px; } html.ros-deck .ros.ros .rcn-root.deck :is(.deck-link.all, .deck-recent) { margin-inline: -14px; padding-inline: 14px; } html.ros-deck .ros.ros .rcn-root.deck .deck-link.all { width: calc(100% + 28px); }

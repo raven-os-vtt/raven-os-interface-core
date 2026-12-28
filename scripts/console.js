@@ -421,6 +421,7 @@ class RavenConsole extends ApplicationV2 {
     const w = windowOf(id), slot = this.element?.querySelector('.rcn-slot'); if (!w || !slot || w.element.ownerDocument !== slot.ownerDocument) return;
     const b = slot.getBoundingClientRect(), p = w.position; if (b.width < 40 || b.height < 40) return;
     const at = { left: Math.round(b.left), top: Math.round(b.top), width: Math.round(b.width), height: Math.round(b.height) };
+    w.element.style.setProperty('--rcn-room', `${at.width}px`); // Deck's Compact: never wider than the console (ros-deck.css)
     // Some windows keep a width of their own (Crew Tools' Downtime): those stand in the middle.
     const middle = (own) => ({ ...at, width: own, left: Math.round(at.left + Math.max(0, at.width - own) / 2) }), known = this.#narrow.get(id);
     if (this.there) return this.#glueOut(w, id, at, middle);
