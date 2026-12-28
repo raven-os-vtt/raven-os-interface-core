@@ -102,7 +102,7 @@ const goBag = {
     const w = api(GB).weight(actor);
     if (!Number.isFinite(w?.current) || !Number.isFinite(w?.max)) return [];
     const n = (x) => Number(x.toFixed(1)).toLocaleString();
-    return [{ id: 'load', order: 30, label: 'Carrying', value: `${n(w.current)} of ${n(w.max)}`, tone: w.current > w.max ? 'bad' : '', run: () => { actor.sheet.render(true); } }];
+    return [{ id: 'load', order: 30, label: 'Carrying', value: `${n(w.current)} of ${n(w.max)}`, tone: w.current > w.max ? 'bad' : '', run: () => { if (document.documentElement.classList.contains('ros-deck') && api(GB).openBags) api(GB).openBags(actor); else actor.sheet.render(true); } }];
   },
 };
 
