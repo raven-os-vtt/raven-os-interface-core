@@ -28,7 +28,7 @@ const CALENDAR = 'raven-os-calendar', CONTACTS = 'raven-os-contacts', CAST = 'ra
 const SPLIT = Object.freeze({ [THREAD]: 'Messages', [CONTACTS]: 'Contacts', [CAST]: 'Cast' });
 const FILES = Object.freeze(['styles/ros-deck.css', 'styles/ros-deck-pages.css']);
 /** Bumped with every change to Deck's stylesheets, so no browser keeps an old copy. */
-export const DECK_BUILD = '12';
+export const DECK_BUILD = '13';
 
 let on = false;
 let editing = false;
@@ -466,6 +466,7 @@ function fallBack(error) {
   if (deckData.app()?.page?.app === THREAD || deckData.app()?.page?.app === nav.SHORTCUTS) deckData.app().home();
   ui.notifications?.warn('RAVEN//OS: Deck hit an error, so the Classic interface is back until you reload. To stay on Classic, set Interface to Classic in Configure Settings.', { permanent: true });
   game.modules.get(ID)?.api?.console?.refresh?.();
+  Hooks.callAll(`${ID}.deckStopped`); // a module whose window is open on its Deck page draws its Classic one
 }
 function guard(fn) { if (!on) return; try { fn(); } catch (e) { fallBack(e); } }
 
