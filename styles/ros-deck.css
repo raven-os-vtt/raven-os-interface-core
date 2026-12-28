@@ -292,5 +292,5 @@ html.ros-deck .rcn-docked.application:not(.rfx) > .window-content { overflow-x: 
 }
 @media (prefers-reduced-motion: reduce) { html.ros-deck .ros.ros .rcn-root.deck .deck-fx::after { animation: none !important; } html.ros-deck .ros.ros .rcn-root.deck * { transition: none !important; } html.ros-deck .ros.ros .rcn-root.deck .rcn-foot.said { animation: none; } }
 /* Activity, Find and Applications open over a docked window too: it waits out of sight. */
-html.ros-deck .rcn-docked.deck-under { visibility: hidden !important; } html.ros-deck .rcn-docked.deck-under * { visibility: hidden !important; }
+html.ros-deck .rcn-docked.deck-under { opacity: 0 !important; pointer-events: none !important; transition: none !important; } /* the whole window at once: a button's own transition kept it on screen; deck.js makes it inert as well */
 html.ros-deck .ros.ros .ros-pick-sets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 0 0 8px; } html.ros-deck .ros.ros .ros-pick-sets b { flex-basis: 100%; font-weight: 600; } html.ros-deck .ros.ros .ros-pick-sets label { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-weight: 600; cursor: pointer; } html.ros-deck .ros.ros .ros-pick-sets output { margin-left: auto; font-size: 12.5px; color: var(--ros-muted); }

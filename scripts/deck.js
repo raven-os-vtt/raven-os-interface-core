@@ -28,7 +28,7 @@ const CALENDAR = 'raven-os-calendar', CONTACTS = 'raven-os-contacts', CAST = 'ra
 const SPLIT = Object.freeze({ [THREAD]: 'Messages', [CONTACTS]: 'Contacts', [CAST]: 'Cast' });
 const FILES = Object.freeze(['styles/ros-deck.css', 'styles/ros-deck-pages.css']);
 /** Bumped with every change to Deck's stylesheets, so no browser keeps an old copy. */
-export const DECK_BUILD = '14';
+export const DECK_BUILD = '15';
 
 let on = false;
 let editing = false;
@@ -70,7 +70,7 @@ function runner(app) { return (key, fn, cls, inner, attrs = '') => { app.runs.se
 const openApp = (app, a, back = false) => () => { if (!back) { if (a.id === THREAD) return void mail.openInbox(); if (SPLIT[a.id]) people.arrive(true); } app.visit(a.id); };
 
 /** A docked window lies over the console, so it would cover Activity, Find or Applications: it is out of sight while one of them is open. */
-function under(doc, win) { for (const el of doc.querySelectorAll('.deck-under')) if (el !== win) el.classList.remove('deck-under'); win?.classList.add('deck-under'); }
+function under(doc, win) { for (const el of doc.querySelectorAll('.deck-under')) if (el !== win) { el.classList.remove('deck-under'); el.inert = false; } if (win) { win.classList.add('deck-under'); win.inert = true; } }
 
 /* ---------------- Dressing the console ---------------- */
 let before = null;       // the page drawn last, to know when another one opens
