@@ -16,7 +16,7 @@ const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
 const now = () => Number(game.time?.worldTime) || 0;
 const whose = (actorId) => first(game.actors.get(actorId)?.name ?? 'Someone');
 /** The conversation on the page, and what is being typed there. */
-const at = { personId: '', actorId: '', draft: '' };
+export const at = { personId: '', actorId: '', draft: '' };
 let cardOf = () => null;
 /** Contacts says how to open someone's card (a player: Contacts, a GM: Cast). */
 export function wireThreads({ card }) { cardOf = card; }
@@ -27,6 +27,8 @@ export function openThread(personId, actorId = '') {
   Object.assign(at, { personId, actorId }); focus = true; return consoleApi.go(THREAD);
 }
 let focus = false;
+/** Should the field to write in have the cursor? Once, right after a conversation was opened. */
+export const wantsFocus = () => { const f = focus; focus = false; return f; };
 /** Is this very conversation on screen? Then a line in it needs no card on top. */
 export const isReading = (personId) => at.personId === personId && consoleApi.here() === THREAD;
 
@@ -36,8 +38,8 @@ export function bubbles(lines, mine) {
   return lines.map((m) => { const c = clockOf(m.at), d = c?.iso ?? '', head = d && d !== day ? `<small class="rct-day">${c.iso === clockOf(now())?.iso ? 'Today' : esc(c.date)}</small>` : ''; if (d) day = d; return `${head}<div class="ros-bubble${mine(m) ? ' mine' : ''}">${m.call ? '<i class="fa-solid fa-phone rct-called" title="A call" aria-label="A call:"></i> ' : ''}${esc(m.t)}${m.auto && game.user.isGM ? '<small class="rct-auto">Auto-reply</small>' : ''}</div>`; }).join('');
 }
 const list = (ctx) => (ctx.isGM ? allTalks() : ctx.actor ? talksOf(ctx.actor) : []);
-const title = (x, isGM) => (isGM ? `${whose(x.actorId)} and ${x.name}` : x.name);
-const mineIn = (isGM) => (m) => (isGM ? !m.me : m.me);
+export const title = (x, isGM) => (isGM ? `${whose(x.actorId)} and ${x.name}` : x.name);
+export const mineIn = (isGM) => (m) => (isGM ? !m.me : m.me);
 
 /** GM: a line to one character as this person: kept in the conversation, and on the player's screen when they are here. */
 export async function answerAs(personId, actorId, t) {
@@ -45,7 +47,7 @@ export async function answerAs(personId, actorId, t) {
   const to = characters().filter((c) => c.actor.id === actorId && c.user?.active).map((c) => c.user.id), got = to.length ? await sendMessage({ to, text: t, person: personId }) : [];
   return got.length ? `${whose(actorId)} has it.` : to.length ? `Sent. No answer from ${whose(actorId)}'s screen: they may have to reload.` : `${whose(actorId)} is offline. It waits in their messages.`;
 }
-async function send(ctx, ui, x) {
+export async function send(ctx, ui, x) {
   const t = at.draft.trim(); if (!t) return 'Write something first.';
   at.draft = ''; ui.clear('say');
   try {
@@ -68,7 +70,7 @@ function draw(ctx, ui) {
   return [main, others(all, x, ctx, ui)];
 }
 /** Somebody the reader may write to, before a word was said. */
-function blank(ctx) {
+export function blank(ctx) {
   const c = ctx.isGM ? null : talkable(at.personId, ctx.actor); if (c) return { ...c, actorId: ctx.actor.id, known: true, gone: !!c.retired, talk: [], fresh: 0, personId: at.personId };
   const p = ctx.isGM && at.actorId ? castOne(at.personId) : null; return p ? { personId: at.personId, actorId: at.actorId, name: p.name, img: p.img, labels: [], word: '', known: true, gone: p.retired, talk: [], open: [] } : null;
 }
@@ -76,7 +78,7 @@ let talkable = () => null, castOne = () => null;
 export function wirePeople({ get, cast }) { talkable = get; castOne = (id) => cast().find((x) => x.id === id)?.person ?? null; }
 export const initials = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const pic = (img) => !!img && !/mystery-man/.test(img);
-const face = (x, cls = '') => `<span class="rcn-av ${cls}" aria-hidden="true">${pic(x.img) ? `<img src="${esc(x.img)}" alt="">` : x.known === false ? '?' : esc(initials(x.name))}</span>`;
+export const face = (x, cls = '') => `<span class="rcn-av ${cls}" aria-hidden="true">${pic(x.img) ? `<img src="${esc(x.img)}" alt="">` : x.known === false ? '?' : esc(initials(x.name))}</span>`;
 function others(all, x, ctx, ui) {
   const row = (c) => { const m = c.talk.at(-1), n = ctx.isGM ? (c.told ? c.open.length : 0) : c.fresh, on = x && c.personId === x.personId && c.actorId === x.actorId;
     return ui.button(`talk:${c.actorId}:${c.personId}`, () => { openThread(c.personId, ctx.isGM ? c.actorId : ''); ui.redraw(); }, `rct-talk${on ? ' on' : ''}${n ? ' fresh' : ''}`, `${face(c)}<span class="tx"><b>${esc(title(c, ctx.isGM))}</b><span>${esc(m.t)}</span></span>${n ? `<em>${n}</em>` : ''}`, `aria-pressed="${!!on}"`); };
@@ -93,5 +95,10 @@ function mail(ctx) {
 export const talkTasks = () => allTalks().filter((x) => x.told && x.open.length).map((x) => ({ id: `talk-${x.actorId}-${x.personId}`, state: 'needs', icon: 'fa-solid fa-comment-dots', title: `${whose(x.actorId)} wrote to ${x.name}`,
   detail: `“${x.open.at(-1).t}”${x.open.length > 1 ? ` (${plural(x.open.length, 'line')})` : ''}`, action: 'Reply', open: () => openThread(x.personId, x.actorId), extra: [{ label: 'No reply needed', run: async () => { await noAnswer(x.personId, x.actorId); return 'Nothing is waiting there any more.'; } }] }));
 /** A player: conversations with something new in them, for the number on the tab and on the RAVEN//OS button. */
-export const freshTalks = (actor) => (actor ? talksOf(actor).filter((x) => x.fresh).length : 0);
-export const threadApp = () => ({ id: THREAD, label: 'Messages', icon: 'fa-solid fa-comment-dots', order: 26, rail: false, page: 'drawn', when: ({ isGM, actor }) => isGM || !!actor, draw, mail, clearMail: (ctx) => markTalks('away', list(ctx)) });
+export const freshTalks = (actor) => (actor ? talksOf(actor).filter((x) => x.fresh && !putAway(x)).length : 0);
+/** Deck draws this page its own way and lets a user put conversations away. Classic: nothing is put away, and the page is `draw` above. */
+let putAway = () => false, deckDraw = null;
+export function deckThreads({ draw: fn = null, away = () => false } = {}) { deckDraw = fn; putAway = away; }
+/** The card behind a conversation's name: a player's Contacts, a GM's Cast. */
+export const cardBehind = (x) => cardOf(x);
+export const threadApp = () => ({ id: THREAD, label: 'Messages', icon: 'fa-solid fa-comment-dots', order: 26, rail: false, page: 'drawn', when: ({ isGM, actor }) => isGM || !!actor, draw: (ctx, ui) => (deckDraw ?? draw)(ctx, ui), mail, clearMail: (ctx) => markTalks('away', list(ctx)) });

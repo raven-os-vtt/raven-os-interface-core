@@ -103,6 +103,9 @@ export function allTalks() {
 }
 /** This user looked at a conversation (`seen`), or took it off Home until something new is said (`away`). */
 export async function markTalks(kind, list) { const m = marks(); for (const x of list) m[kind][`${x.actorId}:${x.personId}`] = lastOf(x.talk); await game.settings.set(ID, 'mail', m); }
+/** Deck: how far this user has read, by conversation (`actorId:personId`), and setting that for some of them: { key: stamp }. */
+export const seenStamps = () => marks().seen;
+export async function setSeen(stamps) { const m = marks(); Object.assign(m.seen, stamps); await game.settings.set(ID, 'mail', m); }
 /** A character writes to somebody whose number they have, or who wrote to them first. It needs no GM online. */
 export async function say(personId, actor, t) {
   const a = actorOf(actor); if (!a || game.user.isGM || !a.testUserPermission(game.user, 'OWNER')) throw new Error('You can only write as your own character.');
@@ -149,6 +152,16 @@ const offers = new Map();
 function registerActions(id, fn) { if (!id || typeof fn !== 'function') throw new Error('actions.register needs an id and a function.'); offers.set(String(id), fn); changed(); return () => { offers.delete(String(id)); changed(); }; }
 export function actionsFor(person, actor) {
   return [...offers].flatMap(([id, fn]) => { try { return (fn({ person, actor }) ?? []).filter((x) => x?.label && typeof x.run === 'function').map((x) => ({ ...x, id: `${id}:${x.id ?? x.label}` })); } catch (e) { console.warn(`${ID} | contacts: ${id}`, e); return []; } });
+}
+
+const blocks = new Map();
+/**
+ * What a module adds on top of a player's own Contacts page (Deck only; Classic does not show it): `fn({ actor })` gives
+ * [{ title, hint?, note?, items: [{ label, detail?, action?, off?, bar?, run? }] }]. An item with `run` gets a button named `action`. Returns a way to take it off again.
+ */
+function registerSection(id, fn) { if (!id || typeof fn !== 'function') throw new Error('sections.register needs an id and a function.'); blocks.set(String(id), fn); changed(); return () => { blocks.delete(String(id)); changed(); }; }
+export function sectionsFor(actor) {
+  return [...blocks].flatMap(([id, fn]) => { try { return (fn({ actor }) ?? []).filter((x) => x?.title && Array.isArray(x.items)).map((x, i) => ({ ...x, id: `${id}:${i}` })); } catch (e) { console.warn(`${ID} | contacts: ${id}`, e); return []; } });
 }
 
 /* ---------------- writing: a GM ---------------- */
@@ -275,5 +288,5 @@ export async function pass({ personId, to = [], actor }) {
 }
 
 export const contactsApi = Object.freeze({ version: 1, words: WORDS, types: TYPES, of, get, knows, pending, characters, cast, preview, labels, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass, talk, say,
-  actions: Object.freeze({ register: registerActions }) });
+  actions: Object.freeze({ register: registerActions }), sections: Object.freeze({ register: registerSection }) });
 export { cleanLabels };

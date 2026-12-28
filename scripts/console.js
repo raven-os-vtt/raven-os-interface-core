@@ -25,7 +25,7 @@ const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
 const HQ_APP = 'raven-crew-hq', CREW_PAGE = 'raven-os-crew', CALENDAR = 'raven-os-calendar', TABS = 'raven-os-tabs';
 const apps = new Map();
 const messages = [];
-let app = null, hudBtn = null, hudBox = null, warned = new Set();
+let app = null, hudBtn = null, hudBox = null, warned = new Set(), painted = null;
 const windowOf = (id) => { const w = id ? foundry.applications.instances.get(id) : null; return w?.rendered && w.element?.isConnected ? w : null; };
 
 /* ---------------- What the apps say ---------------- */
@@ -564,6 +564,7 @@ function paintButton() {
   hudBtn.classList.toggle('calls', n > 0);
   const { colours } = myTabs(), row = hudBox.querySelector('.rcn-quick'), html = quickIds(ctx, list).map((id) => { const a = apps.get(id), c = counts.get(id) ?? 0, t = `${a.label}${c ? `, ${c} waiting for you` : ''}`; return `<button type="button" data-quick="${esc(id)}" class="${c ? 'calls' : ''}${colours[id] ? ' tinted' : ''}"${colours[id] ? ` style="--tab:${colours[id]}"` : ''} title="${esc(t)}" aria-label="${esc(t)}"><i class="${esc(a.icon ?? 'fa-solid fa-square')}" aria-hidden="true"></i></button>`; }).join('');
   if (row.dataset.html !== html) { row.innerHTML = html; row.dataset.html = html; } row.hidden = !html;
+  painted?.();
 }
 function addButton() {
   const s = strip();
@@ -599,7 +600,9 @@ export function startConsole() {
 /** Open the console at one app, as its line in the rail does. */
 async function goTo(id) { openConsole(); if (app.minimized && !app.out) await app.maximize(); await app.opening; app.visit(id); }
 /** For the Deck interface (deck.js): what the console knows, to read. Classic itself does not use it. */
-export const deckData = Object.freeze({ context, active, rowsOf, ask, countAll, inRail, inOrder, messages: () => [...messages], app: () => app });
+export const deckData = Object.freeze({ context, active, rowsOf, ask, countAll, inRail, inOrder, messages: () => [...messages], app: () => app,
+  /** The box with the RAVEN//OS button in Crew Tools' strip, what is pinned under it in Classic, and the user's own colours for tabs. `onPaint`: hear about it when the button is drawn again. */
+  hud: () => hudBox, quickIds: (ctx, list) => quickIds(ctx, list), colours: () => myTabs().colours, order: () => myTabs().order, onPaint: (fn) => { painted = fn; } });
 export const consoleApi = Object.freeze({ version: 1, open: openConsole, close: () => app?.close(), go: goTo, register, unregister: (id) => { apps.delete(String(id)); refresh(); }, refresh, ids: () => [...apps.keys()], here: () => (app?.rendered && !app.minimized ? app.here() : null), post: (line) => post(line) });
 
 /* Without Crew Tools' strip (module off, or its HUD hidden) the way in is a button with the token controls. */

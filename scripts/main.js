@@ -21,6 +21,7 @@ import { registerConsole, startConsole, consoleApi, openConsole } from './consol
 import { registerContacts, contactsApi } from './contacts.js';
 import { pickerApi } from './picker.js';
 import { contactApps, startContacts, openContacts } from './contacts-ui.js';
+import { hoursApi } from './hours.js';
 const ID = 'raven-os-interface-core';
 
 /** The RED parts a player can switch on. Order = order in Configure Settings. */
@@ -128,6 +129,8 @@ Hooks.once('init', () => {
   });
   game.settings.register(ID, 'deck-layout', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'deck-size', { scope: 'client', config: false, type: String, default: 'window' });
+  // Deck, per user and so on every computer they use: the dock's order and what is off it, the quick menu's pins and colours, and which conversations are put away.
+  for (const key of ['deck-dock', 'deck-quick', 'deck-mail']) game.settings.register(ID, key, { scope: 'user', config: false, type: Object, default: {}, onChange: () => consoleApi.refresh() });
 
   const mod = game.modules.get(ID);
   mod.api = {
@@ -154,6 +157,8 @@ Hooks.once('init', () => {
     picker: pickerApi,
     /** The campaign calendar as a date picker: pickDate({ title, at, min, time }) gives campaign time in seconds, or null. */
     pickDate,
+    /** Work hours, explained in one place for every module: provide(id, fn) says how many a character has, open(actor) shows it. See scripts/hours.js. */
+    hours: hoursApi,
     /** GM: Crew Tools' payout window with a job filled in: fill({ label, money, note, userIds }). Nothing is paid by it. */
     payout: Object.freeze({ fill: fillPayout }),
   };

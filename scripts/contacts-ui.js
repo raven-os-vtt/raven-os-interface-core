@@ -405,9 +405,13 @@ function watch() {
 
 /* ================= joining the console ================= */
 
+/** Deck shows the same two pages as a list beside one person: it draws around what is drawn here. Classic: null. */
+let deckDraw = null;
+export function deckPeople(fn = null) { deckDraw = fn; }
+
 export const contactApps = () => [
-  { id: CONTACTS, label: 'Contacts', icon: 'fa-solid fa-address-book', order: 25, page: 'drawn', when: ({ isGM, actor }) => !isGM && !!actor, draw: drawContacts, badge: ({ actor }) => freshTalks(actor), tasks: playerTasks, news: () => sessionNews, putAway: () => { sessionNews.length = 0; } },
-  { id: CAST, label: 'Cast', icon: 'fa-solid fa-masks-theater', order: 55, page: 'drawn', when: ({ isGM }) => isGM, draw: drawCast, drop: dropped, tasks: () => [...gmTasks(), ...talkTasks()] },
+  { id: CONTACTS, label: 'Contacts', icon: 'fa-solid fa-address-book', order: 25, page: 'drawn', when: ({ isGM, actor }) => !isGM && !!actor, draw: (ctx, ui) => (deckDraw ? deckDraw(drawContacts, ctx, ui) : drawContacts(ctx, ui)), badge: ({ actor }) => freshTalks(actor), tasks: playerTasks, news: () => sessionNews, putAway: () => { sessionNews.length = 0; } },
+  { id: CAST, label: 'Cast', icon: 'fa-solid fa-masks-theater', order: 55, page: 'drawn', when: ({ isGM }) => isGM, draw: (ctx, ui) => (deckDraw ? deckDraw(drawCast, ctx, ui) : drawCast(ctx, ui)), drop: dropped, tasks: () => [...gmTasks(), ...talkTasks()] },
   threadApp(),
   { id: 'raven-os-message', label: 'Messages', rail: false, when: ({ isGM }) => isGM, actions: () => [{ id: 'hud', order: 20, icon: 'fa-solid fa-comment-dots', label: 'Message a player', run: () => messageDialog() }] },
 ];
