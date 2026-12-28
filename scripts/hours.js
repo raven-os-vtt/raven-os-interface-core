@@ -9,6 +9,7 @@
  * Nothing is kept or spent here. The module that owns the hours (today the Fixer) says how many a character has; any other
  * module that costs hours calls `open` and gets the same explanation with the real numbers.
  *   hours: everything that can be spent now · days: whole downtime days behind it · bank: hours left over from days already opened
+ *   note: one more line about it ('1 more day is kept for Medtech work.')
  *   dayHours: what one day gives · text: said instead of a balance, when there is none to show ("No downtime account yet.")
  */
 const ID = 'raven-os-interface-core';
@@ -30,7 +31,7 @@ async function open(actor = null, { more = [] } = {}) {
   const s = status(actor), per = s?.dayHours ?? 8, has = s && !s.text;
   const line = (a, b) => `<div class="dh-line"><span>${a}</span><b>${b}</b></div>`;
   const content = `<div class="ros-root ros-pad dh">${has ? `<section class="dh-now"><small>${esc(actor.name)}</small><h2>${n(s.hours)} h <span>available</span></h2>
-      ${line(`${n(s.days)} downtime ${s.days === 1 ? 'day' : 'days'} × ${n(per)} h`, `${n(s.days * per)} h`)}${line('Left over from days already started', `${n(s.bank)} h`)}</section>` : s?.text ? `<p class="dh-none">${esc(s.text)}</p>` : ''}
+      ${line(`${n(s.days)} downtime ${s.days === 1 ? 'day' : 'days'} × ${n(per)} h`, `${n(s.days * per)} h`)}${line('Left over from days already started', `${n(s.bank)} h`)}${s.note ? `<p class="dh-note">${esc(s.note)}</p>` : ''}</section>` : s?.text ? `<p class="dh-none">${esc(s.text)}</p>` : ''}
     <p><b>One downtime day gives ${n(per)} work hours.</b> A job costs only the hours it says. What is left of a day stays yours for the next job.</p>
     <p>Work hours are your own legwork: calling around, meeting people, haggling. Your GM's payouts give you downtime days.</p>
     <p class="dh-free"><b>Waiting is free.</b> A delivery or a meeting has a date on the campaign calendar. It costs you no work hours.</p></div>`;

@@ -118,7 +118,7 @@ function learnNews() {
   if (sessionNews.length !== before) consoleApi.refresh();
   sessionNews.length = Math.min(sessionNews.length, 8);
 }
-function showContact(personId) { st.sel = personId; st.q = ''; st.type = ''; return consoleApi.go(CONTACTS); }
+function showContact(personId) { st.sel = personId; st.q = ''; st.type = ''; return toPage(CONTACTS); }
 const playerTasks = () => myActors().flatMap((a) => pending(a).map((w) => (w.mode === 'play' && w.asked
   ? { id: `meet-${w.k}`, state: 'waiting', actorId: a.id, icon: 'fa-solid fa-phone-volume', title: 'On the line…', detail: w.line ? `“${w.line}”` : 'An unknown number.', waitsOn: 'Waiting for your GM', action: 'Contacts', open: () => consoleApi.go(CONTACTS) }
   : { id: `meet-${w.k}`, state: 'needs', actorId: a.id, icon: 'fa-solid fa-phone-volume', ...(w.call ? { title: 'Call from an unknown number', detail: w.viaName ? `${first(w.viaName)} gave them your number.` : '', action: 'Call back', open: () => callBack(w, a) } : { title: 'Unknown number', detail: w.line ? `“${w.line}”` : '', action: 'Add contact', open: async () => { const said = await goMeet(w.personId, a); await consoleApi.go(CONTACTS); return said; } }) })));
@@ -231,7 +231,7 @@ async function newPerson() {
       <p class="ros-note">Everything else can wait, or never come.</p></div>`,
     ok: { label: 'Add', class: 'ros-go', callback: (_ev, b) => ({ name: b.form.elements.name.value, label: b.form.elements.label.value }) } });
   if (!data) return null;
-  gm.sel = await save({ name: data.name, labels: data.label.trim() ? [data.label] : [] }); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
+  deckShow?.(true); gm.sel = await save({ name: data.name, labels: data.label.trim() ? [data.label] : [] }); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
   return `${data.name.trim()} is on the cast list.`;
 }
 /** Pick an actor by name. With an id: link that person to it. Without: put the actor on the cast list. */
@@ -245,7 +245,7 @@ async function pickActor(id = null) {
   const actor = npcs.find((a) => a.name === name) ?? npcs.find((a) => a.name.toLowerCase() === name.toLowerCase());
   if (!actor) return `No actor is called “${name}”.`;
   if (id) { const now = cast().find((x) => x.id === id)?.person; await save({ id, actorId: actor.id, ...(hasPic(now?.img) ? {} : { img: actor.img ?? '' }) }); return `Linked to ${actor.name}.`; }
-  gm.sel = await fromActor(actor); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
+  deckShow?.(true); gm.sel = await fromActor(actor); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
   return `${actor.name} is on the cast list.`;
 }
 function pickPicture(id, current) {
@@ -265,7 +265,7 @@ async function dropped(data) {
   if (String(data.uuid).startsWith('Compendium.')) return 'Import them into the world first, then drag them here.';
   const actor = await fromUuid(data.uuid); if (!actor) return null;
   if (characters().some((c) => c.actor.id === actor.id)) return `${actor.name} is a player's character.`;
-  gm.sel = await fromActor(actor); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
+  deckShow?.(true); gm.sel = await fromActor(actor); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
   return `${actor.name} is on the cast list.`;
 }
 const HOW = Object.freeze({
@@ -329,7 +329,7 @@ async function messageDialog(personId = '') {
 const gmTasks = () => cast().flatMap((x) => x.waits.filter((w) => w.needsOk || (w.mode === 'play' && w.asked)).map((w) => { const [title, detail] = waitText(w, x.person), go = (how) => async () => { if (how === 'met') await settle(w.personId, w.to); else await answer(w.personId, w.to, how);
     return how === 'met' ? `${x.person.name} is in ${nameOf(w.to)}'s contacts now.` : how === 'through' ? `${nameOf(w.to)} gets the number.` : how === 'play' ? 'You play it when they call.' : 'It goes no further.'; };
   return { id: `meet-${w.k}`, state: 'needs', icon: 'fa-solid fa-phone-volume', title, detail, action: w.needsOk ? 'Approve' : "They're in touch", open: go(w.needsOk ? 'through' : 'met'),
-    extra: w.needsOk ? [{ label: 'Approve, I play the call', run: go('play') }, { label: 'No', run: go('no') }] : [{ label: 'Cast', run: () => { gm.sel = x.id; gm.as = ''; return consoleApi.go(CAST); } }] }; }));
+    extra: w.needsOk ? [{ label: 'Approve, I play the call', run: go('play') }, { label: 'No', run: go('no') }] : [{ label: 'Cast', run: () => { gm.sel = x.id; gm.as = ''; return toPage(CAST); } }] }; }));
 
 /* ================= the card: an unknown number ================= */
 
@@ -406,8 +406,10 @@ function watch() {
 /* ================= joining the console ================= */
 
 /** Deck shows the same two pages as a list beside one person: it draws around what is drawn here. Classic: null. */
-let deckDraw = null;
-export function deckPeople(fn = null) { deckDraw = fn; }
+let deckDraw = null, deckShow = null;
+/** Deck: draws both pages its own way, and hears whether one of them is opened on somebody or on the list. */
+export function deckPeople(fn = null, show = null) { deckDraw = fn; deckShow = show; }
+const toPage = (id, someone = true) => { deckShow?.(someone); return consoleApi.go(id); };
 
 export const contactApps = () => [
   { id: CONTACTS, label: 'Contacts', icon: 'fa-solid fa-address-book', order: 25, page: 'drawn', when: ({ isGM, actor }) => !isGM && !!actor, draw: (ctx, ui) => (deckDraw ? deckDraw(drawContacts, ctx, ui) : drawContacts(ctx, ui)), badge: ({ actor }) => freshTalks(actor), tasks: playerTasks, news: () => sessionNews, putAway: () => { sessionNews.length = 0; } },
@@ -421,8 +423,8 @@ export function startContacts() {
   speaksAs((personId) => { const a = characterOf(game.user); if (!a) return null; const c = get(personId, a); return { name: c?.name ?? 'Unknown number', img: c && hasPic(c.img) ? c.img : '', sub: c ? partsOf(c) : '', reply: () => openThread(personId), reading: isReading(personId) }; });
   ringsWith(callLine, (personId, userId, yes) => { const x = cast().find((c) => c.id === personId), u = game.users.get(userId); if (x && u) ui.notifications.info(`${first(characterOf(u)?.name ?? u.name)} ${yes ? `picked up. ${x.person.name} is on the line.` : `did not pick up. It waits in their messages.`}`); });
   wirePeople({ get, cast });
-  wireThreads({ card: (x) => (game.user.isGM ? () => { gm.sel = x.personId; gm.as = ''; return consoleApi.go(CAST); } : x.known ? () => showContact(x.personId) : null) });
+  wireThreads({ card: (x) => (game.user.isGM ? () => { gm.sel = x.personId; gm.as = ''; return toPage(CAST); } : x.known ? () => showContact(x.personId) : null) });
   watch(); keepSoon();
 }
 /** Open the console at Contacts (a player) or Cast (a GM), at one person if given. */
-export function openContacts(personId = null) { if (game.user.isGM) { if (personId) { gm.sel = personId; gm.as = ''; } return consoleApi.go(CAST); } if (personId) st.sel = personId; return consoleApi.go(CONTACTS); }
+export function openContacts(personId = null) { if (game.user.isGM) { if (personId) { gm.sel = personId; gm.as = ''; } return toPage(CAST, !!personId); } if (personId) st.sel = personId; return toPage(CONTACTS, !!personId); }
