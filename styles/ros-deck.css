@@ -19,6 +19,8 @@ html.ros-deck {
   --deck-mono: Consolas, 'Courier New', monospace; --deck-round: 12px;
 }
 
+/* Pneuma Visual Tools' window skin takes its colours from these: graphite there too */
+html.ros-deck .ros.ros.ros { --pvt-base-window: var(--ros-bg); --pvt-base-panel: var(--ros-panel); --pvt-base-input: #0d0f17; --pvt-base-row: var(--ros-panel2); --pvt-base-border: #424651; --pvt-base-header: #12131b; --pvt-base-button: #222733; --pvt-base-button-border: #ffffff30; }
 /* ---- The kit on graphite: every .ros window (ours and other modules') ---- */
 html.ros-deck .ros.application { border: 1px solid #ffffff29; border-radius: 11px; box-shadow: 0 22px 64px #000a; }
 html.ros-deck .ros.application > .window-header { background: var(--deck-bar); border-bottom: 1px solid var(--deck-line); border-radius: 10px 10px 0 0; color: var(--ros-soft); }
@@ -72,18 +74,20 @@ html.ros-deck .ros.ros.ros.ros.ros.application .form-footer button:is(.ros-go, .
    window (deck.js, `fit`): no size on Home changes in a step.
    ===================================================================================================================== */
 html.ros-deck .ros.ros-console > .window-content { background: var(--deck-ground); }
+/* Foundry keeps every window clear of its hotbar. Full screen and Compact use the whole height. */
+html.ros-deck #raven-os-console.application { max-height: 100vh; }
 html.ros-deck .ros.ros .rcn-root.deck { position: relative; isolation: isolate; background: var(--deck-ground); font-family: var(--ros-body); }
 html.ros-deck .ros.ros .rcn-root.deck [hidden] { display: none !important; }
 html.ros-deck .ros.ros .rcn-root.deck > .rcn-head, html.ros-deck .ros.ros .rcn-root.deck .rcn-rail { display: none !important; }
 /* every Deck button starts from nothing: Foundry's and the kit's button rules stay out */
-html.ros-deck .ros.ros .rcn-root.deck :is(.deck-brand, .deck-mbtn, .deck-clock, .deck-tab > *, .deck-app, .deck-sky, .deck-stat, .deck-btn, .deck-act, .deck-link, .deck-talk, .deck-tile, .deck-fold, .deck-ebtn, .deck-jb, .deck-back, .dk-tab, .dk-sq, .dk-dot, .dm-open, .dp-more) { box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; clip-path: none; color: inherit; font: 600 13px/1.3 var(--ros-body); letter-spacing: 0; text-transform: none; text-align: left; text-shadow: none; cursor: pointer; --btn-hover: transparent; --btn-on: transparent; transition: background .14s, color .14s, border-color .14s; }
+html.ros-deck .ros.ros .rcn-root.deck :is(.deck-brand, .deck-mbtn, .deck-clock, .deck-tab > *, .deck-app, .deck-sky, .deck-stat, .deck-btn, .deck-act, .deck-link, .deck-talk, .deck-tile, .deck-fold, .deck-ebtn, .deck-jb, .deck-back, .dk-tab, .dk-sq, .dk-dot, .dm-open, .dp-more) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: flex-start; gap: 7px; width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; clip-path: none; color: inherit; font: 600 13px/1.3 var(--ros-body); letter-spacing: 0; text-transform: none; text-align: left; text-shadow: none; cursor: pointer; --btn-hover: transparent; --btn-on: transparent; transition: background .14s, color .14s, border-color .14s; }
 html.ros-deck .ros.ros .rcn-root.deck :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--ros-cyan); outline-offset: 2px; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-label { margin: 0; font: 700 11px/1.45 var(--deck-mono); letter-spacing: 1.3px; text-transform: uppercase; color: var(--ros-muted); }
 html.ros-deck .ros.ros .rcn-root.deck .deck-label .as { color: var(--ros-purple); }
 html.ros-deck .ros.ros .rcn-root.deck .deck-empty { margin: 0; padding: 26px 12px; text-align: center; color: var(--ros-muted); font-size: 13px; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-calm { display: flex; align-items: center; gap: 9px; margin: 0; padding: 15px 0; color: var(--ros-muted); font-size: 13px; } html.ros-deck .ros.ros .rcn-root.deck .deck-calm i { color: var(--ros-green); }
 /* a button, a link, the one decision */
-html.ros-deck .ros.ros .rcn-root.deck .deck-btn { min-height: 34px; padding: 6px 13px; border: 1px solid #ffffff33; background: #222733; color: #e9eaf4; white-space: nowrap; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-btn { justify-content: center; min-height: 34px; padding: 6px 13px; border: 1px solid #ffffff33; background: #222733; color: #e9eaf4; white-space: nowrap; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-btn.small { min-height: 30px; padding: 4px 11px; font-size: 12.5px; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-btn:hover { background: #2c3341; border-color: currentColor; color: #fff; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-btn.cyan { background: #12242c; border-color: #5ef6ff66; color: var(--ros-cyan); } html.ros-deck .ros.ros .rcn-root.deck .deck-btn.cyan:hover { background: #17343c; border-color: currentColor; color: var(--ros-cyan); }
@@ -205,7 +209,7 @@ html.ros-deck .ros.ros .rcn-root.deck .deck-job.green { color: var(--ros-green);
 html.ros-deck .ros.ros .rcn-root.deck .deck-job.yellow { color: var(--ros-yellow); }
 html.ros-deck .ros.ros .rcn-root.deck .deck-job.red { color: var(--ros-red); }
 html.ros-deck .ros.ros .rcn-root.deck .deck-job.purple { color: var(--ros-purple); }
-html.ros-deck .ros.ros .rcn-root.deck .deck-jb { display: grid; gap: 7px; width: calc(100% + 16px); margin: 0 -8px; padding: 14px 8px 13px; color: inherit; font-weight: 400; } html.ros-deck .ros.ros .rcn-root.deck .deck-jb:hover { background: #ffffff0a; } html.ros-deck .ros.ros .rcn-root.deck .deck-jb:focus-visible { outline-offset: -2px; }
+html.ros-deck .ros.ros .rcn-root.deck .deck-jb { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 7px; width: calc(100% + 16px); margin: 0 -8px; padding: 14px 8px 13px; color: inherit; font-weight: 400; } html.ros-deck .ros.ros .rcn-root.deck .deck-jb:hover { background: #ffffff0a; } html.ros-deck .ros.ros .rcn-root.deck .deck-jb:focus-visible { outline-offset: -2px; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-job .top { display: flex; align-items: center; gap: 10px; min-width: 0; } html.ros-deck .ros.ros .rcn-root.deck .deck-job .top b { flex: 1; min-width: 0; font: 600 14px/1.35 var(--ros-body); color: #fff; overflow-wrap: anywhere; } html.ros-deck .ros.ros .rcn-root.deck .deck-job .top > i { flex: none; font-size: 11px; color: var(--ros-muted); }
 html.ros-deck .ros.ros .rcn-root.deck .deck-ico { flex: none; display: grid; place-items: center; width: 20px; font-size: 14px; color: inherit; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-track { display: flex; align-items: center; gap: 4px; height: 6px; } html.ros-deck .ros.ros .rcn-root.deck .deck-track i { flex: 1; height: 5px; border-radius: 2px; background: #363945; }

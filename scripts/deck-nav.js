@@ -92,9 +92,11 @@ function unlock() { const el = card; card = null; if (el) { el.classList.add('op
 function shut(focus = false) { card?.remove(); card = null; paintStrip(); if (focus) strip?.focus(); }
 function place() {
   const box = deckData.hud()?.getBoundingClientRect(); if (!card || !box) return;
-  const w = card.offsetWidth, h = card.offsetHeight, W = window.innerWidth, H = window.innerHeight, under = box.bottom + 8, above = box.top - 8 - h;
-  card.style.left = `${Math.round(Math.max(8, Math.min(W - w - 8, box.left + box.width / 2 - w / 2)))}px`;
-  card.style.top = `${Math.round(under + h <= H - 8 ? under : above >= 8 ? above : Math.max(8, H - h - 8))}px`;
+  // Beside the strip, so Foundry's own tools under it stay in reach; where there is no room beside it, under or over it.
+  const strip_ = deckData.hud().closest('#pneuma-crewtools-calendar')?.getBoundingClientRect() ?? box, w = card.offsetWidth, h = card.offsetHeight, W = window.innerWidth, H = window.innerHeight, fit = (v, size, room) => Math.round(Math.max(8, Math.min(room - size - 8, v)));
+  const right = strip_.right + 10, left = strip_.left - 10 - w, beside = right + w <= W - 8 ? right : left >= 8 ? left : null;
+  card.style.left = `${fit(beside ?? strip_.left + strip_.width / 2 - w / 2, w, W)}px`;
+  card.style.top = `${fit(beside !== null ? strip_.top : strip_.bottom + 8 + h <= H - 8 ? strip_.bottom + 8 : strip_.top - 8 - h, h, H)}px`;
 }
 function paintCard(k) { if (!card) return; const html = cardHtml(k); if (card.dataset.html === html) return; const had = card.contains(document.activeElement) ? document.activeElement?.dataset?.go : null; card.innerHTML = html; card.dataset.html = html; if (had) card.querySelector(`[data-go="${CSS.escape(had)}"]`)?.focus({ preventScroll: true }); place(); }
 function openCard() {
