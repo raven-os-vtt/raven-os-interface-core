@@ -70,11 +70,20 @@ function pickDates(root) {
   input.addEventListener('click', pick);
   const shown = root.querySelector('[data-reward-in-game-date]'); if (shown) { shown.classList.add('rcn-pickable'); shown.title = 'Change the date'; shown.addEventListener('click', pick); }
 }
+/**
+ * Open the window and wait until Crew Tools has drawn it. An open one is drawn again from nothing, and its call comes back
+ * before that is done: what was filled in too early went with the old form (0.26.1). After `patience` it goes on anyway.
+ */
+export async function drawn(open, patience = 4000) {
+  let hook = null, late = null;
+  const done = new Promise((r) => { hook = Hooks.on('renderApplicationV2', (a) => { if (a?.id === WINDOW) r(true); }); late = setTimeout(() => r(false), patience); });
+  try { await open(); return await done; } finally { Hooks.off('renderApplicationV2', hook); clearTimeout(late); }
+}
 /** Open Crew Tools' payout with a job filled in: who took part, what each gets, what for. The GM checks and applies it there. */
 export async function fillPayout({ label = '', money = 0, note = '', userIds = [] } = {}) {
   const api = game.modules.get('pneuma-crewtools')?.active ? game.modules.get('pneuma-crewtools').api : null;
   if (!game.user.isGM || !api?.openPayoutWindow) throw new Error("Crew Tools' payout window is not available.");
-  await api.openPayoutWindow(); let root = null;
+  await drawn(() => api.openPayoutWindow()); let root = null;
   for (let i = 0; i < 40 && !(root = document.querySelector(`#${WINDOW} .payout-form`)); i++) await new Promise((r) => { setTimeout(r, 100); });
   if (!root) throw new Error("Crew Tools' payout window did not open.");
   const put = (name, value) => { const el = root.querySelector(`[name="${name}"]`); if (!el) return; el.value = value; for (const t of ['input', 'change']) el.dispatchEvent(new Event(t, { bubbles: true })); };
