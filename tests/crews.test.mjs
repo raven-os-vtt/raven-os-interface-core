@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeStores, resolveMember, cleanCrew, sameCrew, mirrorOf } from '../scripts/crews-core.js';
+import { mergeStores, resolveMember, cleanCrew, sameCrew } from '../scripts/crews-core.js';
 
+/** The part of a store HQ keeps. */
+const mirrorOf = (core = {}) => Object.fromEntries(Object.entries(core).map(([id, c]) => [id, { name: c.name, userIds: [...(c.userIds ?? [])] }]));
 const crew = (name, userIds, actors = {}) => ({ name, userIds, actors });
 const A = crew('Unlucky 1\'s', ['u1', 'u2']);
 const base = mirrorOf({ A });

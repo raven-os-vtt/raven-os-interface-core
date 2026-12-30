@@ -9,7 +9,7 @@
 import { of, get, pending, cast, preview, labels, characters, myActors, save, fromActor, remove, note, introduce, settle, answer, forget, setWord, reveal, meet, pass, actionsFor, keepSoon, talk, keepText, allTalks, noAnswer, caller, usualTell, setUsualTell } from './contacts.js';
 import { play } from './signals.js';
 import { CALL_RINGS } from './signals-core.js';
-import { WORDS, WORD_NOTE, WORD_MEANS, summary, tells, LIMIT } from './contacts-core.js';
+import { WORDS, WORD_NOTE, WORD_MEANS, tells, LIMIT } from './contacts-core.js';
 import { clockOf, names, plural } from './console-core.js';
 import { first, characterOf } from './console-apps.js';
 import { sendMessage, speaksAs, ringsWith } from './console-message.js';
@@ -29,11 +29,9 @@ const hasPic = (img) => !!img && !/mystery-man/.test(img);
 const initials = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const face = (p, cls = '') => `<span class="rct-face ${cls}" aria-hidden="true">${hasPic(p.img) ? `<img src="${esc(p.img)}" alt="">` : esc(initials(p.name))}</span>`;
 const wordTag = (w) => `<span class="rct-word ${w.toLowerCase()}">${esc(w)}</span>`;
-/** Whether this is drawn for Deck. Classic keeps its own controls until it goes. */
-const deck = () => document.documentElement.classList.contains('ros-deck');
-const chip = (t, quiet = false) => `<span class="ros-chip rct-chip${quiet ? ' quiet' : ''}"${quiet && deck() ? ' title="Hidden: only the characters you show it to see this label"' : ''}>${quiet ? `<i class="fa-solid ${deck() ? 'fa-eye-slash' : 'fa-lock'}" aria-hidden="true"></i> ` : ''}${esc(t)}</span>`;
+const chip = (t, quiet = false) => `<span class="ros-chip rct-chip${quiet ? ' quiet' : ''}"${quiet ? ' title="Hidden: only the characters you show it to see this label"' : ''}>${quiet ? `<i class="fa-solid fa-eye-slash" aria-hidden="true"></i> ` : ''}${esc(t)}</span>`;
 /** A search box that looks like one: the glass in it, what it searches, and the magnifier is not a button. */
-const searchBox = (html) => (deck() ? `<label class="rct-find"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>${html}</label>` : html);
+const searchBox = (html) => `<label class="rct-find"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>${html}</label>`;
 const find = (...parts) => esc(parts.flat().join(' ').toLowerCase());
 /** Hide what the search box doesn't match, without drawing the page again (the box keeps its place and its cursor). */
 function sift(el, q) {
@@ -86,7 +84,7 @@ function drawContacts(ctx, ui) {
   const card = (c) => ui.button(`pick:${c.id}`, () => { st.sel = c.id; st.fresh.delete(c.id); ui.redraw(); }, `rct-card ${c.word.toLowerCase()}${c.id === st.sel ? ' on' : ''}${st.fresh.has(c.id) ? ' fresh' : ''}${c.retired ? ' gone' : ''}`,
     `${face(c, c.word.toLowerCase())}<span class="tx"><span class="top"><b>${esc(c.name)}</b>${wordTag(c.word)}</span>${c.about ? `<span class="about">${esc(c.about)}</span>` : ''}<span class="rct-chips">${c.labels.map((t) => chip(t)).join('')}</span></span>`,
     `aria-pressed="${c.id === st.sel}" data-find="${find(c.name, c.about, c.labels)}"${hit(c) ? '' : ' hidden'}`);
-  const tools = cards.length ? `<div class="rct-tools">${searchBox(`<input type="search" class="rct-search" placeholder="${deck() ? 'Search name or label' : 'Search by name or label'}" aria-label="Search your contacts" value="${esc(st.q)}" data-on="input" ${ui.field('q', (v, el) => { st.q = v; sift(el, v); })}>`)}
+  const tools = cards.length ? `<div class="rct-tools">${searchBox(`<input type="search" class="rct-search" placeholder="Search name or label" aria-label="Search your contacts" value="${esc(st.q)}" data-on="input" ${ui.field('q', (v, el) => { st.q = v; sift(el, v); })}>`)}
     ${types.length ? `<select aria-label="Show a kind of contact" ${ui.field('type', (v) => { st.type = v; ui.redraw(); })}><option value="">Everyone</option>${types.map((t) => `<option value="${esc(t)}"${t === st.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}</div>` : '';
   const main = `${waits.map((w) => waitRow(w, actor, ui)).join('')}${tools}
     <section><h2 class="ros-hd">Your contacts · <span data-count>${list.filter(hit).length}</span></h2>
@@ -148,7 +146,7 @@ function waitActs(w, person, ui, key) {
   if (w.mode === 'play') return [ui.button(`${key}:met`, run('met', `${person.name} is in ${nameOf(w.to)}'s contacts now.`), `ros-btn small${w.asked ? ' rcn-go' : ''}`, "They're in touch"), ui.button(`${key}:back`, run('back', w.asked ? 'You hung up. They are not a contact.' : 'Taken back.'), 'ros-mini bad', w.asked ? 'Hang up' : 'Take it back')].join('');
   return ui.button(`${key}:back`, run('back', 'Taken back.'), 'ros-mini bad', 'Take it back');
 }
-/** Deck: whose contact somebody is and how things stand, at a glance: "Ivars · Good". */
+/** Whose contact somebody is and how things stand, at a glance: "Ivars · Good". */
 function standing(x) {
   const k = Object.keys(x.known).map((a) => [nameOf(a), x.known[a].word]).sort((a, b) => a[0].localeCompare(b[0])), sent = x.waits.map((w) => nameOf(w.to));
   return [k.length ? k.slice(0, 3).map(([n, w]) => `<span class="st ${w.toLowerCase()}" title="${esc(`${n} · ${w}: ${WORD_MEANS[w] ?? ''}`)}">${esc(n)} <i>${esc(w)}</i></span>`).join('') + (k.length > 3 ? `<span class="st">+${k.length - 3}</span>` : '') : sent.length ? '' : '<span class="st none">Nobody\'s contact yet</span>', sent.length ? `<span class="st none">Sent to ${esc(names(sent, 2))}</span>` : ''].join('');
@@ -163,28 +161,23 @@ function drawCast(_ctx, ui) {
   const news = (id) => (talks.get(id) ?? []).reduce((n, t) => n + t.open.length, 0), unread = all.filter((x) => news(x.id)).length;
   if (!unread) gm.unread = false;
   const list = all.filter((x) => (!gm.unread || news(x.id)) && (!gm.type || x.person.labels.some((l) => l.t === gm.type)) && (!gm.who || (gm.who === 'none' ? !Object.keys(x.known).length && !x.waits.length : !!x.known[gm.who])));
-  // On Deck the one search box also finds people by whose contact they are ("ivars").
-  const words = (x) => [x.person.name, x.person.about, ...x.person.labels.map((l) => l.t), ...(deck() ? Object.keys(x.known).map((a) => game.actors.get(a)?.name ?? '') : [])];
+  // The one search box also finds people by whose contact they are ("ivars").
+  const words = (x) => [x.person.name, x.person.about, ...x.person.labels.map((l) => l.t), ...Object.keys(x.known).map((a) => game.actors.get(a)?.name ?? '')];
   const q = gm.q.trim().toLowerCase(), hit = (x) => !q || words(x).join(' ').toLowerCase().includes(q);
   const waits = all.flatMap((x) => x.waits.map((w) => ({ w, person: x.person })));
   const row = (x) => ui.button(`pick:${x.id}`, () => { gm.sel = x.id; gm.as = ''; gm.talk = ''; gm.draft = ''; ui.redraw(); }, `rct-line${x.id === gm.sel ? ' on' : ''}${x.person.retired ? ' gone' : ''}`,
-    `${face(x.person)}<span class="tx"><b>${esc(x.person.name)}${x.person.retired ? ' <small>retired</small>' : ''}</b>${x.person.about ? `<span class="about">${esc(x.person.about)}</span>` : ''}<span class="who">${deck() ? standing(x) : esc(summary(x.known, x.waits, nameOf))}</span></span><span class="rct-chips">${x.person.labels.map((l) => chip(l.t, l.quiet)).join('')}</span>${news(x.id) ? `<em class="rct-new" title="Lines nobody has answered"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> ${news(x.id)}</em>` : ''}`,
+    `${face(x.person)}<span class="tx"><b>${esc(x.person.name)}${x.person.retired ? ' <small>retired</small>' : ''}</b>${x.person.about ? `<span class="about">${esc(x.person.about)}</span>` : ''}<span class="who">${standing(x)}</span></span><span class="rct-chips">${x.person.labels.map((l) => chip(l.t, l.quiet)).join('')}</span>${news(x.id) ? `<em class="rct-new" title="Lines nobody has answered"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> ${news(x.id)}</em>` : ''}`,
     `aria-pressed="${x.id === gm.sel}" data-find="${find(...words(x))}"${hit(x) ? '' : ' hidden'}`);
-  const search = `<input type="search" class="rct-search" placeholder="${deck() ? 'Search name, label or character' : 'Search by name or label'}" aria-label="Search the cast" value="${esc(gm.q)}" data-on="input" ${ui.field('q', (v, el) => { gm.q = v; sift(el, v); })}>`;
-  const kinds = `<select aria-label="Show a kind of person" ${ui.field('type', (v) => { gm.type = v; ui.redraw(); })}><option value="">${deck() ? 'Any label' : 'Every label'}</option>${types.map((t) => `<option value="${esc(t)}"${t === gm.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  const whose = `<select aria-label="Show whose contacts" ${ui.field('who', (v) => { gm.who = v; ui.redraw(); })}><option value="">${deck() ? 'Known by anybody' : "Anybody's contacts"}</option><option value="none"${gm.who === 'none' ? ' selected' : ''}>Nobody's contact yet</option>${chars.map((c) => `<option value="${c.actor.id}"${c.actor.id === gm.who ? ' selected' : ''}>${deck() ? '' : 'Contacts of '}${esc(c.actor.name)}${c.crew ? ` (${esc(c.crew)})` : ''}</option>`).join('')}</select>`;
+  const search = `<input type="search" class="rct-search" placeholder="Search name, label or character" aria-label="Search the cast" value="${esc(gm.q)}" data-on="input" ${ui.field('q', (v, el) => { gm.q = v; sift(el, v); })}>`;
+  const kinds = `<select aria-label="Show a kind of person" ${ui.field('type', (v) => { gm.type = v; ui.redraw(); })}><option value="">Any label</option>${types.map((t) => `<option value="${esc(t)}"${t === gm.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const whose = `<select aria-label="Show whose contacts" ${ui.field('who', (v) => { gm.who = v; ui.redraw(); })}><option value="">Known by anybody</option><option value="none"${gm.who === 'none' ? ' selected' : ''}>Nobody's contact yet</option>${chars.map((c) => `<option value="${c.actor.id}"${c.actor.id === gm.who ? ' selected' : ''}>${esc(c.actor.name)}${c.crew ? ` (${esc(c.crew)})` : ''}</option>`).join('')}</select>`;
   const told = `<div class="rct-tools rct-told">${ui.button('unread', () => { gm.unread = !gm.unread; ui.redraw(); }, `ros-pill cyan${gm.unread ? ' on' : ''}`, `Has unread messages · ${unread}`, `aria-pressed="${gm.unread}"${unread ? '' : ' disabled'}`)}<label class="rct-tick"><input type="checkbox"${usualTell() ? ' checked' : ''} ${ui.field('told', async (v) => { await setUsualTell(v); return v ? 'You are told when a player writes to somebody.' : 'You are not told any more. What players write still shows here.'; })}><span>Tell me when a player writes to somebody</span></label></div>`;
-  const top = `${ui.button('new', () => newPerson(), 'ros-btn rcn-go', 'New person…')}${ui.button('actor', () => pickActor(), 'ros-btn set', 'From an actor…', deck() ? 'title="Pick an actor as their stat block. You can also drag one from the sidebar onto this page."' : '')}`;
-  const main = `${deck() ? `<div class="rct-tools">${top}</div>` : `<div class="rct-tools">${top}
-      ${search}</div>
-    <p class="ros-note rct-hint">A name is enough. You can also drag an actor from the sidebar onto this page: it is their stat block, and they keep a name of their own.</p>
-    ${all.length ? `<div class="rct-tools">${kinds}
-      ${whose}</div>
-    ${told}` : ''}`}
+  const top = `${ui.button('new', () => newPerson(), 'ros-btn rcn-go', 'New person…')}${ui.button('actor', () => pickActor(), 'ros-btn set', 'From an actor…', 'title="Pick an actor as their stat block. You can also drag one from the sidebar onto this page."')}`;
+  const main = `<div class="rct-tools">${top}</div>
     ${waits.length ? `<section><h2 class="ros-hd yellow">Not answered yet · ${waits.length}</h2>${waits.map(({ w, person }, i) => { const [t, d] = waitText(w, person); return `<div class="rcn-row rct-way${w.needsOk || w.asked ? ' first' : ''}">${face(person)}<div class="tx"><b>${esc(t)}</b><span>${esc(d)}</span></div>${waitActs(w, person, ui, `way${i}`)}</div>`; }).join('')}</section>` : ''}
-    ${deck() && all.length ? `<div class="rct-tools rct-by">${searchBox(search)}${kinds}${whose}</div>` : ''}
+    ${all.length ? `<div class="rct-tools rct-by">${searchBox(search)}${kinds}${whose}</div>` : ''}
     <section><h2 class="ros-hd">The cast · <span data-count>${list.filter(hit).length}</span></h2>
-    ${all.length ? `${list.map(row).join('')}<p class="ros-empty" data-none${list.some(hit) ? ' hidden' : ''}>Nobody matches that.</p>` : '<p class="ros-empty">Nobody yet. Add the first person with “New person…”.</p>'}</section>${deck() && all.length ? told : ''}`;
+    ${all.length ? `${list.map(row).join('')}<p class="ros-empty" data-none${list.some(hit) ? ' hidden' : ''}>Nobody matches that.</p>` : '<p class="ros-empty">Nobody yet. Add the first person with “New person…”.</p>'}</section>${all.length ? told : ''}`;
   const sel = all.find((x) => x.id === gm.sel);
   return [main, sel ? (gm.as ? seeAs(sel, chars, ui) : editor(sel, chars, ui, talks.get(sel.id) ?? [])) : ''];
 }
@@ -216,13 +209,12 @@ function editor(x, chars, ui, talks = []) {
   const p = x.person, id = x.id, quiet = p.labels.filter((l) => l.quiet), set = (field, said) => async (v) => { await save({ id, [field]: v }); return said ?? 'Saved.'; };
   const text = (label, field, max, ph = '') => `<label class="rct-f">${label}<input type="text" maxlength="${max}" placeholder="${esc(ph)}" value="${esc(p[field])}" ${ui.field(`f:${field}`, set(field))}></label>`;
   const labelsNow = () => p.labels.map((l) => ({ ...l }));
-  const lab = (l, i) => `<span class="rct-lab${l.quiet ? ' quiet' : ''}">${esc(l.t)}${ui.button(`lab:q:${i}`, async () => { const next = labelsNow(); next[i].quiet = !l.quiet; await save({ id, labels: next }); return l.quiet ? `${l.t}: everyone who has this contact sees it.` : `${l.t} is hidden. Light it for the characters who should see it.`; }, 'lock', deck() ? `<i class="fa-solid ${l.quiet ? 'fa-eye-slash' : 'fa-eye'}" aria-hidden="true"></i><span>${l.quiet ? 'Hidden' : 'Everyone'}</span>` : `<i class="fa-solid ${l.quiet ? 'fa-lock' : 'fa-lock-open'}" aria-hidden="true"></i>`, `aria-pressed="${l.quiet}" aria-label="Hide ${esc(l.t)}" title="${l.quiet ? 'Hidden: only the characters you light it for see it. Click to show it to everyone.' : 'Everyone who has this contact sees it. Click to hide it.'}"`)}${ui.button(`lab:x:${i}`, async () => { await save({ id, labels: labelsNow().filter((_, k) => k !== i) }); return `${l.t} taken off.`; }, 'x', '×', `aria-label="Take ${esc(l.t)} off"`)}</span>`;
-  // Deck: the five words side by side, the one that counts now filled in, and in plain words what it stands for.
+  const lab = (l, i) => `<span class="rct-lab${l.quiet ? ' quiet' : ''}">${esc(l.t)}${ui.button(`lab:q:${i}`, async () => { const next = labelsNow(); next[i].quiet = !l.quiet; await save({ id, labels: next }); return l.quiet ? `${l.t}: everyone who has this contact sees it.` : `${l.t} is hidden. Light it for the characters who should see it.`; }, 'lock', `<i class="fa-solid ${l.quiet ? 'fa-eye-slash' : 'fa-eye'}" aria-hidden="true"></i><span>${l.quiet ? 'Hidden' : 'Everyone'}</span>`, `aria-pressed="${l.quiet}" aria-label="Hide ${esc(l.t)}" title="${l.quiet ? 'Hidden: only the characters you light it for see it. Click to show it to everyone.' : 'Everyone who has this contact sees it. Click to hide it.'}"`)}${ui.button(`lab:x:${i}`, async () => { await save({ id, labels: labelsNow().filter((_, k) => k !== i) }); return `${l.t} taken off.`; }, 'x', '×', `aria-label="Take ${esc(l.t)} off"`)}</span>`;
+  // The five words side by side, the one that counts now filled in, and in plain words what it stands for.
   const stand = (c, l) => `<div class="rct-stand" role="group" aria-label="How things stand with ${esc(c.actor.name)}">${WORDS.map((w) => ui.button(`word:${c.actor.id}:${w}`, async () => { if (w === l.word) return `${first(c.actor.name)}: ${w} already.`; await setWord(id, c.actor.id, w); return `${first(c.actor.name)} and ${p.name}: ${w}.`; }, `rct-w ${w.toLowerCase()}${w === l.word ? ' on' : ''}`, esc(w), `aria-pressed="${w === l.word}" title="${esc(`${w}: ${WORD_MEANS[w]}`)}"`)).join('')}</div><p class="rct-means">${esc(WORD_MEANS[l.word] ?? '')}</p>`;
   const knownRow = (c) => { const l = x.known[c.actor.id]; return `<div class="rct-knows"><b>${esc(first(c.actor.name))}</b><span class="when">${esc(since(l))}</span>
-      ${deck() ? '' : `<select class="rct-word ${l.word.toLowerCase()}" aria-label="How things stand with ${esc(c.actor.name)}" ${ui.field(`word:${c.actor.id}`, async (v) => { await setWord(id, c.actor.id, v); return `${first(c.actor.name)}: ${v}.`; })}>${WORDS.map((w) => `<option${w === l.word ? ' selected' : ''}>${w}</option>`).join('')}</select>`}
       ${ui.button(`forget:${c.actor.id}`, async () => { await forget(id, c.actor.id); return `${p.name} is out of ${first(c.actor.name)}'s contacts.`; }, 'ros-mini bad', '×', `aria-label="Take them out of ${esc(c.actor.name)}'s contacts" title="Take them out of ${esc(first(c.actor.name))}'s contacts"`)}
-      ${deck() ? stand(c, l) : ''}${quiet.length ? `<span class="lit"><small>${deck() ? `Hidden labels shared with ${esc(first(c.actor.name))}` : 'Sees'}</small>${quiet.map((q, i) => { const on = l.sees.some((t) => t.toLowerCase() === q.t.toLowerCase()); return ui.button(`lit:${c.actor.id}:${i}`, async () => { await reveal(id, c.actor.id, q.t, !on); return on ? `${first(c.actor.name)} no longer sees ${q.t}.` : `${first(c.actor.name)} sees ${q.t} now.`; }, `ros-pill cyan${on ? ' on' : ''}`, esc(q.t), `aria-pressed="${on}" title="${on ? 'They see this label. Click to hide it.' : 'They do not see this label. Click to show it.'}"`); }).join('')}</span>` : ''}</div>`; };
+      ${stand(c, l)}${quiet.length ? `<span class="lit"><small>Hidden labels shared with ${esc(first(c.actor.name))}</small>${quiet.map((q, i) => { const on = l.sees.some((t) => t.toLowerCase() === q.t.toLowerCase()); return ui.button(`lit:${c.actor.id}:${i}`, async () => { await reveal(id, c.actor.id, q.t, !on); return on ? `${first(c.actor.name)} no longer sees ${q.t}.` : `${first(c.actor.name)} sees ${q.t} now.`; }, `ros-pill cyan${on ? ' on' : ''}`, esc(q.t), `aria-pressed="${on}" title="${on ? 'They see this label. Click to hide it.' : 'They do not see this label. Click to show it.'}"`); }).join('')}</span>` : ''}</div>`; };
   const who = chars.filter((c) => x.known[c.actor.id]), stat = x.linked ? game.actors.get(p.actorId) : null;
   const about = () => `${text('In one line', 'about', LIMIT.about)}${text('How they talk: the first thing they say', 'hello', LIMIT.hello)}${text('Where you find them', 'where', LIMIT.where)}
       <div class="rct-acts">${stat ? `<span class="rct-stat">Stat block: ${esc(stat.name)}</span>${ui.button('unlink', async () => { await save({ id, actorId: '', img: p.img }); return 'Unlinked. They keep the name and the picture.'; }, 'ros-mini', 'Unlink')}` : ui.button('link', () => pickActor(id), 'ros-mini', 'Link an actor…')}${ui.button('pic', () => pickPicture(id, p.img), 'ros-mini', 'Picture…')}</div>`;
@@ -233,9 +225,9 @@ function editor(x, chars, ui, talks = []) {
   const rulesSum = [p.auto ? 'Auto-reply' : '', tells(p, usualTell()) ? '' : 'you are not told', p.askFirst ? 'GM approval to share' : ''].filter(Boolean).join(', ') || 'Nothing special';
   return `<div class="rct-top">${face(p, 'big')}<div><label class="rct-f">Name<input type="text" class="name" maxlength="${LIMIT.name}" value="${esc(p.name)}" ${ui.field('f:name', set('name'))}></label>
       ${p.about ? `<p>${esc(p.about)}</p>` : ''}${stat ? `<div class="rct-acts">${ui.button('sheet', () => { stat.sheet.render(true); }, 'ros-mini', 'Open the sheet')}</div>` : ''}</div></div>
-    <section><h2 class="ros-hd">Labels</h2><div class="rct-labs">${p.labels.map(lab).join('')}<input type="text" class="add" list="rct-label-list" maxlength="${LIMIT.label}" placeholder="Add a label…" aria-label="Add a label" title="What they are: Fixer, Bartender, Tyger Claws. Click the ${deck() ? 'eye' : 'lock'} on a label to hide it from players." ${ui.field('lab:add', async (v, el) => { const t = v.trim(); if (!t) return null; el.value = ''; await save({ id, labels: [...labelsNow(), { t, quiet: false }] }); return `${t} added. Click its ${deck() ? 'eye' : 'lock'} to hide it from players.`; })}></div>
+    <section><h2 class="ros-hd">Labels</h2><div class="rct-labs">${p.labels.map(lab).join('')}<input type="text" class="add" list="rct-label-list" maxlength="${LIMIT.label}" placeholder="Add a label…" aria-label="Add a label" title="What they are: Fixer, Bartender, Tyger Claws. Click the eye on a label to hide it from players." ${ui.field('lab:add', async (v, el) => { const t = v.trim(); if (!t) return null; el.value = ''; await save({ id, labels: [...labelsNow(), { t, quiet: false }] }); return `${t} added. Click its eye to hide it from players.`; })}></div>
       <datalist id="rct-label-list">${labels().map((t) => `<option value="${esc(t)}"></option>`).join('')}</datalist></section>
-    <section><h2 class="ros-hd cyan">Who has their number · ${who.length}</h2>${deck() && who.length ? '<p class="ros-note rct-why">How things stand is what that player reads on this card. It changes no price and no roll.</p>' : ''}${who.map(knownRow).join('') || '<p class="ros-empty">Nobody yet.</p>'}
+    <section><h2 class="ros-hd cyan">Who has their number · ${who.length}</h2>${who.length ? '<p class="ros-note rct-why">How things stand is what that player reads on this card. It changes no price and no roll.</p>' : ''}${who.map(knownRow).join('') || '<p class="ros-empty">Nobody yet.</p>'}
       ${p.retired ? '' : `<div class="rct-acts">${ui.button('intro', () => shareDialog(x, chars), 'ros-btn small set', 'Share contact with…')}${ui.button('text', () => messageDialog(id), 'ros-btn small', 'Message or call as them…')}</div>`}</section>
     ${castTalks(x, talks, ui)}
     <div class="rct-folds">${foldBox('about', 'About them', [p.hello ? `“${p.hello}”` : '', p.where, stat ? `Stat block: ${stat.name}` : ''].filter(Boolean).join(' · ') || 'Nothing filled in', about, ui)}
@@ -252,7 +244,7 @@ async function newPerson() {
       <p class="ros-note">Everything else can wait, or never come.</p></div>`,
     ok: { label: 'Add', class: 'ros-go', callback: (_ev, b) => ({ name: b.form.elements.name.value, label: b.form.elements.label.value }) } });
   if (!data) return null;
-  deckShow?.(true); gm.sel = await save({ name: data.name, labels: data.label.trim() ? [data.label] : [] }); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
+  shown?.(true); gm.sel = await save({ name: data.name, labels: data.label.trim() ? [data.label] : [] }); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
   return `${data.name.trim()} is on the cast list.`;
 }
 /** Pick an actor by name. With an id: link that person to it. Without: put the actor on the cast list. */
@@ -266,7 +258,7 @@ async function pickActor(id = null) {
   const actor = npcs.find((a) => a.name === name) ?? npcs.find((a) => a.name.toLowerCase() === name.toLowerCase());
   if (!actor) return `No actor is called “${name}”.`;
   if (id) { const now = cast().find((x) => x.id === id)?.person; await save({ id, actorId: actor.id, ...(hasPic(now?.img) ? {} : { img: actor.img ?? '' }) }); return `Linked to ${actor.name}.`; }
-  deckShow?.(true); gm.sel = await fromActor(actor); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
+  shown?.(true); gm.sel = await fromActor(actor); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
   return `${actor.name} is on the cast list.`;
 }
 function pickPicture(id, current) {
@@ -286,7 +278,7 @@ async function dropped(data) {
   if (String(data.uuid).startsWith('Compendium.')) return 'Import them into the world first, then drag them here.';
   const actor = await fromUuid(data.uuid); if (!actor) return null;
   if (characters().some((c) => c.actor.id === actor.id)) return `${actor.name} is a player's character.`;
-  deckShow?.(true); gm.sel = await fromActor(actor); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
+  shown?.(true); gm.sel = await fromActor(actor); gm.as = ''; gm.q = ''; gm.type = ''; gm.who = '';
   return `${actor.name} is on the cast list.`;
 }
 const HOW = Object.freeze({
@@ -426,15 +418,14 @@ function watch() {
 
 /* ================= joining the console ================= */
 
-/** Deck shows the same two pages as a list beside one person: it draws around what is drawn here. Classic: null. */
-let deckDraw = null, deckShow = null;
-/** Deck: draws both pages its own way, and hears whether one of them is opened on somebody or on the list. */
-export function deckPeople(fn = null, show = null) { deckDraw = fn; deckShow = show; }
-const toPage = (id, someone = true) => { deckShow?.(someone); return consoleApi.go(id); };
+let around = (base, ctx, ui) => base(ctx, ui), shown = null;
+/** deck-people.js puts both pages in their place, and hears whether one of them is opened on somebody or on the list. */
+export function arrangePeople(fn, show) { around = fn; shown = show; }
+const toPage = (id, someone = true) => { shown?.(someone); return consoleApi.go(id); };
 
 export const contactApps = () => [
-  { id: CONTACTS, label: 'Contacts', icon: 'fa-solid fa-address-book', order: 25, page: 'drawn', when: ({ isGM, actor }) => !isGM && !!actor, draw: (ctx, ui) => (deckDraw ? deckDraw(drawContacts, ctx, ui) : drawContacts(ctx, ui)), badge: ({ actor }) => freshTalks(actor), tasks: playerTasks, news: () => sessionNews, putAway: () => { sessionNews.length = 0; } },
-  { id: CAST, label: 'Cast', icon: 'fa-solid fa-masks-theater', order: 55, page: 'drawn', when: ({ isGM }) => isGM, draw: (ctx, ui) => (deckDraw ? deckDraw(drawCast, ctx, ui) : drawCast(ctx, ui)), drop: dropped, tasks: () => [...gmTasks(), ...talkTasks()] },
+  { id: CONTACTS, label: 'Contacts', icon: 'fa-solid fa-address-book', order: 25, page: 'drawn', when: ({ isGM, actor }) => !isGM && !!actor, draw: (ctx, ui) => around(drawContacts, ctx, ui), badge: ({ actor }) => freshTalks(actor), tasks: playerTasks, news: () => sessionNews, putAway: () => { sessionNews.length = 0; } },
+  { id: CAST, label: 'Cast', icon: 'fa-solid fa-masks-theater', order: 55, page: 'drawn', when: ({ isGM }) => isGM, draw: (ctx, ui) => around(drawCast, ctx, ui), drop: dropped, tasks: () => [...gmTasks(), ...talkTasks()] },
   threadApp(),
   { id: 'raven-os-message', label: 'Messages', rail: false, when: ({ isGM }) => isGM, actions: () => [{ id: 'hud', order: 20, icon: 'fa-solid fa-comment-dots', label: 'Message a player', run: () => messageDialog() }] },
 ];

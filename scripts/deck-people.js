@@ -4,7 +4,7 @@
  * only get their place, and on top of a player's list what other modules add (`contacts.sections`): looking for a new contact.
  */
 import { sectionsFor } from './contacts.js';
-import { deckPeople } from './contacts-ui.js';
+import { arrangePeople } from './contacts-ui.js';
 import { filled } from './console-core.js';
 
 const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
@@ -27,5 +27,4 @@ function around(base, ctx, ui) {
   const back = ui.button('people:list', () => { state.reading = false; ui.redraw(); }, 'deck-back', `${fa('fa-solid fa-chevron-left')}<span>Everybody</span>`);
   return [`${more}${main}`, side ? `${back}${side}` : `<div class="dm-none">${fa('fa-solid fa-address-book')}<h2>${ctx.isGM ? 'Nobody picked' : 'No contacts yet'}</h2><p>${ctx.isGM ? 'Pick somebody, or add a new person.' : 'When somebody gets in touch, their number shows up here.'}</p></div>`];
 }
-export const startPeople = () => deckPeople(around, (someone) => arrive(!someone));
-export const stopPeople = () => deckPeople(null);
+export const startPeople = () => arrangePeople(around, (someone) => arrive(!someone));

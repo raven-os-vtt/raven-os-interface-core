@@ -46,7 +46,7 @@ function receive(data, senderId) {
   const answered = (yes) => { if (data.sender) game.socket.emit(CHANNEL, { kind: 'picked', to: [data.sender], by: game.user.id, person: data.person, yes }); };
   const wanted = data.call === true && who, called = wanted && rings({ person: data.person, text, who, answered });
   if (wanted && !called) answered(false); // on the phone already: it is a card like any other
-  if (!called && !who?.reading && document.documentElement.classList.contains('ros-deck')) play('message');
+  if (!called && !who?.reading ) play('message');
   if (!called && !who?.reading) card({ text, from: who?.name, img: who?.img, reply: who?.reply, person: who ? data.person : '' });
   if (!who?.reply) keep({ from: who?.name ?? 'GM', text });
   if (data.sender) game.socket.emit(CHANNEL, { kind: 'got', id: data.id, to: [data.sender], by: game.user.id });

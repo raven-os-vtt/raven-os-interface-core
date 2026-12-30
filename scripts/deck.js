@@ -1,12 +1,10 @@
 /**
- * deck.js — the Deck interface: the console drawn as a desktop, after the Deck 03 study (Orrin, 2026-12-28).
+ * deck.js — RAVEN//OS as a desktop, after the Deck 03 study (Orrin, 2026-12-28), and since 0.26.0 the only look there is.
  *
- * Loaded only while this player's "Interface" setting is Deck (main.js imports it inside a try). It changes no rule and
- * no record. The Classic console still does all the work: it collects the rows, keeps the pages, docks the windows.
- * After each of its redraws Deck draws its own top bar, tabs, Home (sky, clock, identity, widgets) and dock from the same
- * data (`deckData` in console.js), and hides the Classic header, tab list and the three sections it replaces. The other
- * Classic sections stay available as widgets. If anything here throws, Deck takes itself off and Classic is back.
- * Beside it: deck-core.js (rules without Foundry), deck-nav.js (dock, quick menu, shortcuts), deck-mail.js (Messages) and
+ * console.js does the work: it collects the rows, keeps the pages, docks the windows. After each of its redraws this file draws the top
+ * bar, the tabs, Home (sky, clock, identity, widgets) and the dock around it, from `deckData`. What console.js makes for Home itself (figures,
+ * crews, city, containers, cards) is laid out here as widgets. If anything here throws, RAVEN//OS closes with a notice until the page is
+ * loaded again (`giveUp`). Beside it: deck-core.js (rules without Foundry), deck-nav.js (dock, quick menu, shortcuts), deck-mail.js (Messages) and
  * deck-people.js (Contacts, Cast).
  *
  * Kept per browser and world (client settings): `deck-layout` (widgets: order, width, folded, hidden; a GM's and a
@@ -15,7 +13,7 @@
 import { clockOf, phaseOf, weatherIcon, arrange, filled, PHASE_LABEL } from './console-core.js';
 import { longDate, weather, degrees, spellText } from './console-calendar.js';
 import { skyLayers } from './sky-core.js';
-import { deckData, consoleApi } from './console.js';
+import { deckData, consoleApi, stopConsole } from './console.js';
 import { skyAt, scaleOf, heroOf, talksOn, fitting } from './deck-core.js';
 import { openSettings, settingsApp, SETTINGS } from './deck-settings.js';
 import { onTrying, stopTrying } from './signals.js';
@@ -31,7 +29,7 @@ const CALENDAR = 'raven-os-calendar', CONTACTS = 'raven-os-contacts', CAST = 'ra
 const SPLIT = Object.freeze({ [THREAD]: 'Messages', [CONTACTS]: 'Contacts', [CAST]: 'Cast' });
 const FILES = Object.freeze(['styles/ros-deck.css', 'styles/ros-deck-pages.css', 'styles/ros-deck-sky.css']);
 /** Bumped with every change to Deck's stylesheets, so no browser keeps an old copy. */
-export const DECK_BUILD = '23';
+export const DECK_BUILD = '24';
 
 let on = false;
 let editing = false;
@@ -49,7 +47,6 @@ const get = (m, k) => { try { return game.settings.get(m, k); } catch { return n
 const fa = (cls) => `<i class="${esc(cls)}" aria-hidden="true"></i>`;
 
 /* ---------------- The layout ---------------- */
-const CORE = () => (game.user.isGM ? ['needs', 'stepin', 'mail'] : ['needs', 'progress', 'mail']);
 const EXTRA = ['status', 'news', 'crews', 'soon', 'city', 'spend', 'links'];
 const PRESETS = Object.freeze([
   { id: 'essentials', name: 'Essentials', hint: 'Decisions, progress and messages', order: ['needs', 'progress', 'stepin', 'mail', 'crews', 'soon', 'city', 'status', 'spend', 'links'], wide: [], off: [...EXTRA] },
@@ -90,8 +87,8 @@ function dress(app) {
   for (let i = opened.length - 1; i >= 0; i--) if (!k.list.some((a) => a.id === opened[i])) opened.splice(i, 1);
   sizeButtons(app, doc);
   wire(root, app);
-  part(root, doc, 'deck-mast', 'header', root.querySelector(':scope > .rcn-head'), mast(k, btn, app, root));
-  part(root, doc, 'deck-tabs', 'nav', root.querySelector(':scope > .rcn-head'), tabs(k, btn, app, here));
+  part(root, doc, 'deck-mast', 'header', root.querySelector(':scope > .rcn-body'), mast(k, btn, app));
+  part(root, doc, 'deck-tabs', 'nav', root.querySelector(':scope > .rcn-body'), tabs(k, btn, app, here));
   part(root, doc, 'deck-ph', 'div', root.querySelector(':scope > .rcn-body'), split ? pageHead(k, btn, app, here) : '');
   part(root, doc, 'deck-dock', 'nav', null, dock(k, btn, app, here));
   part(root, doc, 'deck-veil', 'div', null, sheet(k, btn, app));
@@ -103,16 +100,12 @@ function dress(app) {
   sky(root, body, doc, home);
   if (!home) { for (const id of ['hero', 'bar', 'w-needs', 'w-work', 'w-mail']) body.querySelector(`:scope > .deck-${id}`)?.remove(); measure(root); return; }
   const l = layout();
-  inBody(body, doc, 'deck-hero', hero(k, btn, app, root));
+  inBody(body, doc, 'deck-hero', hero(k, btn, app));
   inBody(body, doc, 'deck-bar', bar(k, btn, root, l));
   inBody(body, doc, 'deck-w-needs', needsWidget(k, btn), { deck: 'needs' });
   inBody(body, doc, 'deck-w-work', workWidget(k, btn), { deck: k.ctx.isGM ? 'stepin' : 'progress' });
   inBody(body, doc, 'deck-w-mail', mailWidget(k, btn, app), { deck: 'mail' });
-  // Classic's own sections: the three Deck draws itself are put away, the rest are widgets.
-  for (const el of body.querySelectorAll(':scope > .rcn-main > *, :scope > .rcn-side > *')) {
-    const id = classicId(el);
-    el.toggleAttribute('data-deck-own', !id); if (id) el.dataset.deck = id; else delete el.dataset.deck;
-  }
+  for (const el of body.querySelectorAll(':scope > .rcn-main > *, :scope > .rcn-side > *')) el.dataset.deck = widgetId(el);
   const list = ordered(body, l);
   list.forEach(({ el, id }, n) => {
     el.style.order = String(n);
@@ -195,17 +188,14 @@ function inBody(body, doc, cls, html, data = {}) {
 }
 
 /** The heading of a card an app puts on Home: on Deck one like every other widget's. */
-const CARD = ':scope > h2 > span, :scope > b';
-/** A Classic section's widget id, or null when Deck draws that part itself. */
+const CARD = ':scope > h2 > span';
+/** The widget a part of Home that console.js makes is known by, in the saved layouts. */
 const NAMES = Object.freeze({ 'spend your hours': 'spend', 'your containers': 'links', 'the crews': 'crews', 'coming up': 'soon' });
-const OWN = new Set(['needs you', 'in progress', 'step in']);
-function classicId(el) {
-  if (el.matches('.rcn-acts, .mail, .rcn-newsbox')) return null;
+function widgetId(el) {
   if (el.classList.contains('rcn-tiles')) return 'status';
   if (el.classList.contains('city')) return 'city';
   if (el.classList.contains('rcn-card')) return `card-${(el.querySelector(CARD)?.textContent ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30) || 'x'}`;
-  const t = titleOf(el).toLowerCase(); if (!t || OWN.has(t)) return null;
-  return NAMES[t] ?? t.replace(/[^a-z0-9]+/g, '-').slice(0, 40);
+  const t = titleOf(el).toLowerCase(); return NAMES[t] ?? (t.replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'x');
 }
 function titleOf(el) {
   if (el.classList.contains('rcn-tiles')) return 'At a glance';
@@ -223,9 +213,8 @@ function ordered(body, l = layout()) {
 /* ---------------- The frame: top bar, tabs, dock ---------------- */
 const RAVEN = '<svg class="deck-raven" viewBox="0 0 52 44" aria-hidden="true"><path fill="currentColor" d="M0 3 30 10 38 5 45 8 52 16 41 14 32 25 29 34 17 43 21 30 8 37 16 25 6 21 20 21 3 12 26 17Z"/></svg>';
 const docked = (app) => !!app.page?.win;
-function mast(k, btn, app, root) {
-  const clock = clockOf(game.time?.worldTime), face = root.querySelector('.rcn-head .rcn-face')?.getAttribute('src');
-  const who = root.querySelector('.rcn-head .rcn-who h1')?.textContent ?? game.user.name, n = k.needs.length;
+function mast(k, btn, app) {
+  const clock = clockOf(game.time?.worldTime), { face, name: who } = deckData.who(k.ctx), n = k.needs.length;
   const cal = k.list.find((a) => a.id === CALENDAR);
   return `${btn('home', () => { app.home(); }, 'deck-brand', `${RAVEN}<span>RAVEN<b>//</b>OS</span>`, 'aria-label="Home" title="Home"')}<span class="deck-vr"></span>
     <button type="button" class="deck-mbtn wide" data-deck-do="veil" data-id="apps">${fa('fa-solid fa-table-cells-large')}<span>Applications</span></button>
@@ -255,17 +244,16 @@ function dock(k, btn, app, here) {
 const WX = Object.freeze({ night: 'fa-moon', dawn: 'fa-cloud-sun', day: 'fa-sun', dusk: 'fa-cloud-moon' });
 /** The HQ's figure on a GM's card while nothing is going on there: left out. An alarm, no power or an open vote is worth a place, and an alarm or no power a line under Needs you. */
 const calm = (t) => t.app === HQ_APP && t.id === 'state' && t.tone !== 'bad' && !/^vote/i.test(t.note ?? '');
-function hero(k, btn, app, root) {
-  const head = root.querySelector(':scope > .rcn-head'), text = (sel) => head?.querySelector(sel)?.textContent.trim() ?? '';
+function hero(k, btn, app) {
   const clock = clockOf(game.time?.worldTime), phase = phaseOf(clock?.hour), wx = weather(), odd = spellText(wx);
-  const face = head?.querySelector('.rcn-face')?.getAttribute('src'), name = text('.rcn-who h1'), mark = text('.rcn-mark'), sub = text('.rcn-who p:not(.rcn-need)');
+  const { face, name, mark, sub } = deckData.who(k.ctx);
   const tiles = k.list.flatMap((a) => deckData.ask(a, 'tiles', k.ctx, []).map((t) => ({ ...t, app: a.id, key: `tile:${a.id}:${t.id}` }))).filter((t) => !calm(t)).sort((a, b) => (a.order ?? 500) - (b.order ?? 500)).slice(0, 5);
   // A figure that leads somewhere carries an arrow; one that only tells something does not.
   const stat = (t) => { const run = t.page ? () => { app.go(t.page); } : t.run, inner = `<b class="${esc(t.tone ?? '')}">${esc(t.value)}${run ? fa('fa-solid fa-arrow-up-right-from-square') : ''}</b><small>${esc(t.label)}</small>`; return run ? btn(t.key, run, 'deck-stat', inner, `title="${esc(t.note ?? t.label)}"`) : `<span class="deck-stat">${inner}</span>`; };
   const cal = k.list.some((a) => a.id === CALENDAR), both = (long, brief) => `<span class="long">${esc(long)}</span><span class="brief">${esc(brief)}</span>`;
   const time = clock ? `<small class="deck-label"><span class="long">Night City / ${esc(longDate())}</span><span class="brief">Night City / ${esc(clock.date)}</span></small><b class="deck-time">${clock.time}</b><span class="deck-wx">${fa(`fa-solid ${weatherIcon(wx) || (WX[phase] ?? 'fa-cloud-moon')}`)}${esc([PHASE_LABEL[phase], odd ? '' : wx?.name, degrees(wx)].filter(Boolean).join(' · '))}</span>${odd ? `<span class="deck-odd ${odd.tone}">${both(odd.text, odd.brief)}</span>${odd.gm ? `<span class="deck-odd purple">${both(odd.gm, odd.gmBrief)}</span>` : ''}` : ''}` : '';
   return `${cal && clock ? btn('hero:cal', () => { app.go(CALENDAR); }, 'deck-sky', time, 'title="Open the calendar"') : `<div class="deck-sky">${time}</div>`}
-    <div class="deck-id"><div class="who">${face ? `<img src="${esc(face)}" alt="" data-sheet tabindex="0" title="Double-click for ${esc(name)}'s sheet">` : `<span class="crest">${RAVEN}</span>`}<div><h1>${esc(k.ctx.isGM ? 'Night City' : name)}</h1><small>${esc((k.ctx.isGM ? [game.user.name, mark] : [sub, mark]).filter(Boolean).join('  ·  '))}</small></div></div>${tiles.length ? `<div class="deck-stats">${tiles.map(stat).join('')}</div>` : ''}</div>`;
+    <div class="deck-id"><div class="who">${face ? `<img src="${esc(face)}" alt="" data-sheet tabindex="0" title="Double-click for ${esc(name)}'s sheet">` : `<span class="crest">${RAVEN}</span>`}<div><h1>${esc(name)}</h1><small>${esc((k.ctx.isGM ? [game.user.name, mark] : [sub, mark]).filter(Boolean).join('  ·  '))}</small></div></div>${tiles.length ? `<div class="deck-stats">${tiles.map(stat).join('')}</div>` : ''}</div>`;
 }
 /** The one row under the sky: what a GM can start on the left (a player: the hours, where the card has no room for them), Edit desktop on the right. */
 function bar(k, btn, root, l) {
@@ -304,8 +292,8 @@ function workWidget(k, btn) {
 }
 /** The latest conversations, the same ones and in the same order as in the Inbox: who, the last line, when, and whether it is new. A row opens that very conversation, "All conversations" the list with nothing opened. */
 function mailWidget(k, btn) {
-  const gm = k.ctx.isGM, all = mail.inbox(k.ctx).filter((x) => !x.away), byId = new Map(k.list.flatMap((a) => deckData.ask(a, 'mail', k.ctx, []).map((t) => [t.id, t])));
-  const talks = all.map((x) => { const m = x.talk.at(-1), known = byId.get(x.key); return { key: `mail:${x.key}`, face: known?.face ?? mail.faceOf(x), name: mail.titleOf(x, gm), line: { text: m.t, mine: gm ? !m.me : m.me }, when: known?.when ?? mail.whenOf(m), fresh: x.fresh, asks: x.asks, open: () => mail.openOne(x) }; });
+  const gm = k.ctx.isGM, all = mail.inbox(k.ctx).filter((x) => !x.away);
+  const talks = all.map((x) => { const m = x.talk.at(-1); return { key: `mail:${x.key}`, face: mail.faceOf(x), name: mail.titleOf(x, gm), line: { text: m.t, mine: gm ? !m.me : m.me }, when: mail.whenOf(m), fresh: x.fresh, asks: x.asks, open: () => mail.openOne(x) }; });
   const notes = deckData.messages().map((m) => ({ key: `msg:${m.key}`, face: m.img ? `<img src="${esc(m.img)}" alt="">` : '', name: m.mine ? 'You' : m.from, line: { text: m.text, mine: m.mine }, when: m.at, fresh: 0, open: () => m.open?.() }));
   const rows = [...talks, ...notes], n = talks.filter((t) => t.fresh).length;
   const row = (t) => btn(t.key, t.open, `deck-talk${t.fresh ? ' fresh' : ''}`, `<span class="deck-face">${t.face || fa('fa-solid fa-user')}</span><span class="tx"><b>${esc(t.name)}</b><small>${t.line.mine ? 'You: ' : ''}${esc(t.line.text)}</small></span><span class="when"><small>${esc(t.when ?? '')}</small>${t.fresh ? '<i class="dot" title="New"></i>' : ''}</span>`, 'title="Open the conversation"');
@@ -451,7 +439,7 @@ function refit() {
   }), 180);
 }
 
-/* ---------------- On, off, and falling back ---------------- */
+/* ---------------- On, and giving up ---------------- */
 function addTo(doc) {
   docs.add(doc);
   doc.documentElement.classList.add('ros-deck');
@@ -462,46 +450,32 @@ function addTo(doc) {
     link.href = `${foundry.utils.getRoute(`modules/${ID}/${file}`)}?v=${game.modules.get(ID).version}-${DECK_BUILD}`;
     // The stylesheets come after the first draw: lay it out again once they are here.
     link.addEventListener('load', () => { for (const root of doc.querySelectorAll('.rcn-root.deck')) guard(() => fit(root)); }, { once: true });
-    link.addEventListener('error', () => fallBack(new Error(`could not load ${file}`)), { once: true });
+    link.addEventListener('error', () => giveUp(new Error(`could not load ${file}`)), { once: true });
     doc.head.append(link);
   }
 }
-function takeOff() {
-  for (const doc of docs) {
-    try {
-      doc.documentElement.classList.remove('ros-deck');
-      for (const file of FILES) doc.head.querySelector(`link[data-raven-os="${file}"]`)?.remove();
-      for (const root of doc.querySelectorAll('.rcn-root.deck')) {
-        root.classList.remove('deck', 'editing', 'split', 'reading'); root.querySelector(':scope > .rcn-foot')?.classList.remove('said'); for (const d of ['phase', 'wx', 'role', 'deckPage']) delete root.dataset[d]; for (const v of ['--deck-big', '--deck-frame', '--deck-hero']) root.style.removeProperty(v); watched.get(root)?.eye.disconnect(); watched.delete(root);
-        for (const x of root.querySelectorAll('.deck-fx, .deck-mast, .deck-tabs, .deck-ph, .deck-dock, .deck-veil, .deck-hero, .deck-bar, .deck-w, .deck-fold, .deck-ebar')) x.remove();
-        for (const x of root.querySelectorAll('[data-deck], [data-deck-own]')) { x.style.order = ''; x.style.gridRowEnd = ''; x.draggable = false; for (const a of ['data-deck', 'data-deck-own', 'data-deck-wide', 'data-deck-off', 'data-deck-fold']) x.removeAttribute(a); }
-      }
-      for (const x of doc.querySelectorAll('.deck-size')) x.remove();
-    } catch (e) { console.error(`${ID} | deck`, e); }
-  }
+/**
+ * Something broke. The console closes and a notice offers to reload; the way in stays on the map and says the same. The stylesheets stay:
+ * windows of our other modules that are open keep their look and go on working.
+ */
+let broken = false;
+function giveUp(error) {
+  if (broken) return; broken = true; editing = false; work = null; veil = null;
+  console.error(`${ID} | RAVEN//OS stopped`, error);
+  for (const [on_, ev] of [[window, 'resize'], [window, 'focus'], [document, 'visibilitychange']]) on_.removeEventListener(ev, refit); roomy?.disconnect(); roomy = null;
+  for (const stop of [() => under(document, null), nav.stopNav, stopTrying, stopConsole]) { try { stop(); } catch (e) { console.error(`${ID} | deck`, e); } }
 }
-/** Deck failed: Classic for the rest of this session. The setting stays, so a reload tries Deck again. */
-function fallBack(error) {
-  if (!on) return; on = false; editing = false; work = null; veil = null;
-  console.error(`${ID} | Deck stopped, Classic is back`, error);
-  foundrySettings('Settings'); consoleApi.unregister?.('raven-os-settings'); under(document, null); for (const [on_, ev] of [[window, 'resize'], [window, 'focus'], [document, 'visibilitychange']]) on_.removeEventListener(ev, refit); roomy?.disconnect(); roomy = null;
-  takeOff(); for (const stop of [nav.stopNav, mail.stopMail, people.stopPeople, stopTrying]) { try { stop(); } catch (e) { console.error(`${ID} | deck`, e); } }
-  if (deckData.app()?.page?.app === THREAD) deckData.app().home();
-  ui.notifications?.warn('RAVEN//OS: Deck hit an error, so the Classic interface is back until you reload. To stay on Classic, set Interface to Classic in Configure Settings.', { permanent: true });
-  game.modules.get(ID)?.api?.console?.refresh?.();
-  Hooks.callAll(`${ID}.deckStopped`); // a module whose window is open on its Deck page draws its Classic one
-}
-function guard(fn) { if (!on) return; try { fn(); } catch (e) { fallBack(e); } }
+function guard(fn) { if (!on || broken) return; try { fn(); } catch (e) { giveUp(e); } }
 
 /** With a Settings app of our own, Foundry's has to say whose it is. */
-const foundrySettings = (label) => consoleApi.register({ id: 'foundry-settings', label, icon: label === 'Settings' ? 'fa-solid fa-gear' : 'fa-solid fa-gears', order: 910, bottom: true, when: ({ isGM }) => isGM, open: () => { game.settings.sheet.render(true); } });
+const foundrySettings = () => consoleApi.register({ id: 'foundry-settings', label: 'Foundry settings', icon: 'fa-solid fa-gears', order: 910, bottom: true, when: ({ isGM }) => isGM, open: () => { game.settings.sheet.render(true); } });
 export function startDeck() {
   if (on) return; on = true;
   addTo(document);
   Hooks.on('renderApplicationV2', (app) => { if (app?.id === CONSOLE) guard(() => dress(app)); });
   for (const [on_, ev] of [[window, 'resize'], [window, 'focus'], [document, 'visibilitychange']]) on_.addEventListener(ev, refit); // which of these comes last differs per browser
   roomy = new ResizeObserver(refit); roomy.observe(document.documentElement);
-  mail.startMail(); people.startPeople(); consoleApi.register(settingsApp()); onTrying(() => consoleApi.refresh()); foundrySettings('Foundry settings'); deckData.onPaint(() => guard(nav.paintQuick));
+  mail.startMail(); people.startPeople(); consoleApi.register(settingsApp()); onTrying(() => consoleApi.refresh()); foundrySettings(); deckData.onPaint(() => guard(nav.paintQuick));
   Hooks.on('PopOut:popout', (_app, win) => { if (on && win?.document) guard(() => addTo(win.document)); });
-  const api = game.modules.get(ID)?.api; if (api) api.deck = Object.freeze({ build: DECK_BUILD, get on() { return on; }, settings: openSettings, stop: () => fallBack(new Error('stopped by hand')) });
+  const api = game.modules.get(ID)?.api; if (api) api.deck = Object.freeze({ build: DECK_BUILD, get on() { return on; }, settings: openSettings, stop: () => giveUp(new Error('stopped by hand')) });
 }

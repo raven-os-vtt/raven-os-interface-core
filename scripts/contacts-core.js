@@ -14,7 +14,7 @@
  * An invitation carries a token (`k`). Going to meet someone records that token, so whether an invitation was answered
  * never depends on two computers agreeing what time it is.
  */
-import { names } from './console-core.js';
+
 
 export const WORDS = Object.freeze(['New', 'Good', 'Trusted', 'Burned', 'Hostile']);
 /** Cues for the table. Nothing happens by itself. */
@@ -140,13 +140,6 @@ export function labelsUsed(people) {
   const seen = new Set(TYPES.map(low)), own = [];
   for (const p of Object.values(people)) for (const l of p.labels) if (!seen.has(low(l.t))) { seen.add(low(l.t)); own.push(l.t); }
   return [...TYPES, ...own.sort((a, b) => a.localeCompare(b))];
-}
-
-/** One line for the cast list: whose contact they are, and who was sent the number and has not answered. */
-export function summary(known = {}, waits = [], nameOf = (id) => id) {
-  const k = Object.keys(known).map(nameOf).sort((a, b) => a.localeCompare(b)), w = waits.map((p) => nameOf(p.to)).sort((a, b) => a.localeCompare(b));
-  const t = [k.length ? `Contact of ${names(k, 3)}` : w.length ? '' : "Nobody's contact yet", w.length ? `sent to ${names(w, 3)}` : ''].filter(Boolean).join(' · ');
-  return t[0].toUpperCase() + t.slice(1);
 }
 
 /* ---------------- what a GM changes ---------------- */

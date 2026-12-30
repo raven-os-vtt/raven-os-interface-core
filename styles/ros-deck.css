@@ -85,7 +85,6 @@ html.ros-deck .ros.ros-console > .window-content { background: var(--deck-ground
 html.ros-deck #raven-os-console.application { max-height: 100vh; }
 html.ros-deck .ros.ros .rcn-root.deck { position: relative; isolation: isolate; background: var(--deck-ground); font-family: var(--ros-body); }
 html.ros-deck .ros.ros .rcn-root.deck [hidden] { display: none !important; }
-html.ros-deck .ros.ros .rcn-root.deck > .rcn-head, html.ros-deck .ros.ros .rcn-root.deck .rcn-rail { display: none !important; }
 /* every Deck button starts from nothing: Foundry's and the kit's button rules stay out */
 html.ros-deck .ros.ros .rcn-root.deck :is(.deck-brand, .deck-mbtn, .deck-clock, .deck-tab > *, .deck-app, .deck-sky, .deck-stat, .deck-btn, .deck-act, .deck-link, .deck-talk, .deck-tile, .deck-fold, .deck-ebtn, .deck-jb, .deck-back, .dk-tab, .ds-tab, .dk-sq, .dk-dot, .dm-open, .dp-more) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: flex-start; gap: 7px; width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; clip-path: none; color: inherit; font: 600 13px/1.3 var(--ros-body); letter-spacing: 0; text-transform: none; text-align: left; text-shadow: none; cursor: pointer; --btn-hover: transparent; --btn-on: transparent; transition: background .14s, color .14s, border-color .14s; }
 html.ros-deck .ros.ros .rcn-root.deck :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--ros-cyan); outline-offset: 2px; }
@@ -149,7 +148,6 @@ html.ros-deck .ros.ros .rcn-root.deck .rcn-foot.said { animation: deck-said 7s f
 /* ---- Home: the sky ---- */
 html.ros-deck .ros.ros .rcn-root.deck:not(.paged) .rcn-body { position: relative; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-template-rows: none !important; grid-auto-rows: 2px; align-content: start; align-items: start; gap: 0 16px; padding: 0 max(3.3%, calc((100% - 1510px) / 2)) 14px; overflow: hidden auto; scroll-padding-block: 12px; zoom: var(--deck-big, 1); }
 html.ros-deck .ros.ros .rcn-root.deck:not(.paged) :is(.rcn-main, .rcn-side) { display: contents !important; }
-html.ros-deck .ros.ros .rcn-root.deck:not(.paged) [data-deck-own] { display: none !important; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-fx { position: absolute; inset: 0 0 auto 0; height: calc(var(--deck-hero, 230px) + 46px); overflow: hidden; pointer-events: none; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-fx > .pic { position: absolute; left: 0; top: 0; background: var(--deck-city) center / 100% 100% no-repeat; }
 html.ros-deck .ros.ros .rcn-root.deck .deck-fx::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #080c15b8, transparent 34%, transparent 58%, #0b0b1640), linear-gradient(transparent 42%, #10111b40 64%, var(--deck-ground) 97%); }
@@ -265,8 +263,7 @@ html.ros-deck .ros.ros .rcn-root.deck.docked.beside .rcn-body { grid-template-co
 html.ros-deck .ros.ros .rcn-root.deck.docked .rcn-main { display: none !important; }
 html.ros-deck .ros.ros .rcn-root.deck.docked:not(.beside) .rcn-side { display: none !important; }
 html.ros-deck .ros.ros .rcn-root.deck.docked .rcn-page { grid-column: 1 !important; grid-row: 1 !important; border: 0; background: var(--ros-bg); overflow: hidden; }
-html.ros-deck .ros.ros .rcn-root.deck.docked.beside .rcn-side { grid-column: 2; }
-html.ros-deck .ros.ros .rcn-root.deck .rcn-bar { display: none; } /* its name is in the tabs and its "Own window" at their end (deck.js, tabs and mast) */
+html.ros-deck .ros.ros .rcn-root.deck.docked.beside .rcn-side { grid-column: 2; } /* its name is in the tabs and its "Own window" at their end (deck.js, tabs and mast) */
 html.ros-deck .rcn-docked.application { border-radius: 0; box-shadow: none; border-color: transparent; max-width: var(--rcn-room, none) !important; }
 /* Somebody else's window that is wider than the console: it keeps its own layout and scrolls sideways inside, so nothing is out of reach. */
 html.ros-deck .rcn-docked.application:not(.rfx) > .window-content { overflow-x: auto; }

@@ -76,17 +76,17 @@ export function knows(actor, personId) { const a = actorOf(actor); return mayRea
 const saysOf = (a) => cleanSays(a?.flags?.[ID]?.[SAYS]);
 /** What a person and a character wrote to each other, oldest first: [{ t, at, w, me }], `me` for the character's lines. Only for a character this user may see. */
 export function talk(personId, actor) { const a = actorOf(actor); return mayRead(a) ? talkOf(cleanTexts(setting('texts'))[personId]?.[a.id], saysOf(a)[personId]) : []; }
-const lastOf = (t) => t.at(-1)?.w ?? 0, marks = () => { try { const m = obj(game.settings.get(ID, 'mail')); return { seen: cleanStamps(m.seen), away: cleanStamps(m.away) }; } catch { return { seen: {}, away: {} }; } };
+const lastOf = (t) => t.at(-1)?.w ?? 0, marks = () => { try { const m = obj(game.settings.get(ID, 'mail')); return { seen: cleanStamps(m.seen) }; } catch { return { seen: {} }; } };
 /**
- * A character's conversations, the latest first: [{ personId, name, img, known, gone, talk, fresh, away }]. Somebody who is not a contact
- * is an unknown number, and stays one. `fresh`: lines this user has not looked at. `away`: taken off Home, and quiet since.
+ * A character's conversations, the latest first: [{ personId, name, img, known, gone, talk, fresh }]. Somebody who is not a contact
+ * is an unknown number, and stays one. `fresh`: lines this user has not looked at.
  */
 export function talksOf(actor) {
   const a = actorOf(actor); if (!mayRead(a)) return [];
   const p = picture(), texts = cleanTexts(setting('texts')), says = saysOf(a), m = marks();
   return [...new Set([...Object.keys(texts).filter((id) => texts[id][a.id]?.length), ...Object.keys(says)])].filter((id) => p.people[id]).map((id) => {
     const c = get(id, a), t = talkOf(texts[id]?.[a.id], says[id]), key = `${a.id}:${id}`;
-    return { personId: id, actorId: a.id, name: c?.name ?? 'Unknown number', img: c?.img ?? '', labels: c?.labels ?? [], word: c?.word ?? '', known: !!c, gone: !!p.people[id].retired, talk: t, fresh: unread(t, m.seen[key]), away: lastOf(t) <= (m.away[key] ?? -1) };
+    return { personId: id, actorId: a.id, name: c?.name ?? 'Unknown number', img: c?.img ?? '', labels: c?.labels ?? [], word: c?.word ?? '', known: !!c, gone: !!p.people[id].retired, talk: t, fresh: unread(t, m.seen[key]) };
   }).filter((x) => x.talk.length).sort((x, y) => lastOf(y.talk) - lastOf(x.talk));
 }
 /** What this GM set for everybody who has no choice of their own: hear about it when a character writes. */
@@ -95,15 +95,13 @@ export const setUsualTell = (on) => game.settings.set(ID, 'cast-tell', !!on);
 /** GM: every conversation in the world, the latest first: [{ personId, actorId, name, img, talk, open, told }]. `open`: the character's lines nobody has answered. `told`: this GM wants to hear about it. */
 export function allTalks() {
   if (!game.user.isGM) return [];
-  const p = picture(), texts = cleanTexts(setting('texts')), done = obj(setting('textsDone')), away = marks().away, out = [];
+  const p = picture(), texts = cleanTexts(setting('texts')), done = obj(setting('textsDone')), out = [];
   for (const { actor } of characters()) { const says = saysOf(actor);
     for (const id of new Set([...Object.keys(texts).filter((x) => texts[x][actor.id]?.length), ...Object.keys(says)])) { const person = p.people[id]; if (!person) continue;
-      const t = talkOf(texts[id]?.[actor.id], says[id]); if (t.length) out.push({ personId: id, actorId: actor.id, name: person.name, img: shown(person).img, labels: person.labels.map((l) => l.t), word: '', known: true, gone: person.retired, talk: t, open: unanswered(t, Number(obj(done[id])[actor.id]) || 0), told: tells(person, usualTell()), away: lastOf(t) <= (away[`${actor.id}:${id}`] ?? -1) }); } }
+      const t = talkOf(texts[id]?.[actor.id], says[id]); if (t.length) out.push({ personId: id, actorId: actor.id, name: person.name, img: shown(person).img, labels: person.labels.map((l) => l.t), word: '', known: true, gone: person.retired, talk: t, open: unanswered(t, Number(obj(done[id])[actor.id]) || 0), told: tells(person, usualTell()) }); } }
   return out.sort((x, y) => lastOf(y.talk) - lastOf(x.talk));
 }
-/** This user looked at a conversation (`seen`), or took it off Home until something new is said (`away`). */
-export async function markTalks(kind, list) { const m = marks(); for (const x of list) m[kind][`${x.actorId}:${x.personId}`] = lastOf(x.talk); await game.settings.set(ID, 'mail', m); }
-/** Deck: how far this user has read, by conversation (`actorId:personId`), and setting that for some of them: { key: stamp }. */
+/** How far this user has read, by conversation (`actorId:personId`), and setting that for some of them: { key: stamp }. */
 export const seenStamps = () => marks().seen;
 export async function setSeen(stamps) { const m = marks(); Object.assign(m.seen, stamps); await game.settings.set(ID, 'mail', m); }
 /** A character writes to somebody whose number they have, or who wrote to them first. It needs no GM online. */
@@ -156,7 +154,7 @@ export function actionsFor(person, actor) {
 
 const blocks = new Map();
 /**
- * What a module adds on top of a player's own Contacts page (Deck only; Classic does not show it): `fn({ actor })` gives
+ * What a module adds on top of a player's own Contacts page: `fn({ actor })` gives
  * [{ title, hint?, note?, items: [{ label, detail?, action?, off?, bar?, run? }] }]. An item with `run` gets a button named `action`. Returns a way to take it off again.
  */
 function registerSection(id, fn) { if (!id || typeof fn !== 'function') throw new Error('sections.register needs an id and a function.'); blocks.set(String(id), fn); changed(); return () => { blocks.delete(String(id)); changed(); }; }

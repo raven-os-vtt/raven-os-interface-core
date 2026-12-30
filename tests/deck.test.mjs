@@ -25,10 +25,10 @@ test('the dock and the quick menu keep what was saved, and nothing else', () => 
   assert.deepEqual(cleanQuick({ pins: ['a', 'b', 'a'], colours: { a: '#5EF6FF', b: 'red', c: '#12' } }), { pins: ['a', 'b'], colours: { a: '#5ef6ff' } });
   assert.equal(cleanQuick({ pins: 'abcdefghijkl'.split('') }).pins.length, PINS);
 });
-test('the first pins are what Classic had, filled up to eight; saved ones are taken as they are, an empty row too', () => {
+test('the first pins are the ones from before Deck, filled up to eight; saved ones are taken as they are, an empty row too', () => {
   const there = 'abcdefghijk'.split('');
-  assert.deepEqual(pinsOf(there, cleanQuick({}), { classic: ['c', 'gone'], usual: ['a', 'b'] }), ['c', 'a', 'b', 'd', 'e', 'f', 'g', 'h']);
-  assert.deepEqual(pinsOf(there, cleanQuick({ pins: ['k', 'gone', 'a'] }), { classic: ['c'] }), ['k', 'a']); assert.deepEqual(pinsOf(there, cleanQuick({ pins: [] })), []);
+  assert.deepEqual(pinsOf(there, cleanQuick({}), { old: ['c', 'gone'], usual: ['a', 'b'] }), ['c', 'a', 'b', 'd', 'e', 'f', 'g', 'h']);
+  assert.deepEqual(pinsOf(there, cleanQuick({ pins: ['k', 'gone', 'a'] }), { old: ['c'] }), ['k', 'a']); assert.deepEqual(pinsOf(there, cleanQuick({ pins: [] })), []);
   assert.equal(pinColour('a', 1, {}), COLOURS[1][1]); assert.equal(pinColour('a', 1, { a: '#123456' }), '#123456');
   assert.deepEqual(shift(['a', 'b', 'c'], 0, 1), ['b', 'a', 'c']); assert.deepEqual(shift(['a', 'b'], 0, -1), ['a', 'b']); assert.deepEqual(shift(['a', 'b'], 1, 1), ['a', 'b']);
 });

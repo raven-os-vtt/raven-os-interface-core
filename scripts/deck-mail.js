@@ -11,7 +11,7 @@ import { feedWhen, plural } from './console-core.js';
 import { first } from './console-apps.js';
 import { consoleApi, deckData } from './console.js';
 import { cleanBox, isAway, newLines, unreadStamp } from './deck-core.js';
-import { THREAD, at, title, mineIn, send, blank, face, bubbles, openThread, isReading, wantsFocus, cardBehind, deckThreads } from './threads.js';
+import { THREAD, at, title, mineIn, send, blank, face, bubbles, openThread, isReading, wantsFocus, cardBehind, drawThreads } from './threads.js';
 
 const ID = 'raven-os-interface-core', CONTACTS = 'raven-os-contacts', CAST = 'raven-os-cast';
 const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
@@ -93,10 +93,9 @@ function pane(ctx, ui, all) {
 }
 function draw(ctx, ui) { const all = inbox(ctx); return [list(ctx, ui, all), pane(ctx, ui, all)]; }
 
-/** Deck is on: this page is drawn here, and a conversation that is put away no longer counts. A GM starts with a clean slate: what was said before today is read. */
+/** This page is drawn here, and a conversation that is put away no longer counts. A GM starts with a clean slate: what was said before today is read. */
 export function startMail() {
-  deckThreads({ draw, away: (x) => isAway(x.talk, keyOf(x), box()) });
+  drawThreads({ draw, away: (x) => isAway(x.talk, keyOf(x), box()) });
   const go = () => { if (game.user.isGM && !box().base) saveBox(() => ({ base: Date.now() })).catch((e) => console.warn(`${ID} | messages`, e)); };
   if (game.ready) go(); else Hooks.once('ready', go);
 }
-export const stopMail = () => deckThreads();

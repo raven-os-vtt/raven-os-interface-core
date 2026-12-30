@@ -46,10 +46,10 @@ const HEX = /^#[0-9a-f]{6}$/i, ids = (l) => [...new Set((Array.isArray(l) ? l : 
 export const cleanDock = (raw) => ({ order: ids(raw?.order), off: ids(raw?.off) });
 /** What a user saved about the quick menu. `pins` is null until they saved one: then the first set counts. */
 export const cleanQuick = (raw) => ({ pins: Array.isArray(raw?.pins) ? ids(raw.pins).slice(0, PINS) : null, colours: Object.fromEntries(Object.entries(raw?.colours && typeof raw.colours === 'object' ? raw.colours : {}).filter(([, c]) => HEX.test(c)).map(([id, c]) => [id, c.toLowerCase()])) });
-/** The pins to show: the saved ones that are there now, or a first set: what was pinned in Classic, then `usual`, then whatever comes. */
-export function pinsOf(there, saved, { classic = [], usual = [] } = {}) {
+/** The pins to show: the saved ones that are there now, or a first set: what was pinned before 0.26.0 (`old`), then `usual`, then whatever comes. */
+export function pinsOf(there, saved, { old = [], usual = [] } = {}) {
   if (saved.pins) return saved.pins.filter((id) => there.includes(id));
-  return [...new Set([...classic, ...usual, ...there])].filter((id) => there.includes(id)).slice(0, FIRST_PINS);
+  return [...new Set([...old, ...usual, ...there])].filter((id) => there.includes(id)).slice(0, FIRST_PINS);
 }
 /** The colour of the pin at place `i`: the user's own for that app, else one from the row of six by place. */
 export const pinColour = (id, i, colours) => colours[id] ?? COLOURS[[0, 1, 2, 3, 4, 5, 0, 3][i % 8]][1];

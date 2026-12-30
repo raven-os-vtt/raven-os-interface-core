@@ -1,7 +1,7 @@
 /**
  * deck-nav.js — the ways around in Deck: which apps stand in the dock and in what order, the quick menu (a glance at your Agent,
  * beside the map), and the page "Shortcuts" of the Settings app for both. The dock and the quick menu are kept apart (deck-dock, deck-quick):
- * changing one never changes the other, nor the tabs and pins of Classic. Rules: deck-core.js.
+ * changing one never changes the other. Rules: deck-core.js.
  */
 import { clockOf, feedWhen, filled, sortTabs, arrange, plural } from './console-core.js';
 import { longDate } from './console-calendar.js';
@@ -13,9 +13,7 @@ import { arrive } from './deck-people.js';
 import { play } from './signals.js';
 import { openSettings } from './deck-settings.js';
 
-const ID = 'raven-os-interface-core', CLASSIC_TABS = 'raven-os-tabs', CALENDAR = 'raven-os-calendar';
-/** Classic's own window for the look: on Deck that is a page of Settings, so it is no app beside it. */
-const CLASSIC_LOOK = 'raven-os-look';
+const ID = 'raven-os-interface-core', CALENDAR = 'raven-os-calendar';
 const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
 const fa = (cls) => `<i class="${esc(cls)}" aria-hidden="true"></i>`;
 const get = (key) => { try { return game.settings.get(ID, key); } catch { return null; } };
@@ -23,19 +21,19 @@ const dockSaved = () => cleanDock(get('deck-dock')), quickSaved = () => cleanQui
 /** The first eight for somebody who never chose: what each side opens most. Apps that are not there are left out. */
 const USUAL = Object.freeze({ gm: ['raven-os-fixer', 'raven-os-fixer-gigs', THREAD, 'raven-os-cast', 'raven-os-crew', 'pneuma-crewtools-payouts', CALENDAR, 'raven-os-fixer-merchants'], player: ['raven-os-fixer', 'raven-os-fixer-gigs', THREAD, 'raven-os-contacts', 'raven-os-fixer-shop', 'cpr-loadout-manager', 'raven-crew-hq', 'pneuma-crewtools-downtime'] });
 
-/** Every app Deck offers as a destination, in the user's order. Messages is one here; Classic's own "Edit tabs" is not. */
+/** Every app as a destination, in the user's order, Messages included. */
 export function appsOf(list, ctx) {
-  const all = deckData.inOrder(list.filter((a) => a.id === THREAD || (a.id !== CLASSIC_TABS && a.id !== CLASSIC_LOOK && deckData.inRail(a, ctx))));
-  // Nothing chosen in Deck: the order of their tabs in Classic, and without one the usual first eight in front.
-  const own = dockSaved().order, late = [...all.filter((a) => !a.bottom), ...all.filter((a) => a.bottom)], saved = { order: own.length ? own : deckData.order().length ? [] : USUAL[ctx.isGM ? 'gm' : 'player'] }; if (!saved.order.length) return late;
+  const all = deckData.inOrder(list.filter((a) => a.id === THREAD || deckData.inRail(a, ctx)));
+  // Nothing chosen here yet: the order of the tabs they had before 0.26.0, and without one the usual first eight in front.
+  const own = dockSaved().order, late = [...all.filter((a) => !a.bottom), ...all.filter((a) => a.bottom)], saved = { order: own.length ? own : deckData.oldOrder().length ? [] : USUAL[ctx.isGM ? 'gm' : 'player'] }; if (!saved.order.length) return late;
   const by = new Map(late.map((a) => [a.id, a])); if (own.length) return sortTabs([...by.keys()], own).map((id) => by.get(id));
   const front = saved.order.filter((id) => by.has(id)); return [...front, ...late.map((a) => a.id).filter((id) => !front.includes(id))].map((id) => by.get(id));
 }
-/** Those that stand in the dock. What is at the bottom of Classic's list (settings) starts out under Apps only. */
+/** Those that stand in the dock. What belongs at the end (settings) starts out under Apps only. */
 export function dockOf(apps) { const { order, off } = dockSaved(); return apps.filter((a) => (order.includes(a.id) ? !off.includes(a.id) : !a.bottom && !off.includes(a.id))); }
-const pins = (apps, ctx, list) => pinsOf(apps.map((a) => a.id), quickSaved(), { classic: get('console-quick') ? deckData.quickIds(ctx, list) : [], usual: USUAL[ctx.isGM ? 'gm' : 'player'] });
+const pins = (apps, ctx, list) => pinsOf(apps.map((a) => a.id), quickSaved(), { old: deckData.oldPins(ctx, list), usual: USUAL[ctx.isGM ? 'gm' : 'player'] });
 /** The user's own colour for an app, or null. In Crew Tools' panel an icon without one keeps the panel's red; on the Agent card it gets one by its place. */
-const ownColour = (id, saved = quickSaved()) => saved.colours[id] ?? deckData.colours()[id] ?? null;
+const ownColour = (id, saved = quickSaved()) => saved.colours[id] ?? deckData.oldColours()[id] ?? null;
 const colourOf = (id, i, saved = quickSaved()) => ownColour(id, saved) ?? pinColour(id, i, {});
 
 /* ---------------- The page "Shortcuts" in Settings ---------------- */
@@ -104,7 +102,7 @@ function openCard() {
 }
 /* ---------------- On the map: icons in Crew Tools' panel, or the Agent on its own ---------------- */
 let row = null;
-/** The icons under the RAVEN//OS button, as in Classic but with Deck's own list: more of them, in rows. A second click on the open app closes the console. */
+/** The icons under the RAVEN//OS button, in rows. A second click on the open app closes the console. */
 function paintRow(k) {
   const box = deckData.hud(); if (!box) return;
   if (!row) {

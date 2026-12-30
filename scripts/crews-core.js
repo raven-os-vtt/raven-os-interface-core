@@ -20,9 +20,6 @@ export const sameStores = (a = {}, b = {}) => {
   return [...ids].every((id) => sameCrew(a[id], b[id]));
 };
 const canon = (store = {}) => JSON.stringify(Object.keys(store).sort().map((id) => { const c = cleanCrew(store[id]); return [id, c.name, c.userIds, Object.entries(c.actors).sort()]; }));
-/** The part of a store HQ keeps: { id: { name, userIds } }. */
-export const mirrorOf = (core = {}) => Object.fromEntries(Object.entries(core).map(([id, c]) => [id, { name: c.name, userIds: [...(c.userIds ?? [])] }]));
-
 /**
  * Three-way merge of the registry (`core`) and HQ's mirror (`hq`) against the state both last agreed on (`base`,
  * null if they never have). Per crew id:

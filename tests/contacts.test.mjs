@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORDS, TYPES, cleanPerson, cleanPeople, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, seenLabels, labelsUsed, summary, introduce, settle, setWord, reveal, block, relabel, withoutPerson, byStanding, keep, cleanTexts, addText } from '../scripts/contacts-core.js';
-import { setOf } from '../scripts/picker.js';
+import { WORDS, TYPES, cleanPerson, cleanPeople, cleanLabels, cleanLinks, cleanOwn, resolve, cardFor, seenLabels, labelsUsed, introduce, settle, setWord, reveal, block, relabel, withoutPerson, byStanding, keep, cleanTexts, addText } from '../scripts/contacts-core.js';
+import { groupOf } from '../scripts/picker.js';
 
 // Ids as Foundry makes them: letters and digits only.
 const P = 'personBar00000001', IV = 'actorIvars0000001', SE = 'actorSess00000001', TQ = 'actorTorque000001', JR = 'actorJackrabbit01';
@@ -126,13 +126,6 @@ test('renaming or removing a label follows through to what characters were shown
   assert.deepEqual(relabel(links, P, 'fixer', 'Broker')[P][SE].sees, ['Broker']); assert.deepEqual(relabel(links, P, 'Fixer')[P][SE].sees, []);
   assert.deepEqual(relabel(links, 'nobodyHere', 'Fixer'), links);
 });
-test('the cast list says who knows them in words', () => {
-  const name = (id) => ({ [IV]: 'Ivars', [SE]: 'Sess', [TQ]: 'Torque', [JR]: 'Jackrabbit' })[id];
-  assert.equal(summary({}, [], name), "Nobody's contact yet");
-  assert.equal(summary({ [IV]: {} }, [{ to: SE }], name), 'Contact of Ivars · sent to Sess');
-  assert.equal(summary({}, [{ to: SE }], name), 'Sent to Sess');
-  assert.equal(summary({ [IV]: {}, [SE]: {}, [TQ]: {}, [JR]: {} }, [], name), 'Contact of Ivars, Jackrabbit and 2 more');
-});
 test('order: friends first, trouble last', () => {
   const list = WORDS.map((word, i) => ({ word, name: `N${i}` })).concat([{ word: 'Good', name: 'Aaa' }]).sort(byStanding);
   assert.deepEqual(list.map((x) => `${x.word}:${x.name}`), ['Trusted:N2', 'Good:Aaa', 'Good:N1', 'New:N0', 'Burned:N3', 'Hostile:N4']);
@@ -156,10 +149,9 @@ test('messages are kept per person and character, the last 20, cleaned', () => {
   for (let i = 0; i < 30; i++) t = addText(t, P, [SE], `m${i}`); assert.equal(t[P][SE].length, 20); assert.equal(t[P][SE].at(-1).t, 'm29');
   assert.deepEqual(cleanTexts({ 'bad id': { a: [{ t: 'x' }] }, ok: { b: [{ t: '' }, null, { t: 'y' }] } }), { ok: { b: [{ t: 'y', at: null }] } });
 });
-test('the picker says what is ticked: a crew, everyone, some, nobody', () => {
-  const crews = [{ id: 'c1', values: ['a', 'b', 'gone'] }, { id: 'c2', values: ['c'] }], can = ['a', 'b', 'c', 'd'];
-  assert.equal(setOf([], can, crews), ''); assert.equal(setOf(['b', 'a'], can, crews), 'crew:c1'); assert.equal(setOf(can, can, crews), 'all'); assert.equal(setOf(['a', 'c'], can, crews), 'some');
-  assert.equal(setOf(['b'], ['b', 'c'], crews), 'crew:c1', 'whoever has it already does not count'); assert.equal(setOf(['a'], ['a'], []), 'all');
+test('the picker says of a group whether all, some or none of it is ticked', () => {
+  const can = ['a', 'b', 'c', 'd'], c1 = ['a', 'b', 'gone'];
+  assert.equal(groupOf([], can, c1), ''); assert.equal(groupOf(['b', 'a'], can, c1), 'all', 'one that is gone does not count'); assert.equal(groupOf(['a', 'c'], can, c1), 'some'); assert.equal(groupOf(can, can, can), 'all'); assert.equal(groupOf(['c'], can, c1), '');
 });
 
 test('once met, they are yours: retiring them, "ask me first" or the crewmate becoming a stranger takes nothing away', () => {

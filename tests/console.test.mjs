@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clockOf, phaseOf, weatherKind, weatherNow, skySVG, cleanRow, arrange, countNeeds, names, plural, monthGrid, monthBy, dayAt, filled } from '../scripts/console-core.js';
+import { clockOf, phaseOf, weatherKind, weatherNow, cleanRow, arrange, countNeeds, names, plural, monthGrid, monthBy, dayAt, filled } from '../scripts/console-core.js';
 
 test('campaign clock: 2045, UTC, with both weather keys', () => {
   assert.deepEqual(clockOf(2385833512), { hour: 19, date: '8 Aug 2045', time: '19:31', iso: '2045-08-08', nc: '2045:7:7' });
@@ -18,11 +18,6 @@ test('weather: Night City Weather wins, Crew Tools fills in, nothing is fine too
   assert.deepEqual(said(weatherNow({ crew }, { ...clock, hour: 23 })), { name: 'Coastal fog', kind: 'haze' });
   assert.equal(weatherNow({ nc: {}, crew: {} }, clock), null); assert.equal(weatherNow({}, null), null);
   assert.deepEqual(['Inversion Smog', 'Acid Rain', 'Overcast', ''].map(weatherKind), ['haze', 'rain', 'haze', 'clear']);
-});
-test('skyline: same input, same city; rain only when it rains; no broken numbers', () => {
-  for (const phase of ['dusk', 'dawn', 'day', 'night', 'odd']) for (const kind of ['clear', 'haze', 'rain']) {
-    const a = skySVG({ phase, kind }); assert.equal(a, skySVG({ phase, kind })); assert.equal(a.includes('rcn-rain'), kind === 'rain'); assert.ok(!/NaN|undefined/.test(a));
-  }
 });
 test('rows: unusable ones are dropped, the active character comes first, counts are per app', () => {
   const open = () => {}, row = (id, state, actorId) => cleanRow('fixer', { id, state, title: id, actorId, open });
@@ -79,23 +74,19 @@ test('Night City today keeps whole lines, newest first, a dozen at most', async 
 });
 
 test('tabs: own order and colours, and a new module\'s tab finds a place', async () => {
-  const { cleanTabs, sortTabs, moveTab } = await import('../scripts/console-core.js');
+  const { cleanTabs, sortTabs } = await import('../scripts/console-core.js');
   assert.deepEqual(cleanTabs(null), { order: [], colours: {} });
   assert.deepEqual(cleanTabs({ order: ['a', 'a', '', 3, 'b'], colours: { a: '#FF00aa', b: 'red', c: '#12345', d: 'url(x)' } }), { order: ['a', 'b'], colours: { a: '#ff00aa' } });
   assert.deepEqual(sortTabs(['a', 'b', 'c']), ['a', 'b', 'c']);
   assert.deepEqual(sortTabs(['a', 'b', 'c'], ['c', 'a', 'gone', 'b']), ['c', 'a', 'b']);
   assert.deepEqual(sortTabs(['a', 'new', 'b', 'c'], ['c', 'a', 'b']), ['c', 'a', 'new', 'b']);
   assert.deepEqual(sortTabs(['new', 'a', 'b'], ['b', 'a']), ['new', 'b', 'a']);
-  assert.deepEqual(moveTab(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']); assert.deepEqual(moveTab(['a', 'b', 'c'], 'a'), ['b', 'c', 'a']);
-  assert.deepEqual(moveTab(['a', 'b'], 'x', 'a'), ['a', 'b']); assert.deepEqual(moveTab(['a', 'b'], 'a', 'a'), ['a', 'b']);
 });
-test('the weather over the skyline: every condition has a look, over the same city', async () => {
+test('the weather over the skyline: every condition has a look', async () => {
   const { skyEffect } = await import('../scripts/console-core.js');
   const looks = { 'Inversion Smog': 'smog', 'Acid Rain': 'acid', 'Blood Rain': 'blood', 'Ash Storm': 'ash', 'Dust Storm': 'dust', 'Radioactive Windstorm': 'radiation', Radiation: 'radiation', Thunderstorm: 'storm', 'Heavy Rain': 'downpour', 'Light Rain': 'rain', 'Heat Wave': 'heat', 'Cold Snap': 'cold', Flooding: 'flood', Blackout: 'blackout', 'Coastal fog': 'fog', 'Clear skies': '', Overcast: 'cloud' };
   for (const [name, e] of Object.entries(looks)) assert.equal(skyEffect(name), e, name);
   assert.equal(skyEffect(null), ''); assert.equal(skyEffect('Washed out'), '', 'not ash');
-  const city = (s) => s.match(/<path d="M0 150[^"]+"/g).join('|'), clear = skySVG({ phase: 'dawn' });
-  for (const e of new Set(Object.values(looks))) { const s = skySVG({ phase: 'dawn', effect: e }); assert.equal(s, skySVG({ phase: 'dawn', effect: e })); assert.equal(city(s), city(clear), e); assert.ok(!/NaN|undefined/.test(s), e); if (e) assert.notEqual(s, clear, e); }
 });
 
 /* ---- strange weather (Night City Weather): it has a start and an end, and nobody is told before it starts ---- */

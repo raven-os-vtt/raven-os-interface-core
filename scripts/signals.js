@@ -7,13 +7,12 @@
  *   if (signals.shows(true)) …                // may something that needs the user pop up over the map? (false: something routine)
  *
  * Volume follows Foundry's own Interface slider. The sounds are made in code. Files in the world's own folder `raven-sounds` are offered too: a GM's
- * browser reads that folder by itself (`sound-files`), and every user picks for themselves. In the Classic interface it is as before: Foundry's notification sound, and everything shows.
+ * browser reads that folder by itself (`sound-files`), and every user picks for themselves.
  */
 import { EVENTS, TONES, CALL_RINGS, cleanSounds, soundOf, maySound, mayShow, filesFrom, offered } from './signals-core.js';
 
 const ID = 'raven-os-interface-core';
 const get = (key) => { try { return game.settings.get(ID, key); } catch { return null; } };
-const deck = () => document.documentElement.classList.contains('ros-deck');
 export const sounds = () => cleanSounds(get('sounds'));
 export const files = () => offered(get('sound-files'));
 export const setSounds = (change) => { const s = sounds(); return game.settings.set(ID, 'sounds', cleanSounds({ ...s, ...change, pick: { ...s.pick, ...(change.pick ?? {}) }, loud: { ...s.loud, ...(change.loud ?? {}) } })); };
@@ -36,7 +35,6 @@ function file(src, volume, loop, ended) {
 export function playSound(which, { volume = 1, loop = false, ended = null } = {}) { if (!which || !(volume > 0)) return null; try { return TONES[which] ? tone(TONES[which], volume, loop, ended) : file(which, volume, loop, ended); } catch (e) { console.warn(`${ID} | sound`, e); return null; } }
 export function play(event, { loop = false } = {}) {
   if (!EVENTS[event]) return null;
-  if (!deck()) { if (['call', 'message', 'done'].includes(event) && CONFIG.sounds?.notification) try { foundry.audio.AudioHelper.play({ src: CONFIG.sounds.notification, volume: event === 'call' ? .5 : .4, autoplay: true, loop: false }, false); } catch { /* silence is fine */ } return null; }
   const s = sounds(), now = Date.now(); if (game.audio?.locked || !maySound(event, s, last, now)) return null;
   const which = soundOf(event, s, files()); if (!which) return null;
   if (event !== 'tap' || !last || now - last.at > 600) last = { event, at: now };
@@ -79,13 +77,13 @@ export async function readFolder(folder) {
   const path = String(folder ?? '').trim().replace(/^\/+|\/+$/g, ''); if (!path || path === ownFolder()) { await keep({ folder: '', list: [] }); return path ? readOwn() : []; }
   return (await keep({ folder: path, list: await listFolder(path) })).list;
 }
-export const shows = (needs = true) => !deck() || mayShow(needs, get('popups') ?? 'all');
+export const shows = (needs = true) => mayShow(needs, get('popups') ?? 'all');
 export function registerSignals() {
   game.settings.register(ID, 'sounds', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'sound-files', { scope: 'world', config: false, type: Object, default: {} });
-  game.settings.register(ID, 'popups', { name: 'Pop-ups over the map (Deck)', hint: 'What may come up over the map by itself. Whatever does not still waits for you on the RAVEN//OS button, on Home and under the bell.', scope: 'client', config: true, type: String, choices: { all: 'Everything', needs: 'Only what needs me', none: 'Nothing' }, default: 'all' });
+  game.settings.register(ID, 'popups', { name: 'Pop-ups over the map', hint: 'What may come up over the map by itself. Whatever does not still waits for you on the RAVEN//OS button, on Home and under the bell.', scope: 'client', config: true, type: String, choices: { all: 'Everything', needs: 'Only what needs me', none: 'Nothing' }, default: 'all' });
 }
-export function startSignals() { document.addEventListener('click', (ev) => { if (ev.isTrusted && deck() && ev.target.closest?.('.ros button, #deck-agent button, #deck-quick button')) play('tap'); }, true);
+export function startSignals() { document.addEventListener('click', (ev) => { if (ev.isTrusted && ev.target.closest?.('.ros button, #deck-agent button, #deck-quick button')) play('tap'); }, true);
   Hooks.on('closeApplicationV2', (app) => { if (app?.id === 'raven-os-console') stopTrying(); });
   // One GM's browser reads the world's folder when it signs in: put a file in, and it is on everybody's list from then on.
   if (game.users.activeGM?.isSelf && mayRead()) readOwn().catch((e) => console.warn(`${ID} | sounds`, e)); }

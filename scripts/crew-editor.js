@@ -5,7 +5,6 @@
 import { cleanCrew, resolveMember, PROBLEM } from './crews-core.js';
 import { list, save, remove, mirror, backups, restore } from './crews.js';
 
-const ID = 'raven-os-interface-core';
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
 const esc = (t) => foundry.utils.escapeHTML(String(t ?? ''));
 const HOW = { paired: 'chosen here', assigned: 'their assigned character', only: 'their only character' };

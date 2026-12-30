@@ -102,7 +102,7 @@ const goBag = {
     const w = api(GB).weight(actor);
     if (!Number.isFinite(w?.current) || !Number.isFinite(w?.max)) return [];
     const n = (x) => Number(x.toFixed(1)).toLocaleString();
-    return [{ id: 'load', order: 30, label: 'Carrying', value: `${n(w.current)} of ${n(w.max)}`, tone: w.current > w.max ? 'bad' : '', run: () => { if (document.documentElement.classList.contains('ros-deck') && api(GB).openBags) api(GB).openBags(actor); else actor.sheet.render(true); } }];
+    return [{ id: 'load', order: 30, label: 'Carrying', value: `${n(w.current)} of ${n(w.max)}`, tone: w.current > w.max ? 'bad' : '', run: () => { if (api(GB).openBags) api(GB).openBags(actor); else actor.sheet.render(true); } }];
   },
 };
 
@@ -113,17 +113,15 @@ const city = { id: MAP, label: 'City map', icon: 'fa-solid fa-map-location-dot',
 /* ---- Money, straight from RED's sheet ---- */
 const money = {
   id: 'red-money', label: 'Money', rail: false, when: ({ isGM, actor }) => !isGM && Number.isFinite(Number(actor?.system?.wealth?.value)),
-  tiles: ({ actor }) => [{ id: 'eb', order: 10, label: 'Money', value: `${Number(actor.system.wealth.value).toLocaleString()} eb`, ...(document.documentElement.classList.contains('ros-deck') && typeof actor.sheet?.showLedger === 'function' ? { note: "Open RED's Eurobucks ledger", run: () => { actor.sheet.showLedger('wealth'); } } : {}) }],
+  tiles: ({ actor }) => [{ id: 'eb', order: 10, label: 'Money', value: `${Number(actor.system.wealth.value).toLocaleString()} eb`, ...(typeof actor.sheet?.showLedger === 'function' ? { note: "Open RED's Eurobucks ledger", run: () => { actor.sheet.showLedger('wealth'); } } : {}) }],
 };
 
-/** `core` = this module's own windows: { openSetup, openCrewEditor }. */
+/** `core` = this module's own windows: { openCrewEditor }. */
 export const builtIns = (core) => [hq, downtime, hub, payouts, gmHub, loadout, goBag, city, money,
   { id: 'raven-os-crew', label: 'Crew HQ', icon: 'fa-solid fa-warehouse', order: 20, page: 'crew', when: ({ isGM }) => isGM,
     tiles: () => { const all = people().flatMap((s) => s.members), on = all.filter((m) => m.user.active).length; return [{ id: 'online', order: 10, label: 'Players online', value: `${on} of ${all.length}`, tone: on ? 'good' : 'dim', page: 'raven-os-crew' }]; } },
   { id: 'raven-os-calendar', label: 'Calendar', icon: 'fa-solid fa-calendar-days', order: 48, page: 'calendar', when: () => hasCalendar() },
   { id: 'raven-os-crews', label: 'Edit crews', icon: 'fa-solid fa-people-group', order: 60, dock: 'raven-os-crews', when: ({ isGM }) => isGM, open: () => core.openCrewEditor() },
-  { id: 'raven-os-look', label: 'My look', icon: 'fa-solid fa-palette', order: 900, dock: 'raven-os-setup', bottom: true, open: () => core.openSetup() },
-  { id: 'foundry-settings', label: 'Settings', icon: 'fa-solid fa-gear', order: 910, bottom: true, when: ({ isGM }) => isGM, open: () => { game.settings.sheet.render(true); } },
 ];
 
 /** The people a GM looks after: by crew when crews are set, else everyone with a character. */

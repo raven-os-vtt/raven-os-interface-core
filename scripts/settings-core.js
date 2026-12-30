@@ -4,7 +4,7 @@
  */
 export const OURS = Object.freeze({ 'raven-os-interface-core': 'RAVEN//OS', 'raven-os-fixer': 'Fixer', 'cpr-loadout-manager': 'Loadout Manager', 'raven-os-go-bag': 'Go-Bag', 'raven-crew-hq': 'Crew HQ' });
 export const PAGES = Object.freeze([['look', 'Appearance', 'fa-solid fa-palette'], ['desk', 'Desktop', 'fa-solid fa-desktop'], ['keys', 'Shortcuts', 'fa-solid fa-table-cells-large'], ['note', 'Notifications', 'fa-solid fa-bell'], ['sound', 'Sounds', 'fa-solid fa-volume-high'], ['ease', 'Accessibility', 'fa-solid fa-universal-access'], ['mine', 'Module preferences', 'fa-solid fa-sliders'], ['gm', 'World settings (GM)', 'fa-solid fa-earth-americas', true]]);
-const AT = Object.freeze({ interface: 'look', launcher: 'desk', 'console-at-login': 'desk', popups: 'note', calm: 'ease', 'clear-text': 'ease', 'raven-os-fixer.pings': 'note', 'raven-crew-hq.effects': 'ease' });
+const AT = Object.freeze({ launcher: 'desk', 'console-at-login': 'desk', popups: 'note', calm: 'ease', 'clear-text': 'ease', 'raven-os-fixer.pings': 'note', 'raven-crew-hq.effects': 'ease' });
 /** Which page a setting is on. A setting for the whole world is always on the GM's page; one nobody placed is under the module preferences. */
 export function pageOf(s) { if (s.scope === 'world') return 'gm'; const id = `${s.namespace}.${s.key}`; return AT[id] ?? (s.namespace === 'raven-os-interface-core' ? AT[s.key] ?? (s.key.startsWith('red-') ? 'look' : 'mine') : 'mine'); }
 /** How a setting is changed: 'switch', 'choice', 'number' or 'text'. null: not something a page can change. */

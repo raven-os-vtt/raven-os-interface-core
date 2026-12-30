@@ -17,7 +17,7 @@ import { registerCrews, reconcileStores, crewsApi } from './crews.js';
 import { CrewEditor, openCrewEditor } from './crew-editor.js';
 import { fillPayout } from './payout-crews.js';
 import { pickDate } from './console-calendar.js';
-import { registerConsole, startConsole, consoleApi, openConsole } from './console.js';
+import { registerConsole, startConsole, stopConsole, consoleApi, openConsole } from './console.js';
 import { registerContacts, contactsApi } from './contacts.js';
 import { pickerApi } from './picker.js';
 import { contactApps, startContacts, openContacts } from './contacts-ui.js';
@@ -110,7 +110,7 @@ Hooks.once('init', () => {
     type: CrewEditor,
     restricted: true,
   });
-  registerConsole({ openSetup, openCrewEditor, apps: contactApps() });
+  registerConsole({ openCrewEditor, apps: contactApps() });
   game.settings.registerMenu(ID, 'console', {
     name: 'RAVEN_OS_CORE.console.menuName',
     label: 'RAVEN_OS_CORE.console.menuLabel',
@@ -121,28 +121,21 @@ Hooks.once('init', () => {
   });
   applyClasses();
 
-  // The interface this player sees. Classic is the console as it has been; Deck (scripts/deck.js, styles/ros-deck.css) draws
-  // the same console as a desktop. Deck is only ever loaded from here, inside a catch: if it cannot load, Classic stays.
-  game.settings.register(ID, 'interface', {
-    name: 'Interface',
-    hint: 'Classic is the RAVEN//OS you know. Deck is the new desktop look, still being built. If Deck fails, Classic comes back by itself.',
-    scope: 'client', config: true, type: String, choices: { classic: 'Classic', deck: 'Deck (preview)' }, default: 'classic', requiresReload: true,
-  });
   registerSignals();
   game.settings.register(ID, 'launcher', {
-    name: 'RAVEN//OS on the map (Deck)',
-    hint: 'How you open RAVEN//OS from the map. Automatic: the button and your icons in the Crew Tools panel at the top left, and the standalone Agent when that panel is not there. Only for the Deck interface.',
+    name: 'RAVEN//OS on the map',
+    hint: 'How you open RAVEN//OS from the map. Automatic: the button and your icons in the Crew Tools panel at the top left, and the standalone Agent when that panel is not there.',
     scope: 'user', config: true, type: String, choices: { auto: 'Automatic', panel: 'In the Crew Tools panel', agent: 'Standalone Agent' }, default: 'auto', onChange: () => consoleApi.refresh(),
   });
-  // Deck: for eyes that want it calmer or clearer. Classes on the page, so every window of ours follows.
+  // For eyes that want it calmer or clearer. Classes on the page, so every window of ours follows.
   const ease = () => { for (const doc of allDocs()) { doc.documentElement.classList.toggle('ros-calm', game.settings.get(ID, 'calm')); doc.documentElement.classList.toggle('ros-clear', game.settings.get(ID, 'clear-text')); } };
-  game.settings.register(ID, 'calm', { name: 'Nothing moves (Deck)', hint: 'RAVEN//OS windows change at once, without sliding, fading or blinking.', scope: 'client', config: true, type: Boolean, default: false, onChange: ease });
-  game.settings.register(ID, 'clear-text', { name: 'Brighter small text (Deck)', hint: 'Notes, labels and lines in RAVEN//OS windows stand out more.', scope: 'client', config: true, type: Boolean, default: false, onChange: ease });
+  game.settings.register(ID, 'calm', { name: 'Nothing moves', hint: 'RAVEN//OS windows change at once, without sliding, fading or blinking.', scope: 'client', config: true, type: Boolean, default: false, onChange: ease });
+  game.settings.register(ID, 'clear-text', { name: 'Brighter small text', hint: 'Notes, labels and lines in RAVEN//OS windows stand out more.', scope: 'client', config: true, type: Boolean, default: false, onChange: ease });
   ease(); Hooks.on('renderApplicationV2', (app) => { if (app?.element?.ownerDocument !== document) ease(); });
   game.settings.register(ID, 'launcher-at', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'deck-layout', { scope: 'client', config: false, type: Object, default: {} });
   game.settings.register(ID, 'deck-size', { scope: 'client', config: false, type: String, default: 'window' });
-  // Deck, per user and so on every computer they use: the dock's order and what is off it, the quick menu's pins and colours, and which conversations are put away.
+  // Per user and so on every computer they use: the dock's order and what is off it, the quick menu's pins and colours, and which conversations are put away.
   for (const key of ['deck-dock', 'deck-quick', 'deck-mail']) game.settings.register(ID, key, { scope: 'user', config: false, type: Object, default: {}, onChange: () => consoleApi.refresh() });
 
   const mod = game.modules.get(ID);
@@ -158,7 +151,7 @@ Hooks.once('init', () => {
     turnAllOn,
     /** Turns every part off and puts the saved Pneuma chat skin back. */
     turnAllOff,
-    /** Opens this player's look: the setup window, on Deck the page Appearance in Settings. */
+    /** Opens this player's look: the page Appearance in Settings. */
     openSetup,
     /** Where this player's look stands, for the Settings app: { on, of, off, theirs, saved }. See `lookState`. */
     lookState,
@@ -179,13 +172,10 @@ Hooks.once('init', () => {
     /** GM: Crew Tools' payout window with a job filled in: fill({ label, money, note, userIds }). Nothing is paid by it. */
     payout: Object.freeze({ fill: fillPayout }),
   };
-  mod.api.interface = () => { try { return game.settings.get(ID, 'interface'); } catch { return 'classic'; } };
-  if (mod.api.interface() === 'deck') {
-    import(`./deck.js?v=${mod.version}`).then((deck) => deck.startDeck()).catch((e) => {
-      console.error(`${ID} | Deck could not load, Classic stays`, e);
-      Hooks.once('ready', () => ui.notifications.warn('RAVEN//OS: Deck could not load, so the Classic interface is on. The error is in the browser console (F12).', { permanent: true }));
-    });
-  }
+  /** Since 0.26.0 there is one interface. Kept for modules that ask. */
+  mod.api.interface = () => 'deck';
+  // Loaded from here, inside a catch: whatever is wrong with it, the look on RED's sheets, the crews and the settings above are there, and the user is told.
+  import(`./deck.js?v=${mod.version}`).then((deck) => deck.startDeck()).catch((e) => { console.error(`${ID} | the console could not load`, e); stopConsole(); });
 });
 
 Hooks.once('ready', () => { startConsole(); startContacts(); startSignals(); reconcileStores().catch((e) => console.error(`${ID} | crews`, e)); });
@@ -425,7 +415,7 @@ function lookState() {
   return { on: PARTS.filter(isOn).length, of: PARTS.length, left: Object.keys(left).length, saved: Object.keys(savedPneuma()).length > 0,
     theirs: p ? [row('Chat cards', 'chatSkin', p.cards ? p.label('chatSkin', p.chat) : "Off, so RED's own"), ...(p.themes ? [...Object.entries(PVT_AREAS).map(([key, name]) => row(name, key, p.label(key, pvtGet(key)))), row('Visual skinning', 'visualSkinningEnabled', p.skinning ? 'On' : 'Off')] : [])] : null };
 }
-/** On Deck the look is a page of the Settings app. */
+/** This player's look: the page Appearance in the Settings app, or the small window when the console is not there. */
 const openSetup = () => (game.modules.get(ID)?.api?.deck?.on ? game.modules.get(ID).api.deck.settings('look') : new RosSetup().render({ force: true }));
 
 const esc = (text) => foundry.utils.escapeHTML(String(text));
