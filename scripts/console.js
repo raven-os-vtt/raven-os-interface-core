@@ -84,10 +84,10 @@ export function openConsole() {
 
 /* ---------------- When something of ours breaks ---------------- */
 let stopped = false, notice = null;
-/** The console closes and stays closed until the page is loaded again. The windows it held stand on their own; sheets and Foundry's own settings are not touched. */
+/** The console closes and stays closed until the page is loaded again. The window in view stands on its own from then on, so nothing half done is lost; sheets and Foundry's own settings are not touched. */
 export function stopConsole() {
   if (stopped) return; stopped = true;
-  try { if (app?.rendered) { for (const id of [...app.held.keys()]) app.release(id); app.close(); } } catch (e) { console.error(`${ID} | console`, e); }
+  try { if (app?.rendered) { if (app.page?.win) app.release(app.page.win); app.close(); } } catch (e) { console.error(`${ID} | console`, e); }
   if (game.ready) sayStopped(); else Hooks.once('ready', sayStopped);
 }
 /** In Foundry's own look on purpose: nothing of ours has to work for it. */

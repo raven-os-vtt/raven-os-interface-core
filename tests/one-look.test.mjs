@@ -7,9 +7,9 @@ const scripts = readdirSync(at('scripts')).filter((f) => f.endsWith('.js')), all
 test('nothing asks which interface is on, and nothing falls back to another one', () => {
   assert.doesNotMatch(all, /classic/i); assert.doesNotMatch(all, /deckStopped/); assert.doesNotMatch(all, /contains\('ros-deck'\)/);
 });
-test('when something breaks: the console closes, its windows are let go, and a notice offers to reload', () => {
+test('when something breaks: the console closes, the window in view is let go, and a notice offers to reload', () => {
   const con = rd('scripts/console.js'), deck = rd('scripts/deck.js'), stop = con.slice(con.indexOf('export function stopConsole'), con.indexOf('function sayStopped'));
-  assert.match(stop, /app\.release\(id\)[\s\S]*app\.close\(\)/); assert.match(con, /label: 'Reload'[\s\S]*location\.reload/); assert.match(con, /if \(stopped\) \{ sayStopped\(\); return null; \}/);
+  assert.match(stop, /app\.release\(app\.page\.win\)[\s\S]*app\.close\(\)/); assert.match(con, /label: 'Reload'[\s\S]*location\.reload/); assert.match(con, /if \(stopped\) \{ sayStopped\(\); return null; \}/);
   assert.match(deck, /catch \(e\) \{ giveUp\(e\); \}/); assert.match(rd('scripts/main.js'), /import\(`\.\/deck\.js[\s\S]*catch\([\s\S]*stopConsole\(\)/);
 });
 test('the look on RED and on chat cards hangs on its own seven switches only', () => {
