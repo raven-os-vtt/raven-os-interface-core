@@ -5,9 +5,7 @@
 
 /* ---- the two pages: a wider column for the person ---- */
 .ros.ros .rcn-root:is([data-page="raven-os-contacts"], [data-page="raven-os-cast"]) .rcn-body { grid-template-columns: 164px minmax(0, 1fr) 352px; }
-.ros.ros .rcn-root.folded:is([data-page="raven-os-contacts"], [data-page="raven-os-cast"]) .rcn-body { grid-template-columns: 48px minmax(0, 1fr) 352px; }
 .ros.ros .rcn-root[data-page="raven-os-cast"] .rcn-body { grid-template-columns: 164px minmax(0, 1fr) 392px; }
-.ros.ros .rcn-root.folded[data-page="raven-os-cast"] .rcn-body { grid-template-columns: 48px minmax(0, 1fr) 392px; }
 .ros.ros .rcn-root :is([data-find], [data-none])[hidden] { display: none !important; }
 
 .ros.ros .rct-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

@@ -9,7 +9,6 @@
 
 /* ---- Three columns ---- */
 .ros.ros .rcn-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 164px minmax(0, 1fr) 262px; }
-.ros.ros .folded .rcn-body, .ros.ros .rcn-root.folded .rcn-body { grid-template-columns: 48px minmax(0, 1fr) 262px; }
 /* The pin that puts a tab under the RAVEN//OS button: there when you point at the line, and faintly when it is on. */
 /* !important: Visual Tools' themes recolour every current button in every window (dark text on dark). */
 #pneuma-crewtools-calendar .rcn-hudbtn em { font-style: normal; margin-left: auto; min-width: 18px; padding: 0 3px; background: #fcee0a; color: #120608; font: 700 13px/19px Rajdhani, sans-serif; text-align: center; letter-spacing: 0; }
