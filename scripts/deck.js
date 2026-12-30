@@ -29,7 +29,7 @@ const CALENDAR = 'raven-os-calendar', CONTACTS = 'raven-os-contacts', CAST = 'ra
 const SPLIT = Object.freeze({ [THREAD]: 'Messages', [CONTACTS]: 'Contacts', [CAST]: 'Cast' });
 const FILES = Object.freeze(['styles/ros-deck.css', 'styles/ros-deck-pages.css', 'styles/ros-deck-sky.css']);
 /** Bumped with every change to Deck's stylesheets, so no browser keeps an old copy. */
-export const DECK_BUILD = '24';
+export const DECK_BUILD = '25';
 
 let on = false;
 let editing = false;

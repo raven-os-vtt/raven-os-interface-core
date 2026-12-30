@@ -22,6 +22,7 @@ import { registerContacts, contactsApi } from './contacts.js';
 import { pickerApi } from './picker.js';
 import { contactApps, startContacts, openContacts } from './contacts-ui.js';
 import { hoursApi } from './hours.js';
+import { dropsApi } from './drops.js';
 import { registerSignals, startSignals, signalsApi } from './signals.js';
 const ID = 'raven-os-interface-core';
 
@@ -167,6 +168,8 @@ Hooks.once('init', () => {
     pickDate,
     /** Work hours, explained in one place for every module: provide(id, fn) says how many a character has, open(actor) shows it. See scripts/hours.js. */
     hours: hoursApi,
+    /** Things dragged onto a window (the item search on Ctrl+Space, a compendium, a sheet): zone(el, { type, take }). See scripts/drops.js. */
+    drops: dropsApi,
     /** Sounds and pop-ups, in one place for every module (signals.js). */
     signals: signalsApi,
     /** GM: Crew Tools' payout window with a job filled in: fill({ label, money, note, userIds }). Nothing is paid by it. */
